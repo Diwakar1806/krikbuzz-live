@@ -1,0 +1,469 @@
+import Match from '../models/Match.js';
+import Ball from '../models/Ball.js';
+import {
+  formatOvers,
+  calcRunRate,
+  serializeBall,
+  computeMatchSummary,
+} from '../utils/scorecard.js';
+import { broadcastBall, broadcastEvent } from './wsHub.js';
+
+const DEMO_MATCH_ID = 'demo';
+const TICK_INTERVAL_MS = 3000;
+const MAX_RETAINED_BALLS = 2500;
+const BOWLER_INDICES = [6, 7, 8, 9, 10];
+const DISMISSAL_TYPES = ['caught', 'bowled', 'lbw', 'runout'];
+
+const DEFAULT_TEAMS = [
+  {
+    name: 'Mumbai Mavericks',
+    shortName: 'MM',
+    players: [
+      'Aarav Kulkarni',
+      'Rohan Sawant',
+      'Kabir Deshmukh',
+      'Vivaan Nair',
+      'Devansh Mehta',
+      'Siddharth Joshi',
+      'Pranav Iyer',
+      'Karan Malhotra',
+      'Harsh Vardhan',
+      'Nikhil Rao',
+      'Arjun Verma',
+    ],
+  },
+  {
+    name: 'Chennai Chargers',
+    shortName: 'CC',
+    players: [
+      'Karthik Subramanian',
+      'Vikramaditya Pillai',
+      'Raghav Menon',
+      'Anirudh Krishnan',
+      'Surya Prakash',
+      'Manish Reddy',
+      'Deepak Natarajan',
+      'Varun Sundaram',
+      'Ashwin Balasubramanian',
+      'Tarun Murugan',
+      'Santhosh Kumar',
+    ],
+  },
+];
+
+// Per-match promise mutex so timer ticks and admin simulate calls never interleave
+const locks = new Map();
+const ballListeners = [];
+const overListeners = [];
+
+let simulatorTimer = null;
+let tickInFlight = false;
+
+function withLock(matchId, fn) {
+  const previous = locks.get(matchId) || Promise.resolve();
+  const result = previous.then(fn, fn);
+  // Swallow errors on the queue tail so the chain stays alive and cleans up cleanly
+  const tail = result.catch(() => {}).finally(() => {
+    if (locks.get(matchId) === tail) {
+      locks.delete(matchId);
+    }
+  });
+  locks.set(matchId, tail);
+  return result;
+}
+
+function createInitialInnings(firstBattingIndex = 0) {
+  const firstBowlingIndex = firstBattingIndex === 0 ? 1 : 0;
+  return [
+    {
+      battingTeamIndex: firstBattingIndex,
+      bowlingTeamIndex: firstBowlingIndex,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0,
+      extras: { wides: 0, noballs: 0 },
+      strikerIndex: 0,
+      nonStrikerIndex: 1,
+      nextBatterIndex: 2,
+      bowlerIndex: 10,
+      lastBowlerIndex: -1,
+    },
+    {
+      battingTeamIndex: firstBowlingIndex,
+      bowlingTeamIndex: firstBattingIndex,
+      runs: 0,
+      wickets: 0,
+      legalBalls: 0,
+      extras: { wides: 0, noballs: 0 },
+      strikerIndex: 0,
+      nonStrikerIndex: 1,
+      nextBatterIndex: 2,
+      bowlerIndex: 10,
+      lastBowlerIndex: -1,
+    },
+  ];
+}
+
+function pickRandom(items) {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function pickNoBallRuns() {
+  const r = Math.random();
+  if (r < 0.3) return 0;
+  if (r < 0.6) return 1;
+  if (r < 0.78) return 2;
+  if (r < 0.92) return 4;
+  return 6;
+}
+
+function rollDelivery() {
+  const r = Math.random();
+
+  // ~4% wide (extra run, not a legal delivery)
+  if (r < 0.04) {
+    return {
+      runsOffBat: 0,
+      extraRuns: 1,
+      extraType: 'wide',
+      isLegal: false,
+      isWicket: false,
+      dismissalType: null,
+      description: 'WIDE',
+    };
+  }
+
+  // ~3% no-ball (extra run + possible bat runs, not a legal delivery)
+  if (r < 0.07) {
+    const runsOffBat = pickNoBallRuns();
+    return {
+      runsOffBat,
+      extraRuns: 1,
+      extraType: 'noball',
+      isLegal: false,
+      isWicket: false,
+      dismissalType: null,
+      description: runsOffBat === 0 ? 'NO BALL' : `NO BALL + ${runsOffBat}`,
+    };
+  }
+
+  // ~93% legal delivery
+  const lr = Math.random();
+  if (lr < 0.28) {
+    return { runsOffBat: 0, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: 'dot ball' };
+  }
+  if (lr < 0.58) {
+    return { runsOffBat: 1, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: '1 run' };
+  }
+  if (lr < 0.70) {
+    return { runsOffBat: 2, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: '2 runs' };
+  }
+  if (lr < 0.72) {
+    return { runsOffBat: 3, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: '3 runs' };
+  }
+  if (lr < 0.86) {
+    return { runsOffBat: 4, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: 'FOUR' };
+  }
+  if (lr < 0.94) {
+    return { runsOffBat: 6, extraRuns: 0, extraType: 'none', isLegal: true, isWicket: false, dismissalType: null, description: 'SIX' };
+  }
+
+  const dismissalType = pickRandom(DISMISSAL_TYPES);
+  return {
+    runsOffBat: 0,
+    extraRuns: 0,
+    extraType: 'none',
+    isLegal: true,
+    isWicket: true,
+    dismissalType,
+    description: `WICKET (${dismissalType})`,
+  };
+}
+
+function chooseNextBowler(currentBowlerIndex, lastBowlerIndex) {
+  const candidates = BOWLER_INDICES.filter(
+    (idx) => idx !== currentBowlerIndex && idx !== lastBowlerIndex
+  );
+  if (candidates.length > 0) {
+    return pickRandom(candidates);
+  }
+  const fallback = BOWLER_INDICES.filter((idx) => idx !== currentBowlerIndex);
+  return pickRandom(fallback);
+}
+
+function notifyListeners(listeners, payload) {
+  for (const handler of listeners) {
+    Promise.resolve()
+      .then(() => handler(payload))
+      .catch((err) => {
+        console.error('Simulator listener error:', err.message);
+      });
+  }
+}
+
+export function onBallBowled(handler) {
+  if (typeof handler === 'function') {
+    ballListeners.push(handler);
+  }
+}
+
+export function onOverCompleted(handler) {
+  if (typeof handler === 'function') {
+    overListeners.push(handler);
+  }
+}
+
+export async function ensureDemoMatch() {
+  const existing = await Match.findOne({ id: DEMO_MATCH_ID });
+  if (existing) {
+    return existing;
+  }
+
+  try {
+    return await Match.create({
+      id: DEMO_MATCH_ID,
+      title: 'Mumbai Mavericks vs Chennai Chargers',
+      format: 'T20',
+      oversPerInnings: 20,
+      status: 'live',
+      cycle: 1,
+      currentInnings: 1,
+      target: null,
+      result: '',
+      tossText: 'Mumbai Mavericks won the toss and elected to bat',
+      teams: DEFAULT_TEAMS,
+      innings: createInitialInnings(0),
+      lastSeq: 0,
+      lastBallAt: null,
+    });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return Match.findOne({ id: DEMO_MATCH_ID });
+    }
+    throw err;
+  }
+}
+
+export async function getMatchSummary(matchId) {
+  const doc = await Match.findOne({ id: matchId }).lean();
+  return computeMatchSummary(doc);
+}
+
+/**
+ * Bowl one simulated ball (or reset a completed match into its next cycle).
+ * Protected by a per-match mutex to prevent duplicate seq numbers or lost updates.
+ */
+export async function bowlNextBall(matchId = DEMO_MATCH_ID) {
+  return withLock(matchId, async () => {
+    const match = await Match.findOne({ id: matchId });
+    if (!match) {
+      return null;
+    }
+
+    // Cycle reset: keep lastSeq untouched so existing client replay cursors remain valid
+    if (match.status === 'completed') {
+      match.cycle += 1;
+      match.status = 'live';
+      match.currentInnings = 1;
+      match.target = null;
+      match.result = '';
+      const nextBattingIndex = (match.innings[0]?.battingTeamIndex ?? 0) === 0 ? 1 : 0;
+      const battingTeamName = match.teams[nextBattingIndex]?.name || 'Home';
+      match.tossText = `${battingTeamName} won the toss and elected to bat`;
+      match.innings = createInitialInnings(nextBattingIndex);
+      match.markModified('innings');
+      await match.save();
+
+      const summary = computeMatchSummary(match);
+      broadcastEvent(matchId, { type: 'match_reset', match: summary });
+
+      // Non-blocking cleanup keeps MongoDB M0 comfortably below 512 MB
+      const pruneCutoff = match.lastSeq - MAX_RETAINED_BALLS;
+      if (pruneCutoff > 0) {
+        Ball.deleteMany({ matchId, seq: { $lte: pruneCutoff } }).catch((err) => {
+          console.error(`Failed to prune old balls (${matchId}):`, err.message);
+        });
+      }
+
+      return { reset: true, ball: null, match: summary };
+    }
+
+    const inningsNumber = match.currentInnings;
+    const inn = match.innings[inningsNumber - 1];
+    const battingTeam = match.teams[inn.battingTeamIndex];
+    const bowlingTeam = match.teams[inn.bowlingTeamIndex];
+
+    const batter = battingTeam.players[inn.strikerIndex];
+    const nonStriker = battingTeam.players[inn.nonStrikerIndex];
+    const bowler = bowlingTeam.players[inn.bowlerIndex];
+
+    // Capture 1-indexed over before advancing legalBalls
+    const over = Math.floor(inn.legalBalls / 6) + 1;
+    const outcome = rollDelivery();
+
+    let ballInOver;
+    let overLabel;
+    if (outcome.isLegal) {
+      inn.legalBalls += 1;
+      ballInOver = ((inn.legalBalls - 1) % 6) + 1;
+      overLabel = formatOvers(inn.legalBalls);
+    } else {
+      // Wides and no-balls never advance legalBalls or over progress
+      ballInOver = inn.legalBalls % 6;
+      const suffix = outcome.extraType === 'wide' ? 'wd' : 'nb';
+      overLabel = `${formatOvers(inn.legalBalls)} ${suffix}`;
+    }
+
+    const totalRuns = outcome.runsOffBat + outcome.extraRuns;
+    inn.runs += totalRuns;
+    if (outcome.extraType === 'wide') {
+      inn.extras.wides += outcome.extraRuns;
+    } else if (outcome.extraType === 'noball') {
+      inn.extras.noballs += outcome.extraRuns;
+    }
+
+    match.lastSeq += 1;
+    const seq = match.lastSeq;
+    const now = new Date();
+    match.lastBallAt = now;
+
+    if (outcome.isWicket) {
+      inn.wickets += 1;
+      if (inn.wickets < 10) {
+        inn.strikerIndex = inn.nextBatterIndex;
+        inn.nextBatterIndex += 1;
+      }
+    } else if (outcome.runsOffBat % 2 === 1) {
+      [inn.strikerIndex, inn.nonStrikerIndex] = [inn.nonStrikerIndex, inn.strikerIndex];
+    }
+
+    const scoreAfter = {
+      runs: inn.runs,
+      wickets: inn.wickets,
+      legalBalls: inn.legalBalls,
+      overs: formatOvers(inn.legalBalls),
+      runRate: calcRunRate(inn.runs, inn.legalBalls),
+    };
+
+    const overCompleted = outcome.isLegal && inn.legalBalls % 6 === 0;
+    if (overCompleted) {
+      [inn.strikerIndex, inn.nonStrikerIndex] = [inn.nonStrikerIndex, inn.strikerIndex];
+      const previousBowler = inn.bowlerIndex;
+      inn.bowlerIndex = chooseNextBowler(previousBowler, inn.lastBowlerIndex);
+      inn.lastBowlerIndex = previousBowler;
+    }
+
+    let inningsCompleted = false;
+    let matchCompleted = false;
+    const maxBalls = match.oversPerInnings * 6;
+
+    if (inningsNumber === 1) {
+      if (inn.legalBalls >= maxBalls || inn.wickets >= 10) {
+        inningsCompleted = true;
+        match.target = inn.runs + 1;
+        match.currentInnings = 2;
+      }
+    } else if (
+      inn.runs >= match.target ||
+      inn.legalBalls >= maxBalls ||
+      inn.wickets >= 10
+    ) {
+      inningsCompleted = true;
+      matchCompleted = true;
+      match.status = 'completed';
+
+      const firstInningsRuns = match.innings[0].runs;
+      if (inn.runs >= match.target) {
+        const wicketsLeft = 10 - inn.wickets;
+        match.result = `${battingTeam.name} won by ${wicketsLeft} ${
+          wicketsLeft === 1 ? 'wicket' : 'wickets'
+        }`;
+      } else if (inn.runs === firstInningsRuns) {
+        match.result = 'Match tied';
+      } else {
+        const runsMargin = firstInningsRuns - inn.runs;
+        match.result = `${bowlingTeam.name} won by ${runsMargin} ${
+          runsMargin === 1 ? 'run' : 'runs'
+        }`;
+      }
+    }
+
+    // Persist Ball FIRST, then updated Match state
+    const ballDoc = await Ball.create({
+      matchId,
+      cycle: match.cycle,
+      seq,
+      innings: inningsNumber,
+      over,
+      ballInOver,
+      overLabel,
+      batter,
+      nonStriker,
+      bowler,
+      runsOffBat: outcome.runsOffBat,
+      extraRuns: outcome.extraRuns,
+      extraType: outcome.extraType,
+      runs: totalRuns,
+      isLegal: outcome.isLegal,
+      isWicket: outcome.isWicket,
+      dismissalType: outcome.dismissalType,
+      description: outcome.description,
+      commentary: '',
+      scoreAfter,
+      overCompleted,
+      inningsCompleted,
+      matchCompleted,
+      timestamp: now,
+    });
+
+    match.markModified('innings');
+    await match.save();
+
+    const serializedBall = serializeBall(ballDoc);
+    const summary = computeMatchSummary(match);
+
+    broadcastBall(matchId, serializedBall, summary);
+
+    // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed
+    notifyListeners(ballListeners, { matchId, ball: serializedBall, match: summary });
+    if (overCompleted) {
+      notifyListeners(overListeners, {
+        matchId,
+        cycle: match.cycle,
+        innings: inningsNumber,
+        over,
+        ball: serializedBall,
+        match: summary,
+      });
+    }
+
+    return { reset: false, ball: serializedBall, match: summary };
+  });
+}
+
+export function startSimulator() {
+  if (simulatorTimer) {
+    return;
+  }
+
+  simulatorTimer = setInterval(async () => {
+    if (tickInFlight) {
+      return;
+    }
+    tickInFlight = true;
+    try {
+      await bowlNextBall(DEMO_MATCH_ID);
+    } catch (err) {
+      console.error('Simulator tick error:', err.message);
+    } finally {
+      tickInFlight = false;
+    }
+  }, TICK_INTERVAL_MS);
+}
+
+export function stopSimulator() {
+  if (simulatorTimer) {
+    clearInterval(simulatorTimer);
+    simulatorTimer = null;
+  }
+}

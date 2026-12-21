@@ -7,6 +7,14 @@ import { WebSocketServer } from 'ws';
 import bcrypt from 'bcryptjs';
 import User from './models/User.js';
 import authRouter from './routes/auth.js';
+import matchesRouter from './routes/matches.js';
+import { initWsHub, shutdownWsHub } from './services/wsHub.js';
+import {
+  ensureDemoMatch,
+  getMatchSummary,
+  startSimulator,
+  stopSimulator,
+} from './services/simulator.js';
 
 dotenv.config();
 
@@ -22,19 +30,12 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/matches', matchesRouter);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
-wss.on('connection', (ws) => {
-  ws.on('error', (err) => {
-    console.error('WebSocket client error:', err.message);
-  });
-});
-
-wss.on('error', (err) => {
-  console.error('WebSocket server error:', err.message);
-});
+initWsHub(wss, { getMatchSummary });
 
 async function seedAdmin() {
   const email = 'admin@krikbuzz.live';
@@ -62,14 +63,18 @@ async function start() {
   console.log('Connected to MongoDB');
 
   await seedAdmin();
+  await ensureDemoMatch();
 
   server.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
+    startSimulator();
   });
 }
 
 function shutdown(signal) {
   console.log(`${signal} received, shutting down gracefully`);
+  stopSimulator();
+  shutdownWsHub();
   wss.close();
   server.close(async () => {
     await mongoose.connection.close();
