@@ -8,10 +8,14 @@ import bcrypt from 'bcryptjs';
 import User from './models/User.js';
 import authRouter from './routes/auth.js';
 import matchesRouter from './routes/matches.js';
+import predictionsRouter from './routes/predictions.js';
+import chatRouter from './routes/chat.js';
 import { initWsHub, shutdownWsHub } from './services/wsHub.js';
+import { scoreCompletedOver } from './services/predictions.js';
 import {
   ensureDemoMatch,
   getMatchSummary,
+  onOverCompleted,
   startSimulator,
   stopSimulator,
 } from './services/simulator.js';
@@ -31,6 +35,8 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
+app.use('/api/matches', predictionsRouter);
+app.use('/api/matches', chatRouter);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -64,6 +70,7 @@ async function start() {
 
   await seedAdmin();
   await ensureDemoMatch();
+  onOverCompleted(scoreCompletedOver);
 
   server.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
