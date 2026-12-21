@@ -4,6 +4,9 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import { WebSocketServer } from 'ws';
+import bcrypt from 'bcryptjs';
+import User from './models/User.js';
+import authRouter from './routes/auth.js';
 
 dotenv.config();
 
@@ -18,6 +21,8 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use('/api/auth', authRouter);
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
@@ -31,6 +36,23 @@ wss.on('error', (err) => {
   console.error('WebSocket server error:', err.message);
 });
 
+async function seedAdmin() {
+  const email = 'admin@krikbuzz.live';
+  const existing = await User.findOne({ email }).lean();
+  if (existing) {
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash('Admin@123', 10);
+  await User.create({
+    name: 'Admin',
+    email,
+    passwordHash,
+    role: 'admin',
+  });
+  console.log('Seeded default admin user');
+}
+
 async function start() {
   if (!MONGODB_URI) {
     throw new Error('MONGODB_URI environment variable is not set');
@@ -38,6 +60,8 @@ async function start() {
 
   await mongoose.connect(MONGODB_URI);
   console.log('Connected to MongoDB');
+
+  await seedAdmin();
 
   server.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);
