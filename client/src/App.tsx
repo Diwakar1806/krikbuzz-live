@@ -1,190 +1,344 @@
-import { useQuery } from '@tanstack/react-query';
-import { Radio, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { fetchHealth, fetchMatches } from './lib/api';
+import {
+  LogIn,
+  LogOut,
+  Play,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Wifi,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import { useAuth } from './context/AuthContext';
+import { useSimulateBallMutation } from './hooks/useCricketQueries';
+import { useMatchSocket } from './hooks/useMatchSocket';
 import { DEFAULT_MATCH_ID } from './lib/env';
-import { formatRunRate, normalizeMatchText, parseInlineBold } from './lib/format';
-import { queryKeys } from './lib/queryClient';
+import {
+  formatClockTime,
+  formatRunRate,
+  getBallVisualMeta,
+} from './lib/format';
+import type { ConnectionState } from './types/cricket';
 
-const ACCENT_SWATCHES = [
-  { label: 'Live / 4', hex: '#10b981', className: 'bg-neon-emerald' },
-  { label: 'SIX', hex: '#f59e0b', className: 'bg-neon-amber' },
-  { label: 'WICKET', hex: '#f43f5e', className: 'bg-neon-crimson' },
-  { label: 'MM Sky', hex: '#0ea5e9', className: 'bg-neon-sky' },
-  { label: 'AI Violet', hex: '#8b5cf6', className: 'bg-neon-violet' },
-];
-
-const SMOKE_MARKDOWN = 'Parser check: **bold**\u00a0stats & **safe**\u202frendering active.';
+const CONNECTION_PILL: Record<
+  ConnectionState,
+  { label: string; className: string; dotClass: string }
+> = {
+  connecting: {
+    label: 'Connecting',
+    className: 'bg-slate-700/40 text-slate-200 ring-1 ring-slate-500/40',
+    dotClass: 'bg-slate-300',
+  },
+  replaying: {
+    label: 'Replaying',
+    className: 'bg-neon-sky/15 text-neon-sky-bright ring-1 ring-neon-sky/40',
+    dotClass: 'bg-neon-sky-bright animate-pulse',
+  },
+  live: {
+    label: 'Live',
+    className:
+      'bg-neon-emerald/15 text-neon-emerald-bright ring-1 ring-neon-emerald/40',
+    dotClass: 'bg-neon-emerald-bright',
+  },
+  reconnecting: {
+    label: 'Reconnecting',
+    className: 'bg-neon-amber/15 text-neon-gold ring-1 ring-neon-amber/40',
+    dotClass: 'bg-neon-gold animate-pulse',
+  },
+  offline: {
+    label: 'Offline',
+    className:
+      'bg-neon-crimson/15 text-neon-crimson ring-1 ring-neon-crimson/40',
+    dotClass: 'bg-neon-crimson',
+  },
+};
 
 export default function App() {
-  const healthQuery = useQuery({
-    queryKey: queryKeys.health,
-    queryFn: fetchHealth,
-  });
+  const {
+    user,
+    isAuthenticated,
+    isAdmin,
+    isBootstrapping,
+    sessionNotice,
+    openAuthModal,
+    logout,
+    clearSessionNotice,
+  } = useAuth();
 
-  const matchesQuery = useQuery({
-    queryKey: queryKeys.matches,
-    queryFn: fetchMatches,
-  });
+  const {
+    connectionState,
+    match,
+    balls,
+    lastSeq,
+    replayedCount,
+    lastEventAt,
+    manualReconnect,
+  } = useMatchSocket(DEFAULT_MATCH_ID);
 
-  const demoMatch =
-    matchesQuery.data?.matches.find((m) => m.id === DEFAULT_MATCH_ID) ??
-    matchesQuery.data?.matches[0] ??
-    null;
-  const activeInnings = demoMatch
-    ? demoMatch.innings[Math.max(0, demoMatch.currentInnings - 1)]
+  const simulateMutation = useSimulateBallMutation(DEFAULT_MATCH_ID);
+
+  const pill = CONNECTION_PILL[connectionState];
+  const activeInnings = match
+    ? match.innings[Math.max(0, match.currentInnings - 1)]
     : null;
-  const boldSegments = parseInlineBold(normalizeMatchText(SMOKE_MARKDOWN));
+  const recentBalls = balls.slice(-8).reverse();
 
   return (
-    <main className="stadium-backdrop min-h-[100svh] px-4 py-8 text-slate-100 sm:px-6 sm:py-12">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-        <header className="glass-card flex items-center gap-4 rounded-2xl p-5 shadow-xl">
-          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-stadium-elevated ring-1 ring-neon-sky/30">
-            <svg
-              viewBox="0 0 64 64"
-              className="h-9 w-9 animate-seam-spin"
-              aria-hidden="true"
-            >
-              <defs>
-                <radialGradient id="kb-ball" cx="32%" cy="28%" r="72%">
-                  <stop offset="0%" stopColor="#fb7185" />
-                  <stop offset="65%" stopColor="#e11d48" />
-                  <stop offset="100%" stopColor="#881337" />
-                </radialGradient>
-              </defs>
-              <circle cx="32" cy="32" r="26" fill="url(#kb-ball)" />
-              <path
-                d="M18 14c9 10 9 26 0 36M46 14c-9 10-9 26 0 36"
-                fill="none"
-                stroke="#fef3c7"
-                strokeWidth="2.8"
-                strokeDasharray="4 3"
-                strokeLinecap="round"
-              />
-            </svg>
+    <main className="stadium-backdrop min-h-[100svh] px-4 py-6 text-slate-100 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <header className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-xl">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-neon-sky to-neon-emerald font-display text-sm font-bold text-stadium-deep">
+              KB
+            </span>
+            <div>
+              <h1 className="font-display text-base font-bold text-white sm:text-lg">
+                Krikbuzz Live
+              </h1>
+              <p className="text-[11px] text-slate-400">
+                Auth &amp; Live WS Smoke Console
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="bg-gradient-to-r from-neon-sky-bright via-neon-emerald-bright to-neon-gold bg-clip-text text-2xl font-bold tracking-tight text-transparent sm:text-3xl">
-              Krikbuzz Live
-            </h1>
-            <p className="text-xs text-slate-400 sm:text-sm">
-              Floodlight Stadium Neon — Design System &amp; API Smoke Preview
-            </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${pill.className}`}
+              aria-live="polite"
+            >
+              <span className="relative flex h-2 w-2" aria-hidden="true">
+                {connectionState === 'live' && (
+                  <span className="animate-live-pulse absolute inline-flex h-full w-full rounded-full bg-neon-emerald-bright" />
+                )}
+                <span
+                  className={`relative inline-flex h-2 w-2 rounded-full ${pill.dotClass}`}
+                />
+              </span>
+              {connectionState === 'offline' ? (
+                <WifiOff className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Wifi className="h-3 w-3" aria-hidden="true" />
+              )}
+              {pill.label}
+            </span>
+
+            <button
+              type="button"
+              onClick={manualReconnect}
+              aria-label="Reconnect live stream"
+              title="Reconnect"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stadium-border bg-stadium-deep/60 text-slate-300 transition-colors hover:border-neon-sky/50 hover:text-white"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+
+            {isBootstrapping ? (
+              <span className="animate-shimmer h-8 w-20 rounded-lg" />
+            ) : isAuthenticated && user ? (
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/70 px-2.5 py-1.5 text-xs text-slate-200">
+                  {isAdmin && (
+                    <Shield
+                      className="h-3.5 w-3.5 text-neon-gold"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="max-w-28 truncate font-medium">
+                    {user.name}
+                  </span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      isAdmin
+                        ? 'bg-neon-amber/20 text-neon-gold'
+                        : 'bg-neon-sky/15 text-neon-sky-bright'
+                    }`}
+                  >
+                    {user.role}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="inline-flex items-center gap-1 rounded-lg border border-stadium-border bg-stadium-deep/60 px-2.5 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/50 hover:text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-neon-sky to-neon-emerald px-3 py-1.5 text-xs font-semibold text-stadium-deep transition-opacity hover:opacity-90"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </header>
 
+        {sessionNotice && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-xl border border-neon-amber/40 bg-neon-amber/12 px-4 py-2.5 text-xs font-medium text-amber-100"
+          >
+            <span>{sessionNotice}</span>
+            <button
+              type="button"
+              onClick={clearSessionNotice}
+              aria-label="Dismiss session notice"
+              className="rounded p-0.5 text-amber-200 hover:bg-neon-amber/20"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         <section
-          aria-label="Accent color swatches"
+          aria-label="Live match summary"
           className="glass-card rounded-2xl p-5"
         >
-          <h2 className="mb-3 text-sm font-semibold tracking-wide text-slate-300 uppercase">
-            Accent Palette
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {ACCENT_SWATCHES.map((swatch) => (
-              <div
-                key={swatch.label}
-                className="flex flex-col gap-2 rounded-xl border border-stadium-border bg-stadium-deep/60 p-3"
-              >
-                <div className={`h-8 w-full rounded-lg ${swatch.className}`} />
-                <div className="flex flex-col">
-                  <span className="text-xs font-semibold text-slate-100">
-                    {swatch.label}
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    {swatch.hex}
-                  </span>
+          {!match || !activeInnings ? (
+            <div className="h-24 animate-shimmer rounded-xl" />
+          ) : (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium tracking-wide text-neon-sky-bright uppercase">
+                    {match.format} • Cycle {match.cycle} • {match.status}
+                  </p>
+                  <h2 className="mt-0.5 font-display text-xl font-bold text-white">
+                    {match.title}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-400">
+                    {activeInnings.battingTeam} batting • {match.striker}* &amp;{' '}
+                    {match.nonStriker} vs {match.bowler}
+                  </p>
+                </div>
+
+                <div className="text-right">
+                  <p
+                    className="tabular-nums-strict font-mono text-3xl font-bold text-neon-emerald-bright"
+                    aria-live="polite"
+                  >
+                    {activeInnings.runs}/{activeInnings.wickets}
+                  </p>
+                  <p className="tabular-nums-strict font-mono text-xs text-slate-300">
+                    {activeInnings.overs} ov • RR{' '}
+                    {formatRunRate(activeInnings.runRate)}
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border pt-3 font-mono text-[11px] text-slate-400 tabular-nums-strict">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>lastSeq: {lastSeq}</span>
+                  <span>replayed: {replayedCount}</span>
+                  <span>
+                    lastEvent:{' '}
+                    {lastEventAt ? formatClockTime(lastEventAt) : '—'}
+                  </span>
+                </div>
+
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => simulateMutation.mutate()}
+                    disabled={simulateMutation.isPending}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-neon-amber/40 bg-neon-amber/15 px-3 py-1.5 font-sans text-xs font-semibold text-neon-gold transition-colors hover:bg-neon-amber/25 disabled:opacity-60"
+                  >
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    <span>
+                      {simulateMutation.isPending
+                        ? 'Bowling…'
+                        : 'Test Bowl Next Ball'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         <section
-          aria-label="Backend connectivity status"
-          className="glass-card flex flex-col gap-4 rounded-2xl p-5"
+          aria-label="Recent deliveries stream"
+          className="glass-card rounded-2xl p-5"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-slate-300 uppercase">
-              <Radio className="h-4 w-4 text-neon-emerald-bright" aria-hidden="true" />
-              Backend Connectivity
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold tracking-wide text-slate-300 uppercase">
+              Latest 8 Deliveries
             </h2>
-
-            {healthQuery.isPending ? (
-              <span className="animate-shimmer rounded-full px-3 py-1 text-xs text-slate-300">
-                Checking…
-              </span>
-            ) : healthQuery.isError ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-neon-crimson/15 px-3 py-1 text-xs font-semibold text-neon-crimson ring-1 ring-neon-crimson/40">
-                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                API Offline
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-neon-emerald/15 px-3 py-1 text-xs font-semibold text-neon-emerald-bright ring-1 ring-neon-emerald/40">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                API {healthQuery.data.status.toUpperCase()}
-              </span>
-            )}
+            <span className="font-mono text-[11px] text-slate-400 tabular-nums-strict">
+              {balls.length} buffered
+            </span>
           </div>
 
-          {matchesQuery.isPending && (
-            <div className="h-20 animate-shimmer rounded-xl" />
-          )}
+          {recentBalls.length === 0 ? (
+            <p className="rounded-xl border border-stadium-border bg-stadium-deep/50 px-4 py-6 text-center text-xs text-slate-400">
+              Waiting for deliveries from the live stream…
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2.5">
+              {recentBalls.map((ball) => {
+                const meta = getBallVisualMeta(ball);
+                return (
+                  <li
+                    key={ball.seq}
+                    className="flex items-start gap-3 rounded-xl border border-stadium-border bg-stadium-deep/55 p-3"
+                  >
+                    <span
+                      className={`inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-xs tabular-nums-strict ${meta.badgeClass} ${meta.ringClass}`}
+                    >
+                      {meta.shortLabel}
+                    </span>
 
-          {matchesQuery.isError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-neon-crimson/35 bg-neon-crimson/10 p-3 text-sm text-rose-200"
-            >
-              Could not reach backend matches endpoint:{' '}
-              {matchesQuery.error instanceof Error
-                ? matchesQuery.error.message
-                : 'Unknown error'}
-            </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-100">
+                          <span className="tabular-nums-strict font-mono text-neon-sky-bright">
+                            {ball.overLabel}
+                          </span>{' '}
+                          • {ball.bowler} to {ball.batter}
+                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] text-slate-500 tabular-nums-strict">
+                            #{ball.seq}
+                          </span>
+                          {ball.commentarySource && (
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                                ball.commentarySource === 'groq'
+                                  ? 'bg-neon-violet/20 text-neon-violet-bright ring-1 ring-neon-violet/35'
+                                  : 'bg-stadium-elevated text-slate-400 ring-1 ring-stadium-border'
+                              }`}
+                            >
+                              {ball.commentarySource === 'groq' && (
+                                <Sparkles
+                                  className="h-2.5 w-2.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              {ball.commentarySource === 'groq'
+                                ? 'Groq AI'
+                                : 'Local'}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {ball.commentary ? (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                          {ball.commentary}
+                        </p>
+                      ) : (
+                        <div className="mt-1.5 h-3 w-3/4 animate-shimmer rounded" />
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-
-          {demoMatch && activeInnings && (
-            <div className="rounded-xl border border-stadium-border bg-stadium-deep/65 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-medium text-neon-sky-bright uppercase">
-                    {demoMatch.format} • Match ID: {demoMatch.id}
-                  </p>
-                  <p className="mt-0.5 font-display text-lg font-semibold text-white">
-                    {demoMatch.title}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="tabular-nums-strict font-mono text-2xl font-bold text-neon-emerald-bright">
-                    {activeInnings.runs}/{activeInnings.wickets}
-                  </p>
-                  <p className="tabular-nums-strict font-mono text-xs text-slate-400">
-                    {activeInnings.overs} ov • RR {formatRunRate(activeInnings.runRate)}
-                  </p>
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-stadium-border pt-3 font-mono text-xs text-slate-300 tabular-nums-strict">
-                <span>Status: {demoMatch.status}</span>
-                <span>Cycle: {demoMatch.cycle}</span>
-                <span>lastSeq: {demoMatch.lastSeq}</span>
-              </div>
-            </div>
-          )}
-
-          <p className="flex items-center gap-2 border-t border-stadium-border pt-3 text-xs text-slate-300">
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright" aria-hidden="true" />
-            <span>
-              {boldSegments.map((seg, idx) =>
-                seg.bold ? (
-                  <strong key={idx} className="font-semibold text-white">
-                    {seg.text}
-                  </strong>
-                ) : (
-                  <span key={idx}>{seg.text}</span>
-                )
-              )}
-            </span>
-          </p>
         </section>
       </div>
     </main>
