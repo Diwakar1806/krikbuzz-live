@@ -12,7 +12,7 @@ import {
   Send,
   ShieldAlert,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useCooldownTimer } from '../../hooks/useCooldownTimer';
 import { useSendChatMutation } from '../../hooks/useCricketQueries';
 import { ApiError } from '../../lib/api';

@@ -9,7 +9,7 @@ import {
 import { ScoreboardHeader } from './components/scoreboard/ScoreboardHeader';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { TabSkeleton } from './components/ui/TabSkeleton';
-import { useAuth } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
 import { DEFAULT_MATCH_ID } from './lib/env';
 import { getDismissalShort } from './lib/format';

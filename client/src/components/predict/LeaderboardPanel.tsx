@@ -1,5 +1,5 @@
 import { AlertCircle, Crown, RefreshCw, Trophy } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useLeaderboardQuery } from '../../hooks/useCricketQueries';
 import { getOrdinal } from '../../lib/format';
 import type { LeaderboardEntry } from '../../types/cricket';
@@ -26,63 +26,79 @@ function PodiumCard({
   slot: 1 | 2 | 3;
   isMe: boolean;
 }) {
-  const style =
+  // Tie-aware styling keeps tied 1st-place fans in gold with a crown while preserving 3-column order
+  const visualRank = (
+    entry.rank >= 1 && entry.rank <= 3 ? entry.rank : slot
+  ) as 1 | 2 | 3;
+
+  const orderClass =
     slot === 1
-      ? 'border-neon-gold/60 bg-gradient-to-b from-neon-amber/22 to-stadium-deep/90 shadow-[0_0_26px_rgba(251,191,36,0.2)] sm:order-2 sm:-mt-3'
+      ? 'sm:order-2 sm:-mt-3'
       : slot === 2
-        ? 'border-neon-sky/45 bg-gradient-to-b from-neon-sky/16 to-stadium-deep/90 sm:order-1'
-        : 'border-amber-600/45 bg-gradient-to-b from-orange-500/14 to-stadium-deep/90 sm:order-3';
+        ? 'sm:order-1'
+        : 'sm:order-3';
+
+  const toneClass =
+    visualRank === 1
+      ? 'border-neon-gold/60 bg-gradient-to-b from-neon-amber/22 to-stadium-deep/90 shadow-[0_0_26px_rgba(251,191,36,0.2)]'
+      : visualRank === 2
+        ? 'border-neon-sky/45 bg-gradient-to-b from-neon-sky/16 to-stadium-deep/90'
+        : 'border-amber-600/45 bg-gradient-to-b from-orange-500/14 to-stadium-deep/90';
 
   const avatarGradient =
-    slot === 1
+    visualRank === 1
       ? 'from-neon-gold to-neon-amber'
-      : slot === 2
+      : visualRank === 2
         ? 'from-sky-200 to-neon-sky'
         : 'from-amber-400 to-orange-600';
 
   const badgeColor =
-    slot === 1
+    visualRank === 1
       ? 'text-neon-gold'
-      : slot === 2
+      : visualRank === 2
         ? 'text-neon-sky-bright'
         : 'text-amber-400';
 
   return (
     <div
-      className={`flex flex-col items-center rounded-2xl border px-3 py-3 text-center ${style}`}
+      className={`flex flex-row items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-left sm:flex-col sm:items-center sm:justify-start sm:gap-0 sm:px-3 sm:text-center ${orderClass} ${toneClass}`}
     >
-      <div className="mb-1.5 flex items-center gap-1 font-mono text-[11px] font-bold">
-        {slot === 1 && (
-          <Crown className="h-3.5 w-3.5 text-neon-gold" aria-hidden="true" />
-        )}
-        <span className={badgeColor}>{getOrdinal(entry.rank)}</span>
+      <div className="flex min-w-0 items-center gap-2.5 sm:flex-col sm:gap-0">
+        <div className="flex shrink-0 items-center gap-1 font-mono text-[11px] font-bold sm:mb-1.5">
+          {visualRank === 1 && (
+            <Crown className="h-3.5 w-3.5 text-neon-gold" aria-hidden="true" />
+          )}
+          <span className={badgeColor}>{getOrdinal(entry.rank)}</span>
+        </div>
+
+        <span
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-display text-xs font-bold text-stadium-deep shadow-md sm:h-10 sm:w-10 ${avatarGradient}`}
+        >
+          {getInitials(entry.name)}
+        </span>
+
+        <p className="flex min-w-0 items-center gap-1 text-xs font-bold text-white sm:mt-2 sm:max-w-full sm:justify-center">
+          <span className="truncate">{entry.name}</span>
+          {isMe && (
+            <span className="shrink-0 rounded bg-neon-sky/25 px-1 py-0.5 text-[9px] font-bold text-neon-sky-bright">
+              You
+            </span>
+          )}
+        </p>
       </div>
 
-      <span
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br font-display text-xs font-bold text-stadium-deep shadow-md ${avatarGradient}`}
-      >
-        {getInitials(entry.name)}
-      </span>
-
-      <p className="mt-2 flex max-w-full items-center justify-center gap-1 text-xs font-bold text-white">
-        <span className="truncate">{entry.name}</span>
-        {isMe && (
-          <span className="shrink-0 rounded bg-neon-sky/25 px-1 py-0.5 text-[9px] font-bold text-neon-sky-bright">
-            You
+      <div className="shrink-0 text-right sm:text-center">
+        <p className="font-display text-lg font-bold text-white tabular-nums-strict sm:mt-1">
+          <CountUp value={entry.points} />
+          <span className="ml-0.5 font-mono text-[10px] font-normal text-slate-400">
+            pts
           </span>
-        )}
-      </p>
+        </p>
 
-      <p className="mt-1 font-display text-lg font-bold text-white tabular-nums-strict">
-        <CountUp value={entry.points} />
-        <span className="ml-0.5 font-mono text-[10px] font-normal text-slate-400">
-          pts
-        </span>
-      </p>
-
-      <p className="font-mono text-[10px] text-slate-400 tabular-nums-strict">
-        {entry.exactHits} exact
-      </p>
+        <p className="font-mono text-[10px] text-slate-400 tabular-nums-strict">
+          {entry.exactHits} exact
+        </p>
+      </div>
     </div>
   );
 }
@@ -120,7 +136,7 @@ export function LeaderboardPanel({ matchId }: LeaderboardPanelProps) {
           onClick={() => void leaderboardQuery.refetch()}
           aria-label="Refresh leaderboard"
           title="Refresh leaderboard"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stadium-border bg-stadium-deep/60 text-slate-300 transition-colors hover:border-neon-amber/50 hover:text-white"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-stadium-border bg-stadium-deep/60 text-slate-300 transition-colors hover:border-neon-amber/50 hover:text-white"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 ${leaderboardQuery.isFetching ? 'animate-spin text-neon-gold' : ''}`}
@@ -202,8 +218,8 @@ export function LeaderboardPanel({ matchId }: LeaderboardPanelProps) {
               podiumEntries.length === 1
                 ? 'grid-cols-1'
                 : podiumEntries.length === 2
-                  ? 'grid-cols-2'
-                  : 'grid-cols-3'
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-3'
             }`}
           >
             {podiumEntries.map((entry, idx) => (

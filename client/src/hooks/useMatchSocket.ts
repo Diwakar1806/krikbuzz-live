@@ -70,16 +70,6 @@ interface PendingCommentary {
   source: AiSource;
 }
 
-function extractCommentarySource(value: unknown): AiSource | undefined {
-  if (value && typeof value === 'object' && 'commentarySource' in value) {
-    const src = (value as { commentarySource?: unknown }).commentarySource;
-    if (src === 'groq' || src === 'fallback') {
-      return src;
-    }
-  }
-  return undefined;
-}
-
 function mergeBalls(
   existing: LiveBall[],
   incoming: LiveBall[],
@@ -214,7 +204,7 @@ export function useMatchSocket(
   // Hydrate recent deliveries relative to lastSeq (avoids old-cycle `since=0&limit=30` trap)
   const hydrateRecentBalls = useCallback(
     async (targetSeq: number, targetCycle: number | null) => {
-      if (hasHydratedRef.current || targetSeq <= 0 || ballsRef.current.length > 0) {
+      if (hasHydratedRef.current || targetSeq <= 0) {
         return;
       }
 
@@ -232,7 +222,7 @@ export function useMatchSocket(
 
         const fetched: LiveBall[] = res.balls.map((ball) => ({
           ...ball,
-          commentarySource: extractCommentarySource(ball),
+          commentarySource: ball.commentarySource ?? undefined,
         }));
         const effectiveCycle =
           targetCycle ??
@@ -396,7 +386,7 @@ export function useMatchSocket(
               dismissalType: msg.dismissalType,
               description: msg.description,
               commentary: msg.commentary,
-              commentarySource: extractCommentarySource(msg),
+              commentarySource: msg.commentarySource ?? undefined,
               scoreAfter: msg.scoreAfter,
               overCompleted: msg.overCompleted,
               inningsCompleted: msg.inningsCompleted,
@@ -493,7 +483,11 @@ export function useMatchSocket(
               queryClient.setQueryData(queryKeys.match(matchId), msg.match);
             }
 
-            if (ballsRef.current.length === 0 && snapshotLastSeq > 0) {
+            // Also hydrate when partial replay returned only a handful of missed balls
+            if (
+              ballsRef.current.length < 24 &&
+              snapshotLastSeq > ballsRef.current.length
+            ) {
               void hydrateRecentBalls(
                 snapshotLastSeq,
                 msg.match?.cycle ?? activeCycleRef.current
@@ -592,9 +586,15 @@ export function useMatchSocket(
         // Close handler owns teardown and backoff scheduling
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (disposedRef.current || wsRef.current !== ws) return;
         wsRef.current = null;
+        // Stop retrying on terminal server policy closes (e.g., unknown_match / invalid_url)
+        if (event.code === 1008) {
+          clearReconnectTimer();
+          setConnectionState('offline');
+          return;
+        }
         scheduleReconnect();
       };
     };

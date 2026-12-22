@@ -134,7 +134,7 @@ export function HighlightBanner({ banner, onDismiss }: HighlightBannerProps) {
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss highlight banner"
-        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-stadium-deep/50 hover:text-white"
+        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-stadium-deep/50 hover:text-white"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>

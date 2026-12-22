@@ -191,7 +191,13 @@ export function PredictSection({
       if (next) {
         setSelectedInnings(prediction.innings);
         setSelectedOver(next.over);
-      } else if (firstOpen && firstOpen.over !== prediction.over) {
+      } else if (
+        firstOpen &&
+        !(
+          firstOpen.innings === prediction.innings &&
+          firstOpen.over === prediction.over
+        )
+      ) {
         setSelectedInnings(firstOpen.innings);
         setSelectedOver(firstOpen.over);
       } else {

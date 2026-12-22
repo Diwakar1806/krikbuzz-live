@@ -10,7 +10,7 @@ import {
   Target,
   type LucideIcon,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useCreatePredictionMutation } from '../../hooks/useCricketQueries';
 import { ApiError } from '../../lib/api';
 import { getTeamAccent, PREDICTION_BUCKETS } from '../../lib/format';

@@ -101,7 +101,7 @@ export function ConnectionPill({
           onClick={onReconnect}
           aria-label="Reconnect live stream"
           title="Reconnect live stream"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stadium-border bg-stadium-deep/60 text-slate-300 transition-colors hover:border-neon-sky/50 hover:text-white"
+          className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-stadium-border bg-stadium-deep/60 text-slate-300 transition-colors hover:border-neon-sky/50 hover:text-white"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         </button>

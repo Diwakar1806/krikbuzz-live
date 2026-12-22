@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, Shield, Sparkles, X } from 'lucide-react';
-import { useAuth, type AuthModalMode } from '../../context/AuthContext';
+import { useAuth, type AuthModalMode } from '../../context/useAuth';
 import { ApiError } from '../../lib/api';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -121,6 +121,13 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
       setError('Password must be at least 6 characters.');
       return;
     }
+    if (
+      mode === 'signup' &&
+      new TextEncoder().encode(password).length > 72
+    ) {
+      setError('Password must be 72 bytes or fewer.');
+      return;
+    }
     if (!password) {
       setError('Please enter your password.');
       return;
@@ -169,7 +176,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
           type="button"
           onClick={closeAuthModal}
           aria-label="Close authentication modal"
-          className="absolute top-4 right-4 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
+          className="absolute top-3 right-3 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

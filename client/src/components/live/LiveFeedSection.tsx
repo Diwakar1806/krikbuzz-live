@@ -83,7 +83,8 @@ export function LiveFeedSection({
   useEffect(() => {
     const prev = prevLatestSeqRef.current;
     prevLatestSeqRef.current = latestSeq;
-    if (latestSeq > prev && isScrolledDownRef.current) {
+    // Skip initial hydration jump (0 -> N) so browser scroll restoration never shows phantom unread balls
+    if (prev > 0 && latestSeq > prev && isScrolledDownRef.current) {
       setUnreadCount((count) => count + (latestSeq - prev));
     }
   }, [latestSeq]);
@@ -141,7 +142,6 @@ export function LiveFeedSection({
       let group = groupMap.get(groupKey);
       if (!group) {
         const innMeta = match?.innings[ball.innings - 1];
-        const fallbackTeam = match?.teams[ball.innings - 1];
         group = {
           groupKey,
           cycle: ball.cycle,
@@ -149,8 +149,8 @@ export function LiveFeedSection({
           over: ball.over,
           allBalls: [],
           visibleBalls: [],
-          battingTeamShort: innMeta?.shortName || fallbackTeam?.shortName || 'TM',
-          battingTeamName: innMeta?.battingTeam || fallbackTeam?.name || '',
+          battingTeamShort: innMeta?.shortName || `I${ball.innings}`,
+          battingTeamName: innMeta?.battingTeam || `Inn ${ball.innings}`,
         };
         groupMap.set(groupKey, group);
       }
@@ -217,22 +217,20 @@ export function LiveFeedSection({
             totalVisibleBalls={feedData.totalVisibleBalls}
           />
 
-          {/* Smart Jump-to-Latest Pill */}
+          {/* Smart Jump-to-Latest Pill (anchored bottom-center to avoid sticky over-header collisions) */}
           {showJumpButton && (
-            <div className="pointer-events-none sticky top-[4.5rem] z-20 flex justify-center">
-              <button
-                type="button"
-                onClick={handleJumpToLatest}
-                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-emerald to-neon-sky-bright px-3.5 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_28px_rgba(16,185,129,0.4)] transition-transform hover:scale-105"
-              >
-                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {unreadCount > 0
-                    ? `Latest ball (+${unreadCount})`
-                    : 'Jump to latest'}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleJumpToLatest}
+              className="fixed bottom-20 left-1/2 z-30 inline-flex min-h-[40px] -translate-x-1/2 items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-emerald to-neon-sky-bright px-4 py-2 text-xs font-bold text-stadium-deep shadow-[0_8px_28px_rgba(16,185,129,0.4)] transition-transform hover:scale-105 lg:bottom-6"
+            >
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {unreadCount > 0
+                  ? `Latest ball (+${unreadCount})`
+                  : 'Jump to latest'}
+              </span>
+            </button>
           )}
 
           {!feedData.hasAnyBalls ? (

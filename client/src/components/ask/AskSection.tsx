@@ -88,7 +88,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
   }, [entries, scrollThreadToBottom]);
 
   const submitQuestion = useCallback(
-    async (rawQuestion: string) => {
+    async (rawQuestion: string, retryEntryId?: string) => {
       const cleaned = rawQuestion.trim();
       if (
         !cleaned ||
@@ -99,16 +99,28 @@ export function AskSection({ matchId, match }: AskSectionProps) {
         return;
       }
 
-      const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const pendingEntry: AskEntry = {
-        id: entryId,
-        question: cleaned,
-        isLoading: true,
-        createdAt: new Date().toISOString(),
-      };
+      const entryId =
+        retryEntryId ?? `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-      setEntries((prev) => [...prev, pendingEntry].slice(-MAX_ENTRIES));
-      setQuestion('');
+      if (retryEntryId) {
+        // Retry in place so the existing failed bubble updates cleanly instead of duplicating
+        setEntries((prev) =>
+          prev.map((item) =>
+            item.id === retryEntryId
+              ? { ...item, isLoading: true, error: undefined }
+              : item
+          )
+        );
+      } else {
+        const pendingEntry: AskEntry = {
+          id: entryId,
+          question: cleaned,
+          isLoading: true,
+          createdAt: new Date().toISOString(),
+        };
+        setEntries((prev) => [...prev, pendingEntry].slice(-MAX_ENTRIES));
+        setQuestion('');
+      }
 
       try {
         const res = await askMutation.mutateAsync(cleaned);
@@ -262,7 +274,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
               <AskMessageBubble
                 key={entry.id}
                 entry={entry}
-                onRetry={(q) => void submitQuestion(q)}
+                onRetry={(id, q) => void submitQuestion(q, id)}
               />
             ))}
           </div>

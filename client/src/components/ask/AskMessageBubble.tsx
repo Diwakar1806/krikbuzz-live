@@ -27,7 +27,7 @@ export interface AskEntry {
 
 interface AskMessageBubbleProps {
   entry: AskEntry;
-  onRetry?: (question: string) => void;
+  onRetry?: (id: string, question: string) => void;
 }
 
 function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
@@ -103,7 +103,7 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
               {onRetry && (
                 <button
                   type="button"
-                  onClick={() => onRetry(entry.question)}
+                  onClick={() => onRetry(entry.id, entry.question)}
                   className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-neon-crimson/45 bg-neon-crimson/18 px-2.5 text-xs font-semibold text-white hover:bg-neon-crimson/30"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />

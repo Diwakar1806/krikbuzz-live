@@ -12,7 +12,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import type { AppTab, ConnectionState, MatchSummary } from '../../types/cricket';
 import { ConnectionPill } from '../ui/ConnectionPill';
 import { CricketBallBadge } from '../ui/CricketBallBadge';

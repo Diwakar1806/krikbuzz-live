@@ -6,7 +6,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useChatHistoryQuery } from '../../hooks/useCricketQueries';
 import type { MatchSummary } from '../../types/cricket';
 import { ShinyText } from '../ui/ShinyText';
@@ -49,6 +49,7 @@ export function ChatSection({ matchId, match }: ChatSectionProps) {
       behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth',
     });
     isNearBottomRef.current = true;
+    forceScrollNextRef.current = false;
     setUnreadCount(0);
   }, []);
 
@@ -140,7 +141,7 @@ export function ChatSection({ matchId, match }: ChatSectionProps) {
             onClick={() => void chatQuery.refetch()}
             aria-label="Refresh chat messages"
             title="Refresh chat"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stadium-border bg-stadium-card/80 text-slate-300 transition-colors hover:border-neon-sky/45 hover:text-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-stadium-border bg-stadium-card/80 text-slate-300 transition-colors hover:border-neon-sky/45 hover:text-white"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''}`}

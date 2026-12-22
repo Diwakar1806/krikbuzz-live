@@ -107,6 +107,7 @@ export interface Ball {
   dismissalType: DismissalType;
   description: string;
   commentary: string;
+  commentarySource?: AiSource | null;
   scoreAfter: BallScoreAfter;
   overCompleted: boolean;
   inningsCompleted: boolean;
@@ -266,6 +267,7 @@ export interface Prediction {
 export interface MyPredictionsResponse {
   predictions: Prediction[];
   totalPoints: number;
+  totalCount?: number;
 }
 
 export interface CreatePredictionPayload {

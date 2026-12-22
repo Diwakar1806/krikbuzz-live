@@ -6,7 +6,7 @@ import {
   RefreshCw,
   Target,
 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useMyPredictionsQuery } from '../../hooks/useCricketQueries';
 import { formatClockTime } from '../../lib/format';
 import { CountUp } from '../ui/CountUp';
@@ -51,12 +51,19 @@ export function MyPredictionsList({
           ? sorted.filter((p) => p.settled)
           : sorted;
 
+    const totalCount = predictionsQuery.data?.totalCount;
+    const isCapped =
+      (totalCount !== undefined && totalCount > items.length) ||
+      items.length >= 200;
+
     return {
       totalPoints: predictionsQuery.data?.totalPoints ?? 0,
       exactHits,
       pendingCount,
       settledCount,
       allCount: items.length,
+      totalCount,
+      isCapped,
       showCycleBadge,
       visible,
     };
@@ -114,10 +121,17 @@ export function MyPredictionsList({
       className="glass-card rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
-          <Target className="h-4 w-4 text-neon-sky-bright" aria-hidden="true" />
-          My Predictions
-        </h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+            <Target className="h-4 w-4 text-neon-sky-bright" aria-hidden="true" />
+            My Predictions
+          </h3>
+          {summary.isCapped && (
+            <span className="rounded-full border border-stadium-border bg-stadium-deep/75 px-2 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums-strict">
+              Showing latest {summary.allCount} of {summary.totalCount ?? '200+'}
+            </span>
+          )}
+        </div>
 
         <div
           className="flex items-center gap-1 rounded-xl border border-stadium-border bg-stadium-deep/70 p-0.5"

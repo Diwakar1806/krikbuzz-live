@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Loader2, Play, Shield } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 import { useSimulateBallMutation } from '../../hooks/useCricketQueries';
 import { ApiError } from '../../lib/api';
 import type { MatchStatus } from '../../types/cricket';

@@ -157,7 +157,7 @@ export function ManhattanChart({
 }: ManhattanChartProps) {
   const teamHex = getTeamHex(teamShort);
 
-  const { data, avgRpo, maxRuns } = useMemo(() => {
+  const { data, avgRpo, maxRuns, totalLegalBalls } = useMemo(() => {
     const target = inningsList.find(
       (inn) => inn.inningsNumber === selectedInnings
     );
@@ -194,6 +194,7 @@ export function ManhattanChart({
       data: rows,
       avgRpo: Number(average.toFixed(1)),
       maxRuns: peak,
+      totalLegalBalls,
     };
   }, [inningsList, selectedInnings, teamHex]);
 
@@ -240,7 +241,7 @@ export function ManhattanChart({
             />
             Wicket
           </span>
-          {data.length > 0 && (
+          {totalLegalBalls >= 6 && (
             <span className="font-mono text-slate-400 tabular-nums-strict">
               Avg {avgRpo.toFixed(1)}
             </span>
@@ -287,18 +288,20 @@ export function ManhattanChart({
                 axisLine={false}
                 tickLine={false}
               />
-              <ReferenceLine
-                y={avgRpo}
-                stroke="#38bdf8"
-                strokeDasharray="4 4"
-                strokeOpacity={0.7}
-                label={{
-                  value: `Avg ${avgRpo.toFixed(1)}`,
-                  position: 'insideTopRight',
-                  fill: '#7dd3fc',
-                  fontSize: 10,
-                }}
-              />
+              {totalLegalBalls >= 6 && (
+                <ReferenceLine
+                  y={avgRpo}
+                  stroke="#38bdf8"
+                  strokeDasharray="4 4"
+                  strokeOpacity={0.7}
+                  label={{
+                    value: `Avg ${avgRpo.toFixed(1)}`,
+                    position: 'insideTopRight',
+                    fill: '#7dd3fc',
+                    fontSize: 10,
+                  }}
+                />
+              )}
               <Tooltip
                 cursor={{ fill: 'rgba(56,189,248,0.08)' }}
                 content={ManhattanTooltip}
