@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Radio, Sparkles } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
 import { TabPlaceholder } from './components/layout/TabPlaceholder';
+import { LiveFeedSection } from './components/live/LiveFeedSection';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
   HighlightBanner,
@@ -11,7 +11,7 @@ import { ScoreboardHeader } from './components/scoreboard/ScoreboardHeader';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
 import { DEFAULT_MATCH_ID } from './lib/env';
-import { getBallVisualMeta, getDismissalShort } from './lib/format';
+import { getDismissalShort } from './lib/format';
 import type {
   AppTab,
   WsMatchResetMessage,
@@ -237,8 +237,6 @@ export default function App() {
     onMatchReset: handleMatchReset,
   });
 
-  const recentBalls = balls.slice(-10).reverse();
-
   return (
     <AppShell
       activeTab={activeTab}
@@ -267,92 +265,13 @@ export default function App() {
       />
 
       {activeTab === 'live' ? (
-        <section
-          aria-label="Live ball-by-ball feed preview"
-          className="glass-card rounded-2xl p-4 sm:p-5"
-        >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-display text-sm font-bold tracking-wide text-slate-200 uppercase">
-              <Radio
-                className="h-4 w-4 text-neon-emerald-bright"
-                aria-hidden="true"
-              />
-              Live Ball Feed
-            </h2>
-            <span className="font-mono text-[11px] text-slate-400 tabular-nums-strict">
-              Latest 10 of {balls.length} buffered
-            </span>
-          </div>
-
-          {recentBalls.length === 0 ? (
-            <p className="rounded-xl border border-stadium-border bg-stadium-deep/55 px-4 py-8 text-center text-xs text-slate-400">
-              Waiting for the next delivery from the live simulator…
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-2.5">
-              {recentBalls.map((ball) => {
-                const meta = getBallVisualMeta(ball);
-                return (
-                  <li
-                    key={ball.seq}
-                    className="flex items-start gap-3 rounded-xl border border-stadium-border bg-stadium-deep/55 p-3 transition-colors hover:border-neon-sky/30"
-                  >
-                    <span
-                      className={`inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-1.5 font-mono text-xs tabular-nums-strict ${meta.badgeClass} ${meta.ringClass}`}
-                    >
-                      {meta.shortLabel}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-slate-100">
-                          <span className="tabular-nums-strict font-mono text-neon-sky-bright">
-                            {ball.overLabel}
-                          </span>{' '}
-                          • {ball.bowler} to {ball.batter}
-                        </p>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] text-slate-500 tabular-nums-strict">
-                            #{ball.seq}
-                          </span>
-                          {ball.commentarySource && (
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                                ball.commentarySource === 'groq'
-                                  ? 'bg-neon-violet/20 text-neon-violet-bright ring-1 ring-neon-violet/35'
-                                  : 'bg-stadium-elevated text-slate-400 ring-1 ring-stadium-border'
-                              }`}
-                            >
-                              {ball.commentarySource === 'groq' && (
-                                <Sparkles
-                                  className="h-2.5 w-2.5"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              {ball.commentarySource === 'groq'
-                                ? 'Groq AI'
-                                : 'Local'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {ball.commentary ? (
-                        <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                          {ball.commentary}
-                        </p>
-                      ) : (
-                        <div className="mt-1.5 h-3 w-3/4 animate-shimmer rounded" />
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-
-          <p className="mt-4 border-t border-stadium-border pt-3 text-center text-[11px] text-slate-400">
-            Preview feed — full grouped Over Feed &amp; Current Over Strip arrive next.
-          </p>
-        </section>
+        <LiveFeedSection
+          matchId={DEFAULT_MATCH_ID}
+          match={match}
+          balls={balls}
+          lastSeq={lastSeq}
+          onNavigateTab={handleTabChange}
+        />
       ) : (
         <TabPlaceholder
           tab={activeTab}
