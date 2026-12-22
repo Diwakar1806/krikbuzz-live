@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { TabPlaceholder } from './components/layout/TabPlaceholder';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
+import { PredictSection } from './components/predict/PredictSection';
 import { ScorecardSection } from './components/scorecard/ScorecardSection';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
@@ -275,6 +276,12 @@ export default function App() {
         />
       ) : activeTab === 'scorecard' ? (
         <ScorecardSection
+          matchId={DEFAULT_MATCH_ID}
+          match={match}
+          balls={balls}
+        />
+      ) : activeTab === 'predict' ? (
+        <PredictSection
           matchId={DEFAULT_MATCH_ID}
           match={match}
           balls={balls}
