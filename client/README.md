@@ -1,32 +1,31 @@
-# React + TypeScript + Vite
+# Krikbuzz Live — Frontend Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Mobile-first real-time cricket match center built with **React 19**, **TypeScript 7** (`strict: true`), **Vite 8**, **Tailwind CSS v4**, **TanStack Query v5**, **Recharts v3**, and **Lucide React**.
 
-Currently, two official plugins are available:
+For full architecture, API/WebSocket contracts, reconnect replay design, AI guardrails, and deployment instructions, see the root [../README.md](../README.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local Development
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Leave `VITE_API_URL` and `VITE_WS_URL` empty in `.env.local` (see [.env.example](.env.example)) so Vite proxies `/api` and `/ws` directly to `http://localhost:5000`.
+
+## Scripts & Quality Checks
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Start Vite dev server on `http://localhost:5173` with `/api` + `/ws` proxy |
+| `npm run build` | Type-check (`tsc -b`) and build production bundle with Rolldown vendor chunks |
+| `npm run preview` | Preview production build locally on `http://localhost:4173` |
+| `npm run lint` | Run Oxlint across `src/` |
+| `npx tsc -p tsconfig.app.json --noEmit` | Strict TypeScript check for app source |
+| `npx tsc -p tsconfig.node.json --noEmit` | Strict TypeScript check for Vite config |
+
+## Production Notes
+
+- Set `VITE_API_URL` (no trailing slash) and `VITE_WS_URL` (`wss://<backend>/ws`) in Vercel.
+- [vercel.json](vercel.json) configures SPA rewrites, immutable asset caching, `Permissions-Policy`, and `Content-Security-Policy`.
+- Heavy tabs (`Scorecard`, `Predict`, `Chat`, `Ask AI`) are lazy-loaded with Data Saver–aware prefetching and `ErrorBoundary` recovery.

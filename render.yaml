@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: krikbuzz-live-server
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Optional overrides (add in Render dashboard if needed):
+      # - GROQ_REASONING_MODEL ("true" or "false"; auto-detected from GROQ_MODEL by default)
+      # - GROQ_COMMENTARY_MODE ("all" to call Groq for non-key balls)
