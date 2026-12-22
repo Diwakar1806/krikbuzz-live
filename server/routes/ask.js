@@ -3,6 +3,7 @@ import { createUserRateLimiter } from '../middleware/rateLimit.js';
 import { getMatchScorecard, answerMatchQuestion } from '../services/ai.js';
 
 const router = Router();
+const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
 // Protects Groq quota on public /ask while comfortably allowing contract tests
 const askLimiter = createUserRateLimiter({
   max: 12,
@@ -26,7 +27,9 @@ router.get('/:id/scorecard', async (req, res) => {
 router.post('/:id/ask', askLimiter, async (req, res) => {
   try {
     const question =
-      typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+      typeof req.body?.question === 'string'
+        ? req.body.question.replace(ZERO_WIDTH_PATTERN, '').trim()
+        : '';
     if (!question || question.length > 400) {
       return res
         .status(400)

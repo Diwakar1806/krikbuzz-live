@@ -533,6 +533,9 @@ describe('utils/matchStats.js', () => {
     assert.doesNotMatch(teamScoreAnswer, /Mumbai Mavericks \(MM\):/);
     assert.doesNotMatch(teamScoreAnswer, /don't have that information/i);
     assert.match(buildFallbackAnswer('List the teams', stats), /Mumbai Mavericks \(MM\):/);
+    const mmSquad = buildFallbackAnswer('Who plays for Mumbai Mavericks?', stats);
+    assert.match(mmSquad, /Mumbai Mavericks \(MM\):.*Aarav Sharma/);
+    assert.doesNotMatch(mmSquad, /Chennai Chargers \(CC\):/);
   });
 
   it('buildFallbackAnswer refuses unknown players, external players, ungrounded topics, predictions, and prompt injection', () => {

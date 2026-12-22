@@ -8,6 +8,7 @@ import { broadcastEvent } from '../services/wsHub.js';
 
 const router = Router();
 const chatLimiter = createUserRateLimiter({ max: 5, windowMs: 10_000 });
+const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
 
 function serializeMessage(doc) {
   return {
@@ -64,7 +65,10 @@ router.post('/:id/chat', requireAuth, chatLimiter, async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const text =
+      typeof req.body?.text === 'string'
+        ? req.body.text.replace(ZERO_WIDTH_PATTERN, '').trim()
+        : '';
     if (text.length < 1 || text.length > 300) {
       return res.status(400).json({
         error: 'Message text must be between 1 and 300 characters',

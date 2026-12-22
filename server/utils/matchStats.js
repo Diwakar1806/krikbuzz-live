@@ -959,8 +959,9 @@ export function buildFallbackAnswer(question, stats) {
   }
 
   // 16. Teams / squad / lineups / players
-  if (/\b(?:teams?|squads?|lineups?|playing\s+xi|players?)\b/.test(q)) {
-    return stats.teams
+  if (/\b(?:teams?|squads?|lineups?|playing\s+xi|players?|plays?\s+for)\b/.test(q)) {
+    const targetTeams = requestedTeam ? [requestedTeam] : stats.teams;
+    return targetTeams
       .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
       .join(' | ');
   }

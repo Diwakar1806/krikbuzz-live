@@ -40,13 +40,16 @@ export function MyPredictionsList({
       uniqueCycles.size > 1 ||
       (currentCycle !== null && items.some((p) => p.cycle !== currentCycle));
 
-    const pendingCount = items.filter((p) => !p.settled).length;
+    const isActivePending = (p: (typeof items)[number]) =>
+      !p.settled && (currentCycle === null || p.cycle >= currentCycle);
+
+    const pendingCount = items.filter(isActivePending).length;
     const settledCount = items.filter((p) => p.settled).length;
     const exactHits = items.filter((p) => p.settled && p.points === 10).length;
 
     const visible =
       filter === 'pending'
-        ? sorted.filter((p) => !p.settled)
+        ? sorted.filter(isActivePending)
         : filter === 'settled'
           ? sorted.filter((p) => p.settled)
           : sorted;
@@ -221,13 +224,19 @@ export function MyPredictionsList({
       ) : (
         <ul className="flex max-h-[340px] flex-col gap-2 overflow-y-auto pr-0.5">
           {summary.visible.map((pred) => {
-            const outcomeClass = !pred.settled
-              ? 'border-neon-sky/35 bg-neon-sky/14 text-neon-sky-bright'
-              : pred.points === 10
-                ? 'border-neon-emerald/45 bg-neon-emerald/16 text-neon-emerald-bright'
-                : pred.points === 3
-                  ? 'border-neon-sky/45 bg-neon-sky/16 text-neon-sky-bright'
-                  : 'border-neon-crimson/30 bg-neon-crimson/10 text-rose-200';
+            const isUnplayedPastCycle =
+              !pred.settled &&
+              currentCycle !== null &&
+              pred.cycle < currentCycle;
+            const outcomeClass = isUnplayedPastCycle
+              ? 'border-stadium-border bg-stadium-elevated/60 text-slate-400'
+              : !pred.settled
+                ? 'border-neon-sky/35 bg-neon-sky/14 text-neon-sky-bright'
+                : pred.points === 10
+                  ? 'border-neon-emerald/45 bg-neon-emerald/16 text-neon-emerald-bright'
+                  : pred.points === 3
+                    ? 'border-neon-sky/45 bg-neon-sky/16 text-neon-sky-bright'
+                    : 'border-neon-crimson/30 bg-neon-crimson/10 text-rose-200';
 
             return (
               <li
@@ -255,7 +264,9 @@ export function MyPredictionsList({
                 <span
                   className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums-strict ${outcomeClass}`}
                 >
-                  {!pred.settled ? (
+                  {isUnplayedPastCycle ? (
+                    'Unplayed'
+                  ) : !pred.settled ? (
                     <>
                       <span
                         className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-sky-bright"

@@ -19,45 +19,45 @@ function getInitials(name: string): string {
 
 function PodiumCard({
   entry,
-  slot,
   isMe,
+  orderClass = '',
 }: {
   entry: LeaderboardEntry;
-  slot: 1 | 2 | 3;
   isMe: boolean;
+  orderClass?: string;
 }) {
-  // Tie-aware styling keeps tied 1st-place fans in gold with a crown while preserving 3-column order
-  const visualRank = (
-    entry.rank >= 1 && entry.rank <= 3 ? entry.rank : slot
-  ) as 1 | 2 | 3;
-
-  const orderClass =
-    slot === 1
-      ? 'sm:order-2 sm:-mt-3'
-      : slot === 2
-        ? 'sm:order-1'
-        : 'sm:order-3';
+  // Visual tier derives strictly from competition rank, never array position
+  const rankTier =
+    entry.rank === 1 || entry.rank === 2 || entry.rank === 3
+      ? entry.rank
+      : null;
 
   const toneClass =
-    visualRank === 1
+    rankTier === 1
       ? 'border-neon-gold/60 bg-gradient-to-b from-neon-amber/22 to-stadium-deep/90 shadow-[0_0_26px_rgba(251,191,36,0.2)]'
-      : visualRank === 2
+      : rankTier === 2
         ? 'border-neon-sky/45 bg-gradient-to-b from-neon-sky/16 to-stadium-deep/90'
-        : 'border-amber-600/45 bg-gradient-to-b from-orange-500/14 to-stadium-deep/90';
+        : rankTier === 3
+          ? 'border-amber-600/45 bg-gradient-to-b from-orange-500/14 to-stadium-deep/90'
+          : 'border-stadium-border bg-stadium-deep/75';
 
   const avatarGradient =
-    visualRank === 1
+    rankTier === 1
       ? 'from-neon-gold to-neon-amber'
-      : visualRank === 2
+      : rankTier === 2
         ? 'from-sky-200 to-neon-sky'
-        : 'from-amber-400 to-orange-600';
+        : rankTier === 3
+          ? 'from-amber-400 to-orange-600'
+          : 'from-slate-500 to-slate-600';
 
   const badgeColor =
-    visualRank === 1
+    rankTier === 1
       ? 'text-neon-gold'
-      : visualRank === 2
+      : rankTier === 2
         ? 'text-neon-sky-bright'
-        : 'text-amber-400';
+        : rankTier === 3
+          ? 'text-amber-400'
+          : 'text-slate-300';
 
   return (
     <div
@@ -65,7 +65,7 @@ function PodiumCard({
     >
       <div className="flex min-w-0 items-center gap-2.5 sm:flex-col sm:gap-0">
         <div className="flex shrink-0 items-center gap-1 font-mono text-[11px] font-bold sm:mb-1.5">
-          {visualRank === 1 && (
+          {rankTier === 1 && (
             <Crown className="h-3.5 w-3.5 text-neon-gold" aria-hidden="true" />
           )}
           <span className={badgeColor}>{getOrdinal(entry.rank)}</span>
@@ -111,6 +111,13 @@ export function LeaderboardPanel({ matchId }: LeaderboardPanelProps) {
   // Visual podium takes top 3 entries; remaining entries populate the scrollable ranked list
   const podiumEntries = entries.slice(0, 3);
   const listEntries = entries.slice(3);
+  // Center-elevate sole 1st place between the other two cards; keep tied 1st-place cards level
+  const useBroadcastOrder =
+    podiumEntries.length === 3 &&
+    podiumEntries.filter((e) => e.rank === 1).length === 1;
+  const soleFirstUserId = useBroadcastOrder
+    ? podiumEntries.find((e) => e.rank === 1)?.userId ?? null
+    : null;
   const myEntry = user
     ? entries.find((entry) => entry.userId === user.id) ?? null
     : null;
@@ -222,14 +229,27 @@ export function LeaderboardPanel({ matchId }: LeaderboardPanelProps) {
                   : 'grid-cols-1 sm:grid-cols-3'
             }`}
           >
-            {podiumEntries.map((entry, idx) => (
-              <PodiumCard
-                key={entry.userId}
-                entry={entry}
-                slot={(idx + 1) as 1 | 2 | 3}
-                isMe={Boolean(user && entry.userId === user.id)}
-              />
-            ))}
+            {podiumEntries.map((entry) => {
+              let orderClass = '';
+              if (useBroadcastOrder) {
+                if (entry.userId === soleFirstUserId) {
+                  orderClass = 'sm:order-2 sm:-mt-3';
+                } else {
+                  const nonFirstOrder = podiumEntries
+                    .filter((e) => e.userId !== soleFirstUserId)
+                    .indexOf(entry);
+                  orderClass = nonFirstOrder === 0 ? 'sm:order-1' : 'sm:order-3';
+                }
+              }
+              return (
+                <PodiumCard
+                  key={entry.userId}
+                  entry={entry}
+                  orderClass={orderClass}
+                  isMe={Boolean(user && entry.userId === user.id)}
+                />
+              );
+            })}
           </div>
 
           {/* Remaining Ranked List */}

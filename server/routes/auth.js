@@ -3,8 +3,15 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { createUserRateLimiter } from '../middleware/rateLimit.js';
 
 const router = Router();
+const authLimiter = createUserRateLimiter({
+  max: 20,
+  windowMs: 60_000,
+  label: 'auth requests',
+});
+const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 60;
@@ -30,9 +37,12 @@ function signToken(user) {
   });
 }
 
-router.post('/signup', async (req, res) => {
+router.post('/signup', authLimiter, async (req, res) => {
   try {
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const name =
+      typeof req.body?.name === 'string'
+        ? req.body.name.replace(ZERO_WIDTH_PATTERN, '').trim()
+        : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
@@ -44,7 +54,9 @@ router.post('/signup', async (req, res) => {
     if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
+    const visiblePassword = password.replace(ZERO_WIDTH_PATTERN, '').trim();
     if (
+      visiblePassword.length === 0 ||
       password.length < MIN_PASSWORD_LENGTH ||
       Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_LENGTH
     ) {
@@ -77,7 +89,7 @@ router.post('/signup', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';

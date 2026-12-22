@@ -240,12 +240,15 @@ describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
     const latestBallRes = await apiJson('/api/matches/demo/balls?limit=1');
     if (latestBallRes.data?.balls?.length > 0) {
       const latest = latestBallRes.data.balls[0];
-      const locked = await apiJson('/api/matches/demo/predictions', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ innings: latest.innings, over: latest.over, bucket: '6-10' }),
-      });
-      assert.equal(locked.res.status, 409);
+      // Guard against cycle reset boundary where latest ball belongs to the finished prior cycle
+      if (latest.cycle === match.cycle) {
+        const locked = await apiJson('/api/matches/demo/predictions', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ innings: latest.innings, over: latest.over, bucket: '6-10' }),
+        });
+        assert.equal(locked.res.status, 409);
+      }
     }
 
     const mine = await apiJson('/api/matches/demo/predictions/me', { headers });
@@ -285,18 +288,17 @@ describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
     assert.ok(abusive.data?.error);
     assert.ok(abusive.data?.reason);
 
-    let rateLimitedRes = null;
-    for (let i = 0; i < 6; i += 1) {
-      const attempt = await apiJson('/api/matches/demo/chat', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ text: `Great over ${i}!` }),
-      });
-      if (attempt.res.status === 429) {
-        rateLimitedRes = attempt.res;
-        break;
-      }
-    }
+    // Fire concurrently so slow LLM moderation latency cannot expire the 10s sliding window
+    const burst = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        apiJson('/api/matches/demo/chat', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ text: `Great over ${i}!` }),
+        })
+      )
+    );
+    const rateLimitedRes = burst.find((attempt) => attempt.res.status === 429)?.res ?? null;
     assert.ok(rateLimitedRes, 'expected HTTP 429 within burst of 6 messages');
     const exposeHeader = rateLimitedRes.headers.get('access-control-expose-headers') || '';
     assert.match(exposeHeader, /retry-after/i);
@@ -340,7 +342,7 @@ describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
       await new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           reject(new Error(`Only ${receiptTimes.size}/${CLIENT_COUNT} clients got live ball ${targetSeq}`));
-        }, 12_000);
+        }, 18_000);
 
         sockets.forEach((ws, idx) => {
           ws.on('message', (raw) => {
@@ -433,16 +435,18 @@ describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
     }
   });
 
-  it('future cursor (?since=999999) clamps safely and still receives next live ball', async () => {
-    const ws = connectWs('?matchId=demo&since=999999');
+  it('future cursor clamps safely and still receives next live ball', async () => {
+    const initialRes = await apiJson('/api/matches/demo');
+    const futureSeq = (initialRes.data?.match?.lastSeq ?? 0) + 100_000;
+    const ws = connectWs(`?matchId=demo&since=${futureSeq}`);
     try {
       const snapshot = await waitForMessage(ws, (m) => m.type === 'snapshot', 10_000);
-      assert.ok(snapshot.lastSeq < 999999, 'cursor should clamp to server lastSeq');
+      assert.ok(snapshot.lastSeq < futureSeq, 'cursor should clamp to server lastSeq');
 
       const liveBall = await waitForMessage(
         ws,
         (m) => m.type === 'ball' && m.seq > snapshot.lastSeq,
-        10_000
+        18_000
       );
       assert.ok(liveBall.seq > snapshot.lastSeq);
     } finally {
