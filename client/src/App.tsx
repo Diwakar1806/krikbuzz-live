@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
-import { TabPlaceholder } from './components/layout/TabPlaceholder';
+import { AskSection } from './components/ask/AskSection';
+import { ChatSection } from './components/chat/ChatSection';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
 import { PredictSection } from './components/predict/PredictSection';
 import { ScorecardSection } from './components/scorecard/ScorecardSection';
@@ -286,11 +287,10 @@ export default function App() {
           match={match}
           balls={balls}
         />
+      ) : activeTab === 'chat' ? (
+        <ChatSection matchId={DEFAULT_MATCH_ID} match={match} />
       ) : (
-        <TabPlaceholder
-          tab={activeTab}
-          onBackToLive={() => handleTabChange('live')}
-        />
+        <AskSection matchId={DEFAULT_MATCH_ID} match={match} />
       )}
     </AppShell>
   );

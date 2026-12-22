@@ -1,0 +1,341 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
+import {
+  Clock,
+  Loader2,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { useCooldownTimer } from '../../hooks/useCooldownTimer';
+import { useAskMatchMutation } from '../../hooks/useCricketQueries';
+import { ApiError } from '../../lib/api';
+import type { MatchSummary } from '../../types/cricket';
+import { ShinyText } from '../ui/ShinyText';
+import { AskMessageBubble, type AskEntry } from './AskMessageBubble';
+
+interface AskSectionProps {
+  matchId: string;
+  match: MatchSummary | null;
+}
+
+const QUESTION_MAX_LENGTH = 400;
+const MAX_ENTRIES = 20;
+const REFUSAL_REGEX = /don't have that information/i;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+}
+
+export function AskSection({ matchId, match }: AskSectionProps) {
+  const askMutation = useAskMatchMutation(matchId);
+  const { secondsLeft, isCoolingDown, startCooldown } = useCooldownTimer();
+
+  const [entries, setEntries] = useState<AskEntry[]>([]);
+  const [question, setQuestion] = useState('');
+  const threadRef = useRef<HTMLDivElement | null>(null);
+
+  const activeInnings = match
+    ? match.innings[Math.max(0, match.currentInnings - 1)]
+    : null;
+
+  const starterChips = useMemo(() => {
+    const isChase = match?.currentInnings === 2 && match?.target !== null;
+    return [
+      {
+        text: 'What is the current score, overs, and run rate?',
+        badge: undefined,
+      },
+      { text: 'Who is the top scorer right now?', badge: undefined },
+      { text: 'Who has taken the most wickets?', badge: undefined },
+      {
+        text: isChase
+          ? 'How many runs are needed to win and what is the required run rate?'
+          : 'Summarize the innings score and extras so far.',
+        badge: undefined,
+      },
+      {
+        text: 'What is the weather at the stadium?',
+        badge: 'Refusal test',
+      },
+    ];
+  }, [match?.currentInnings, match?.target]);
+
+  const scrollThreadToBottom = useCallback(() => {
+    const el = threadRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+  }, []);
+
+  useEffect(() => {
+    if (entries.length > 0) {
+      scrollThreadToBottom();
+    }
+  }, [entries, scrollThreadToBottom]);
+
+  const submitQuestion = useCallback(
+    async (rawQuestion: string) => {
+      const cleaned = rawQuestion.trim();
+      if (
+        !cleaned ||
+        cleaned.length > QUESTION_MAX_LENGTH ||
+        askMutation.isPending ||
+        isCoolingDown
+      ) {
+        return;
+      }
+
+      const entryId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const pendingEntry: AskEntry = {
+        id: entryId,
+        question: cleaned,
+        isLoading: true,
+        createdAt: new Date().toISOString(),
+      };
+
+      setEntries((prev) => [...prev, pendingEntry].slice(-MAX_ENTRIES));
+      setQuestion('');
+
+      try {
+        const res = await askMutation.mutateAsync(cleaned);
+        const isRefusal = REFUSAL_REGEX.test(res.answer);
+        setEntries((prev) =>
+          prev.map((item) =>
+            item.id === entryId
+              ? {
+                  ...item,
+                  isLoading: false,
+                  answer: res.answer,
+                  source: res.source,
+                  grounded: res.grounded,
+                  isRefusal,
+                }
+              : item
+          )
+        );
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 429) {
+          startCooldown(err.retryAfterSec ?? 60);
+        }
+        const message =
+          err instanceof ApiError
+            ? err.error
+            : err instanceof Error
+              ? err.message
+              : 'Failed to answer question. Please try again.';
+        setEntries((prev) =>
+          prev.map((item) =>
+            item.id === entryId
+              ? { ...item, isLoading: false, error: message }
+              : item
+          )
+        );
+      }
+    },
+    [askMutation, isCoolingDown, startCooldown]
+  );
+
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void submitQuestion(question);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      void submitQuestion(question);
+    }
+  };
+
+  const trimmed = question.trim();
+  const nearLimit = question.length >= Math.floor(QUESTION_MAX_LENGTH * 0.85);
+  const canSubmit =
+    trimmed.length >= 1 &&
+    question.length <= QUESTION_MAX_LENGTH &&
+    !askMutation.isPending &&
+    !isCoolingDown;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-bold tracking-tight sm:text-xl">
+            <ShinyText text="ASK THE MATCH" tone="violet" />
+          </h2>
+          <p className="text-xs text-slate-400">
+            Answers grounded strictly in live match data
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-neon-violet/35 bg-neon-violet/12 px-2.5 py-1 font-mono text-[11px] font-semibold text-neon-violet-bright tabular-nums-strict">
+            {activeInnings
+              ? `Inn ${match?.currentInnings ?? 1} · ${activeInnings.runs}/${activeInnings.wickets}`
+              : 'Live'}
+          </span>
+
+          {entries.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setEntries([])}
+              aria-label="Clear Q&A thread"
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-stadium-border bg-stadium-card/80 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/45 hover:text-white"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Clear</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Starter Question Chips */}
+      <div
+        className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible"
+        aria-label="Suggested match questions"
+      >
+        {starterChips.map((chip) => (
+          <button
+            key={chip.text}
+            type="button"
+            disabled={askMutation.isPending || isCoolingDown}
+            onClick={() => void submitQuestion(chip.text)}
+            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+              chip.badge
+                ? 'border-neon-amber/35 bg-neon-amber/10 text-amber-100 hover:border-neon-gold/60 hover:bg-neon-amber/18'
+                : 'border-neon-violet/30 bg-stadium-card/80 text-slate-200 hover:border-neon-violet-bright/60 hover:bg-neon-violet/15 hover:text-white'
+            }`}
+          >
+            <span>{chip.text}</span>
+            {chip.badge && (
+              <span className="rounded bg-neon-amber/25 px-1.5 py-0.5 font-mono text-[9px] font-bold text-neon-gold uppercase">
+                {chip.badge}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* Thread Window */}
+      <div
+        ref={threadRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Ask the match conversation"
+        className="glass-card h-[46vh] max-h-[500px] min-h-[280px] overflow-y-auto rounded-2xl p-3.5 sm:h-[52vh] sm:p-4"
+      >
+        {entries.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+            <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-neon-violet/15 text-neon-violet-bright ring-1 ring-neon-violet/35">
+              <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <h3 className="flex items-center gap-1.5 font-display text-base font-bold text-white">
+              <Sparkles
+                className="h-4 w-4 text-neon-violet-bright"
+                aria-hidden="true"
+              />
+              Zero-Hallucination Match Analyst
+            </h3>
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+              Ask about scores, batters, bowlers, overs, or chase math —
+              out-of-scope guesses like weather, umpires, or career stats are
+              honestly refused.
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {entries.map((entry) => (
+              <AskMessageBubble
+                key={entry.id}
+                entry={entry}
+                onRetry={(q) => void submitQuestion(q)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Rate Limit Banner (429) */}
+      {isCoolingDown && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center gap-2 rounded-xl border border-neon-amber/45 bg-neon-amber/14 px-3.5 py-2 text-xs font-medium text-amber-100"
+        >
+          <Clock
+            className="h-4 w-4 shrink-0 text-neon-gold"
+            aria-hidden="true"
+          />
+          <span className="tabular-nums-strict">
+            Question limit reached — try again in <strong>{secondsLeft}s</strong>
+          </span>
+        </div>
+      )}
+
+      {/* Composer Form */}
+      <form
+        onSubmit={handleFormSubmit}
+        className="glass-card flex items-end gap-2 rounded-2xl p-3"
+      >
+        <div className="relative min-w-0 flex-1">
+          <textarea
+            rows={1}
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about top scorer, over 5, wickets, or chase equation…"
+            aria-label="Ask a question about the match"
+            maxLength={QUESTION_MAX_LENGTH}
+            disabled={askMutation.isPending}
+            className="max-h-28 min-h-[44px] w-full resize-none rounded-xl border border-stadium-border bg-stadium-deep/85 py-2.5 pr-16 pl-3.5 text-sm text-white placeholder-slate-500 transition-colors focus:border-neon-violet-bright disabled:opacity-60"
+          />
+          <span
+            aria-live="off"
+            className={`pointer-events-none absolute right-3 bottom-2.5 font-mono text-[10px] tabular-nums-strict ${
+              question.length >= QUESTION_MAX_LENGTH
+                ? 'font-bold text-neon-crimson'
+                : nearLimit
+                  ? 'text-neon-gold'
+                  : 'text-slate-500'
+            }`}
+          >
+            {question.length}/{QUESTION_MAX_LENGTH}
+          </span>
+        </div>
+
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          aria-label="Submit question"
+          className="inline-flex h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-violet to-neon-sky px-3.5 text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {askMutation.isPending ? (
+            <Loader2 className="h-4.5 w-4.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Send className="h-4.5 w-4.5" aria-hidden="true" />
+          )}
+        </button>
+      </form>
+
+      <p className="text-center text-[11px] text-slate-400">
+        12 questions / min · Powered by Groq with deterministic stats fallback
+      </p>
+    </div>
+  );
+}
+
+export default AskSection;

@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDown,
+  MessageSquare,
+  RefreshCw,
+  ShieldCheck,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useChatHistoryQuery } from '../../hooks/useCricketQueries';
+import type { MatchSummary } from '../../types/cricket';
+import { ShinyText } from '../ui/ShinyText';
+import { ChatComposer } from './ChatComposer';
+import { ChatMessageItem } from './ChatMessageItem';
+
+interface ChatSectionProps {
+  matchId: string;
+  match: MatchSummary | null;
+}
+
+const CHAT_MAX_LENGTH = 300;
+const GROUP_WINDOW_MS = 2 * 60 * 1000;
+const NEAR_BOTTOM_THRESHOLD_PX = 96;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  );
+}
+
+export function ChatSection({ matchId, match }: ChatSectionProps) {
+  const { user } = useAuth();
+  const chatQuery = useChatHistoryQuery(matchId, 100);
+  const messages = chatQuery.data ?? [];
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+  const hasInitialScrolledRef = useRef(false);
+  const prevLastIdRef = useRef<string | null>(null);
+  const forceScrollNextRef = useRef(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const scrollToBottom = useCallback((instant = false) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: instant || prefersReducedMotion() ? 'auto' : 'smooth',
+    });
+    isNearBottomRef.current = true;
+    setUnreadCount(0);
+  }, []);
+
+  // Track scroll position to pause auto-scroll when the user reads older messages
+  const handleScroll = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const nearBottom = distance < NEAR_BOTTOM_THRESHOLD_PX;
+    isNearBottomRef.current = nearBottom;
+    if (nearBottom) {
+      setUnreadCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (messages.length === 0) {
+      prevLastIdRef.current = null;
+      return;
+    }
+
+    const latestId = messages[messages.length - 1].id;
+    const prevId = prevLastIdRef.current;
+
+    if (!hasInitialScrolledRef.current) {
+      hasInitialScrolledRef.current = true;
+      prevLastIdRef.current = latestId;
+      scrollToBottom(true);
+      return;
+    }
+
+    if (latestId === prevId) {
+      return;
+    }
+
+    const prevIndex = prevId
+      ? messages.findIndex((msg) => msg.id === prevId)
+      : -1;
+    const addedCount =
+      prevIndex >= 0 ? messages.length - 1 - prevIndex : 1;
+    prevLastIdRef.current = latestId;
+
+    if (forceScrollNextRef.current || isNearBottomRef.current) {
+      forceScrollNextRef.current = false;
+      scrollToBottom(false);
+    } else if (addedCount > 0) {
+      setUnreadCount((count) => count + addedCount);
+    }
+  }, [messages, scrollToBottom]);
+
+  const handleOwnMessageSent = useCallback(() => {
+    forceScrollNextRef.current = true;
+    // Also scroll immediately in case WS arrived before REST resolved
+    window.requestAnimationFrame(() => scrollToBottom(false));
+  }, [scrollToBottom]);
+
+  const activeInnings = match
+    ? match.innings[Math.max(0, match.currentInnings - 1)]
+    : null;
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="font-display text-lg font-bold tracking-tight sm:text-xl">
+            <ShinyText text="LIVE FAN LOUNGE" tone="sky" />
+          </h2>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-400">
+            <span className="inline-flex items-center gap-1 rounded-full border border-neon-emerald/35 bg-neon-emerald/12 px-2 py-0.5 font-semibold text-neon-emerald-bright">
+              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              AI Moderated
+            </span>
+            {activeInnings && (
+              <span className="font-mono text-slate-400 tabular-nums-strict">
+                {activeInnings.shortName} · {activeInnings.runs}/
+                {activeInnings.wickets}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-stadium-border bg-stadium-card/80 px-2.5 py-1 font-mono text-[11px] text-slate-300 tabular-nums-strict">
+            {messages.length} {messages.length === 1 ? 'msg' : 'msgs'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void chatQuery.refetch()}
+            aria-label="Refresh chat messages"
+            title="Refresh chat"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-stadium-border bg-stadium-card/80 text-slate-300 transition-colors hover:border-neon-sky/45 hover:text-white"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </div>
+
+      {/* Chat Stream */}
+      <div className="relative">
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScroll}
+          role="log"
+          aria-live="polite"
+          aria-label="Live fan chat messages"
+          className="glass-card h-[50vh] max-h-[540px] min-h-[300px] overflow-y-auto rounded-2xl p-3.5 sm:h-[56vh] sm:p-4"
+        >
+          {chatQuery.isPending && !chatQuery.data ? (
+            <div className="flex flex-col gap-3">
+              <div className="h-12 w-3/4 animate-shimmer rounded-2xl" />
+              <div className="ml-auto h-12 w-2/3 animate-shimmer rounded-2xl" />
+              <div className="h-12 w-4/5 animate-shimmer rounded-2xl" />
+              <div className="h-12 w-1/2 animate-shimmer rounded-2xl" />
+            </div>
+          ) : chatQuery.isError && !chatQuery.data ? (
+            <div
+              role="alert"
+              className="flex h-full flex-col items-center justify-center text-center"
+            >
+              <AlertCircle
+                className="mb-2 h-6 w-6 text-neon-crimson"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-white">
+                Could not load fan chat
+              </p>
+              <p className="mt-1 text-xs text-rose-200/80">
+                {chatQuery.error instanceof Error
+                  ? chatQuery.error.message
+                  : 'Please retry in a moment.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void chatQuery.refetch()}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-neon-crimson/20 px-3.5 py-2 text-xs font-semibold text-white hover:bg-neon-crimson/30"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry
+              </button>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+              <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-neon-sky/12 text-neon-sky-bright ring-1 ring-neon-sky/30">
+                <MessageSquare className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <p className="font-display text-sm font-bold text-white">
+                No messages yet — cheer the first delivery!
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-slate-400">
+                React to boundaries, wickets, and tight overs in real time.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col">
+              {messages.map((msg, idx) => {
+                const prev = idx > 0 ? messages[idx - 1] : null;
+                const timeGap = prev
+                  ? Math.abs(
+                      Date.parse(msg.createdAt) - Date.parse(prev.createdAt)
+                    )
+                  : Number.POSITIVE_INFINITY;
+                const isGroupedWithPrev = Boolean(
+                  prev && prev.userId === msg.userId && timeGap < GROUP_WINDOW_MS
+                );
+
+                return (
+                  <ChatMessageItem
+                    key={msg.id}
+                    message={msg}
+                    isOwn={Boolean(user && msg.userId === user.id)}
+                    isGroupedWithPrev={isGroupedWithPrev}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Floating Unread Pill */}
+        {unreadCount > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+            <button
+              type="button"
+              onClick={() => scrollToBottom(false)}
+              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-transform hover:scale-105"
+            >
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {unreadCount} new {unreadCount === 1 ? 'message' : 'messages'}
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Docked Composer */}
+      <ChatComposer
+        matchId={matchId}
+        maxLength={CHAT_MAX_LENGTH}
+        onMessageSent={handleOwnMessageSent}
+      />
+
+      <p className="text-center text-[11px] text-slate-400">
+        AI-moderated · Friendly cricket banter welcome · 5 msgs / 10s
+      </p>
+    </div>
+  );
+}
+
+export default ChatSection;
