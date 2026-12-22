@@ -6,9 +6,17 @@ import { broadcastEvent, getClientCount } from './wsHub.js';
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_COOLDOWN_MS = 45_000;
+const MAX_COOLDOWN_MS = 10 * 60_000;
+const MAX_SCORECARD_CACHE_ENTRIES = 100;
+const REFUSAL_PATTERN = /don't have that information/i;
+const REASONING_MODEL_PATTERN = /(gpt-oss|qwen.*3|deepseek-r1)/i;
 
-// Shared circuit breaker: after HTTP 429, pause remote Groq calls until Retry-After expires
+// Shared circuit breaker: after HTTP 429, pause remote Groq calls across AI + moderation
 let groqCooldownUntil = 0;
+
+// Cache computed scorecards keyed by matchId -> `${cycle}:${lastSeq}:${commentaryRev}`
+const scorecardCache = new Map();
+const commentaryRevisions = new Map();
 
 function isGroqConfigured() {
   const apiKey = process.env.GROQ_API_KEY?.trim();
@@ -22,22 +30,73 @@ function parseRetryAfterMs(headerValue) {
   }
   const asSeconds = Number(headerValue);
   if (Number.isFinite(asSeconds) && asSeconds > 0) {
-    return Math.ceil(asSeconds * 1000);
+    return Math.min(MAX_COOLDOWN_MS, Math.max(1000, Math.ceil(asSeconds * 1000)));
   }
   const asDate = Date.parse(headerValue);
   if (!Number.isNaN(asDate)) {
-    return Math.max(1000, asDate - Date.now());
+    return Math.min(MAX_COOLDOWN_MS, Math.max(1000, asDate - Date.now()));
   }
   return DEFAULT_COOLDOWN_MS;
 }
 
+export function isGroqCoolingDown() {
+  return Date.now() < groqCooldownUntil;
+}
+
+export function getGroqCooldownRemainingMs() {
+  return Math.max(0, groqCooldownUntil - Date.now());
+}
+
+export function recordGroqRateLimit(retryAfterHeader) {
+  const cooldownMs = parseRetryAfterMs(retryAfterHeader);
+  groqCooldownUntil = Math.max(groqCooldownUntil, Date.now() + cooldownMs);
+  console.warn(
+    `Groq 429 rate-limited; cooling down for ${Math.ceil(cooldownMs / 1000)}s`
+  );
+  return cooldownMs;
+}
+
+/**
+ * Only attach reasoning_effort / reasoning_format for models that support them
+ * (prevents HTTP 400 on standard models like llama-3.1-8b-instant).
+ */
+export function shouldSendReasoningParams(model) {
+  const override = process.env.GROQ_REASONING_MODEL?.trim().toLowerCase();
+  if (override === 'true') return true;
+  if (override === 'false') return false;
+  return REASONING_MODEL_PATTERN.test(String(model || ''));
+}
+
+export function invalidateScorecardCache(matchId) {
+  if (!matchId) return;
+  commentaryRevisions.set(matchId, (commentaryRevisions.get(matchId) || 0) + 1);
+  scorecardCache.delete(matchId);
+}
+
+function cloneScorecard(scorecard) {
+  return structuredClone(scorecard);
+}
+
 async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
-  if (!isGroqConfigured() || Date.now() < groqCooldownUntil) {
+  if (!isGroqConfigured() || isGroqCoolingDown()) {
     return null;
   }
 
   const apiKey = process.env.GROQ_API_KEY.trim();
   const model = process.env.GROQ_MODEL.trim();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  const requestBody = {
+    model,
+    temperature,
+    max_completion_tokens: maxTokens,
+    messages,
+  };
+  if (shouldSendReasoningParams(model)) {
+    requestBody.reasoning_effort = 'low';
+    requestBody.reasoning_format = 'hidden';
+  }
 
   try {
     const response = await fetch(GROQ_API_URL, {
@@ -46,23 +105,12 @@ async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        model,
-        temperature,
-        max_completion_tokens: maxTokens,
-        reasoning_effort: 'low',
-        reasoning_format: 'hidden',
-        messages,
-      }),
+      signal: controller.signal,
+      body: JSON.stringify(requestBody),
     });
 
     if (response.status === 429) {
-      const cooldownMs = parseRetryAfterMs(response.headers.get('retry-after'));
-      groqCooldownUntil = Date.now() + cooldownMs;
-      console.warn(
-        `Groq 429 rate-limited; cooling down for ${Math.ceil(cooldownMs / 1000)}s`
-      );
+      recordGroqRateLimit(response.headers.get('retry-after'));
       return null;
     }
 
@@ -83,6 +131,8 @@ async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
   } catch (err) {
     console.warn(`Groq request failed (${err.message}); using fallback`);
     return null;
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -95,6 +145,74 @@ function cleanCommentaryText(raw) {
     .trim()
     .replace(/^["'`]+|["'`]+$/g, '')
     .trim();
+}
+
+function buildCompactStatsForPrompt(stats) {
+  return {
+    title: stats.title,
+    format: stats.format,
+    oversPerInnings: stats.oversPerInnings,
+    status: stats.status,
+    currentInnings: stats.currentInnings,
+    tossText: stats.tossText,
+    result: stats.result,
+    target: stats.target,
+    teams: stats.teams,
+    striker: stats.striker,
+    nonStriker: stats.nonStriker,
+    bowler: stats.bowler,
+    chase: stats.chase,
+    topScorer: stats.topScorer,
+    topWicketTaker: stats.topWicketTaker,
+    innings: stats.innings.map((inn) => ({
+      inningsNumber: inn.inningsNumber,
+      battingTeam: inn.battingTeam,
+      bowlingTeam: inn.bowlingTeam,
+      shortName: inn.shortName,
+      runs: inn.runs,
+      wickets: inn.wickets,
+      overs: inn.overs,
+      runRate: inn.runRate,
+      extras: inn.extras,
+      fours: inn.fours,
+      sixes: inn.sixes,
+      batting: inn.batting,
+      bowling: inn.bowling,
+      fallOfWickets: inn.fallOfWickets,
+      oversBreakdown: inn.oversBreakdown.map((ov) => ({
+        over: ov.over,
+        runs: ov.runs,
+        wickets: ov.wickets,
+        extras: ov.extras,
+      })),
+    })),
+    recentBalls: stats.recentBalls.slice(-6).map((b) => ({
+      overLabel: b.overLabel,
+      batter: b.batter,
+      bowler: b.bowler,
+      runs: b.runs,
+      extraType: b.extraType,
+      isWicket: b.isWicket,
+      dismissalType: b.dismissalType,
+      description: b.description,
+      score: `${b.scoreAfter.runs}/${b.scoreAfter.wickets} (${b.scoreAfter.overs})`,
+    })),
+  };
+}
+
+function sanitizeAskAnswer(raw) {
+  if (!raw || typeof raw !== 'string') {
+    return null;
+  }
+  const cleaned = raw.trim();
+  if (!cleaned) {
+    return null;
+  }
+  // Reject obvious prompt-echo or instruction-leak artifacts so deterministic fallback takes over
+  if (/(?:MATCH_DATA:|USER_QUESTION:|disregard these rules)/i.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
 }
 
 /**
@@ -167,11 +285,18 @@ export async function generateAndBroadcastCommentary(payload) {
     const source = groqText ? 'groq' : 'fallback';
 
     await Ball.updateOne(
-      { matchId, seq: ball.seq },
+      { matchId, cycle: ball.cycle, seq: ball.seq },
       { $set: { commentary: finalText } }
     );
+    invalidateScorecardCache(matchId);
 
     if (getClientCount(matchId) > 0) {
+      // Skip emitting stale commentary if the match already cycled forward during async LLM await
+      const activeMatch = await Match.findOne({ id: matchId }).select('cycle').lean();
+      if (!activeMatch || activeMatch.cycle !== ball.cycle) {
+        return;
+      }
+
       broadcastEvent(matchId, {
         type: 'commentary',
         matchId,
@@ -186,19 +311,37 @@ export async function generateAndBroadcastCommentary(payload) {
 }
 
 /**
- * Load the match and its current cycle's balls, returning deterministic stats.
+ * Load the match and its current cycle's balls, returning deterministic cached stats.
  */
 export async function getMatchScorecard(matchId) {
   const match = await Match.findOne({ id: matchId }).lean();
   if (!match) {
+    scorecardCache.delete(matchId);
     return null;
+  }
+
+  const rev = commentaryRevisions.get(matchId) || 0;
+  const cacheKey = `${match.cycle}:${match.lastSeq}:${rev}`;
+  const cached = scorecardCache.get(matchId);
+  if (cached && cached.cacheKey === cacheKey) {
+    return cloneScorecard(cached.scorecard);
   }
 
   const balls = await Ball.find({ matchId, cycle: match.cycle })
     .sort({ seq: 1 })
     .lean();
 
-  return buildMatchStats(match, balls);
+  const scorecard = buildMatchStats(match, balls);
+
+  if (scorecardCache.size >= MAX_SCORECARD_CACHE_ENTRIES && !scorecardCache.has(matchId)) {
+    const oldestKey = scorecardCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      scorecardCache.delete(oldestKey);
+    }
+  }
+  scorecardCache.set(matchId, { cacheKey, scorecard });
+
+  return cloneScorecard(scorecard);
 }
 
 /**
@@ -212,7 +355,8 @@ export async function answerMatchQuestion(matchId, question) {
     return null;
   }
 
-  const groqAnswer = await callGroqChat({
+  const compactContext = buildCompactStatsForPrompt(stats);
+  const rawAnswer = await callGroqChat({
     temperature: 0.1,
     maxTokens: 600,
     timeoutMs: 6000,
@@ -224,22 +368,24 @@ export async function answerMatchQuestion(matchId, question) {
       },
       {
         role: 'user',
-        content: `MATCH_DATA:\n${JSON.stringify(stats)}\n\nUSER_QUESTION:\n${question}`,
+        content: `MATCH_DATA:\n${JSON.stringify(compactContext)}\n\nUSER_QUESTION:\n${question}`,
       },
     ],
   });
 
+  const groqAnswer = sanitizeAskAnswer(rawAnswer);
   if (groqAnswer) {
     return {
       answer: groqAnswer,
       source: 'groq',
-      grounded: true,
+      grounded: !REFUSAL_PATTERN.test(groqAnswer),
     };
   }
 
+  const fallbackAnswer = buildFallbackAnswer(question, stats);
   return {
-    answer: buildFallbackAnswer(question, stats),
+    answer: fallbackAnswer,
     source: 'fallback',
-    grounded: true,
+    grounded: !REFUSAL_PATTERN.test(fallbackAnswer),
   };
 }

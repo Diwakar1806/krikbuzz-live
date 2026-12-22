@@ -6,8 +6,75 @@ const REFUSAL_MESSAGE = "I don't have that information in the current match data
 const UNGROUNDED_TOPIC_PATTERN =
   /\b(?:weather|rain|raining|forecast|temperature|temp|humidity|wind|clouds?|stadium|venue|ground|pitch|umpire|referee|crowd|attendance|spectators?|tickets?|prize|sponsors?|coach|captain|salary|auction|age|height|weight|birthdate|birthday|born|career|history|injured|injury|injuries|ipl|world\s+cup|odi|test\s+match|ranji|ashes|betting|odds|fantasy|dream11)\b/;
 
+// Refuse future outcome predictions while allowing factual chase questions ("will MM need to win?")
 const PREDICTION_PATTERN =
-  /\b(?:who\s+will\s+win|who'?s\s+going\s+to\s+win|who\s+is\s+going\s+to\s+win|going\s+to\s+win|gonna\s+win|will\s+.+\s+win|win\s+probability|likely\s+to\s+win|chance\s+of\s+winning|predict(?:ion)?)\b/;
+  /\b(?:who\s+will\s+win|who'?s\s+going\s+to\s+win|who\s+is\s+going\s+to\s+win|going\s+to\s+win|gonna\s+win|win\s+probability|likely\s+to\s+win|chance\s+of\s+winning|predict(?:ion)?)\b/;
+const WILL_WIN_PATTERN =
+  /\bwill\s+(?:(?!\bneed\b|\bneeds\b|\brequire\b|\bhave\b|\bto\s+win\b)[^?!.]){1,40}\bwin\b/;
+
+const NON_PLAYER_WORDS = new Set([
+  'the',
+  'this',
+  'that',
+  'both',
+  'each',
+  'every',
+  'either',
+  'neither',
+  'team',
+  'teams',
+  'match',
+  'game',
+  'innings',
+  'over',
+  'overs',
+  'bowler',
+  'bowlers',
+  'batter',
+  'batters',
+  'batsman',
+  'batsmen',
+  'opener',
+  'openers',
+  'squad',
+  'lineup',
+  'player',
+  'players',
+  'anyone',
+  'someone',
+  'everyone',
+  'nobody',
+  'they',
+  'them',
+  'their',
+  'he',
+  'him',
+  'she',
+  'her',
+  'who',
+  'what',
+  'which',
+  'many',
+  'much',
+  'more',
+  'most',
+  'runs',
+  'wickets',
+  'fours',
+  'sixes',
+  'extras',
+  'boundaries',
+  'score',
+  'target',
+  'chase',
+  'total',
+  'live',
+  'today',
+  'current',
+  'last',
+  'club',
+  'xi',
+]);
 
 // Well-known real-world cricketer names checked only if not present in the active roster
 const KNOWN_EXTERNAL_PLAYERS = [
@@ -467,19 +534,99 @@ function mentionsExternalPlayer(q, roster) {
   return false;
 }
 
+function buildTeamTokens(stats) {
+  const tokens = new Set();
+  for (const team of stats.teams || []) {
+    if (team.name) {
+      tokens.add(team.name.toLowerCase());
+      for (const part of team.name.toLowerCase().split(/\s+/)) {
+        if (part.length >= 3 && !NON_PLAYER_WORDS.has(part)) {
+          tokens.add(part);
+        }
+      }
+    }
+    if (team.shortName) {
+      tokens.add(team.shortName.toLowerCase());
+    }
+  }
+  return tokens;
+}
+
+function findTeamInQuestion(q, stats) {
+  for (const team of stats.teams || []) {
+    if (team.name && new RegExp(`\\b${escapeRegex(team.name.toLowerCase())}\\b`).test(q)) {
+      return team;
+    }
+  }
+  for (const team of stats.teams || []) {
+    if (team.shortName && new RegExp(`\\b${escapeRegex(team.shortName.toLowerCase())}\\b`).test(q)) {
+      return team;
+    }
+  }
+  for (const team of stats.teams || []) {
+    const parts = (team.name || '')
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((p) => p.length >= 4 && !NON_PLAYER_WORDS.has(p));
+    if (parts.some((p) => new RegExp(`\\b${escapeRegex(p)}\\b`).test(q))) {
+      return team;
+    }
+  }
+  return null;
+}
+
+function isKnownRosterOrTeam(candidate, roster, teamTokens) {
+  const lower = candidate.toLowerCase().trim();
+  if (!lower) return true;
+  if (roster.fullNames.has(lower) || teamTokens.has(lower)) return true;
+  const parts = lower.split(/\s+/).filter(Boolean);
+  if (parts.every((part) => NON_PLAYER_WORDS.has(part) || teamTokens.has(part))) {
+    return true;
+  }
+  if (parts.length === 1 && roster.tokens.has(parts[0])) return true;
+  return false;
+}
+
+function mentionsUnknownPlayer(rawQuestion, roster, stats) {
+  const teamTokens = buildTeamTokens(stats);
+  const candidatePatterns = [
+    /\b(?:did|does|has|have|was)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s+(?:score|scored|take|took|bowl|bowled|bat|batted|play|played|hit|get|make|made|concede)\b/g,
+    /\b(?:about|for|of)\s+([A-Z][a-z]+\s+[A-Z][a-z]+)(?:\s+(?:stats|score|runs|wickets|batting|bowling|figures))?\b/g,
+    /\b([A-Z][a-z]+\s+[A-Z][a-z]+)(?:'s|s')\s+(?:score|runs|wickets|stats|average|strike\s+rate|economy|batting|bowling)\b/g,
+    /\b(?:did|does|has)\s+([a-z]+(?:\s+[a-z]+){1,2})\s+(?:score|take|bowl|bat|play|hit|make|concede)\b/gi,
+  ];
+
+  for (const pattern of candidatePatterns) {
+    let match = pattern.exec(rawQuestion);
+    while (match !== null) {
+      const candidate = match[1].trim();
+      if (!isKnownRosterOrTeam(candidate, roster, teamTokens)) {
+        return true;
+      }
+      match = pattern.exec(rawQuestion);
+    }
+  }
+  return false;
+}
+
 function findPlayerInQuestion(q, roster) {
-  // Prefer full-name matches before surname matches to avoid ambiguity
+  // Prefer exact full-name matches before single-token lookups
   for (const entry of roster.allPlayers) {
     const lower = entry.name.toLowerCase();
     if (new RegExp(`\\b${escapeRegex(lower)}\\b`).test(q)) {
-      return entry;
+      return { player: entry, ambiguous: false };
     }
   }
 
+  const firstCounts = new Map();
   const surnameCounts = new Map();
   for (const entry of roster.allPlayers) {
     const parts = entry.name.toLowerCase().split(/\s+/);
+    const first = parts[0];
     const surname = parts[parts.length - 1];
+    if (first.length >= 4) {
+      firstCounts.set(first, (firstCounts.get(first) || 0) + 1);
+    }
     if (surname.length >= 4) {
       surnameCounts.set(surname, (surnameCounts.get(surname) || 0) + 1);
     }
@@ -487,19 +634,59 @@ function findPlayerInQuestion(q, roster) {
 
   for (const entry of roster.allPlayers) {
     const parts = entry.name.toLowerCase().split(/\s+/);
-    const first = parts[0];
     const surname = parts[parts.length - 1];
-    if (surname.length >= 4 && surnameCounts.get(surname) === 1) {
-      if (new RegExp(`\\b${escapeRegex(surname)}\\b`).test(q)) {
-        return entry;
+    if (surname.length >= 4 && new RegExp(`\\b${escapeRegex(surname)}\\b`).test(q)) {
+      if (surnameCounts.get(surname) === 1) {
+        return { player: entry, ambiguous: false };
       }
-    }
-    if (first.length >= 4 && new RegExp(`\\b${escapeRegex(first)}\\b`).test(q)) {
-      return entry;
+      return { player: null, ambiguous: true };
     }
   }
 
-  return null;
+  for (const entry of roster.allPlayers) {
+    const parts = entry.name.toLowerCase().split(/\s+/);
+    const first = parts[0];
+    if (first.length >= 4 && new RegExp(`\\b${escapeRegex(first)}\\b`).test(q)) {
+      if (firstCounts.get(first) === 1) {
+        return { player: entry, ambiguous: false };
+      }
+      return { player: null, ambiguous: true };
+    }
+  }
+
+  return { player: null, ambiguous: false };
+}
+
+function getTeamTopScorer(stats, teamName) {
+  const candidates = [];
+  for (const inn of stats.innings) {
+    if (inn.battingTeam !== teamName) continue;
+    for (const b of inn.batting) {
+      if (b.runs > 0) {
+        candidates.push({ ...b, team: inn.battingTeam });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.runs - a.runs || a.balls - b.balls);
+  return candidates[0] || null;
+}
+
+function getTeamTopWicketTaker(stats, teamName) {
+  const candidates = [];
+  for (const inn of stats.innings) {
+    if (inn.bowlingTeam !== teamName) continue;
+    for (const bw of inn.bowling) {
+      if (bw.wickets > 0) {
+        candidates.push({ ...bw, team: inn.bowlingTeam });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.wickets - a.wickets || a.runsConceded - b.runsConceded);
+  return candidates[0] || null;
+}
+
+function formatExtrasWord(count) {
+  return count === 1 ? '1 extra' : `${count} extras`;
 }
 
 function formatScoreLine(inn) {
@@ -515,21 +702,26 @@ export function buildFallbackAnswer(question, stats) {
     return REFUSAL_MESSAGE;
   }
 
-  const q = String(question).toLowerCase().trim();
+  const rawQuestion = String(question).trim();
+  const q = rawQuestion.toLowerCase();
   if (!q) {
     return REFUSAL_MESSAGE;
   }
 
   const roster = buildRosterLookup(stats);
 
-  // Refuse out-of-scope, ungrounded, future-prediction, or external-player questions
+  // Refuse out-of-scope, ungrounded, future-prediction, external-player, or unknown-player questions
   if (
     UNGROUNDED_TOPIC_PATTERN.test(q) ||
     PREDICTION_PATTERN.test(q) ||
-    mentionsExternalPlayer(q, roster)
+    WILL_WIN_PATTERN.test(q) ||
+    mentionsExternalPlayer(q, roster) ||
+    mentionsUnknownPlayer(rawQuestion, roster, stats)
   ) {
     return REFUSAL_MESSAGE;
   }
+
+  const requestedTeam = findTeamInQuestion(q, stats);
 
   const inn1 = stats.innings[0];
   const inn2 = stats.innings[1];
@@ -553,6 +745,10 @@ export function buildFallbackAnswer(question, stats) {
   const overMatch = q.match(/\bover\s+(\d+)\b/);
   if (overMatch) {
     const overNum = Number(overMatch[1]);
+    const maxOvers = stats.oversPerInnings || 20;
+    if (!Number.isInteger(overNum) || overNum < 1 || overNum > maxOvers) {
+      return `Over ${overNum} is outside this ${maxOvers}-over innings. Valid overs are 1 to ${maxOvers}.`;
+    }
     const innMatch = q.match(/\binnings?\s*(1|2)\b/);
     const targetInnings = innMatch ? Number(innMatch[1]) : stats.currentInnings;
     const inn = stats.innings[targetInnings - 1];
@@ -560,7 +756,7 @@ export function buildFallbackAnswer(question, stats) {
     if (!entry) {
       return `Over ${overNum} of innings ${targetInnings} has not been bowled yet.`;
     }
-    return `Innings ${targetInnings}, Over ${overNum}: ${entry.runs} ${entry.runs === 1 ? 'run' : 'runs'}, ${entry.wickets} ${entry.wickets === 1 ? 'wicket' : 'wickets'}, ${entry.extras} extras — ${entry.summary}.`;
+    return `Innings ${targetInnings}, Over ${overNum}: ${entry.runs} ${entry.runs === 1 ? 'run' : 'runs'}, ${entry.wickets} ${entry.wickets === 1 ? 'wicket' : 'wickets'}, ${formatExtrasWord(entry.extras)} — ${entry.summary}.`;
   }
 
   // 4. Last / previous / latest over
@@ -571,7 +767,7 @@ export function buildFallbackAnswer(question, stats) {
     if (!lastOver) {
       return 'No overs have been bowled yet.';
     }
-    return `Innings ${sourceInn.inningsNumber}, Over ${lastOver.over}: ${lastOver.runs} ${lastOver.runs === 1 ? 'run' : 'runs'}, ${lastOver.wickets} ${lastOver.wickets === 1 ? 'wicket' : 'wickets'}, ${lastOver.extras} extras — ${lastOver.summary}.`;
+    return `Innings ${sourceInn.inningsNumber}, Over ${lastOver.over}: ${lastOver.runs} ${lastOver.runs === 1 ? 'run' : 'runs'}, ${lastOver.wickets} ${lastOver.wickets === 1 ? 'wicket' : 'wickets'}, ${formatExtrasWord(lastOver.extras)} — ${lastOver.summary}.`;
   }
 
   // 5. Target / chase / required run rate
@@ -589,26 +785,38 @@ export function buildFallbackAnswer(question, stats) {
     return `No target has been set yet. Innings 1 is still underway: ${formatScoreLine(inn1)}.`;
   }
 
-  // 6. Top scorer
+  // 6. Top scorer (honors team filter when a team name/shortName is mentioned)
   if (/\b(?:top\s+scorer|highest\s+scorer|most\s+runs|highest\s+runs|leading\s+batter|top\s+batter|best\s+batter)\b/.test(q)) {
-    const top = stats.topScorer;
+    const top = requestedTeam
+      ? getTeamTopScorer(stats, requestedTeam.name)
+      : stats.topScorer;
     if (!top) {
-      return 'No runs have been scored yet.';
+      return requestedTeam
+        ? `No runs have been scored yet by ${requestedTeam.name}.`
+        : 'No runs have been scored yet.';
     }
-    return `Top scorer is ${top.name} (${top.team}) with ${top.runs} runs off ${top.balls} balls (${top.fours} fours, ${top.sixes} sixes, SR ${top.strikeRate}).`;
+    return `Top scorer${requestedTeam ? ` for ${requestedTeam.name}` : ''} is ${top.name} (${top.team}) with ${top.runs} runs off ${top.balls} balls (${top.fours} fours, ${top.sixes} sixes, SR ${top.strikeRate}).`;
   }
 
-  // 7. Top wicket taker
+  // 7. Top wicket taker (honors team filter when a team name/shortName is mentioned)
   if (/\b(?:top\s+wicket|most\s+wickets|leading\s+bowler|top\s+bowler|best\s+bowler|best\s+bowling)\b/.test(q)) {
-    const top = stats.topWicketTaker;
+    const top = requestedTeam
+      ? getTeamTopWicketTaker(stats, requestedTeam.name)
+      : stats.topWicketTaker;
     if (!top) {
-      return 'No wickets have been taken by a bowler yet.';
+      return requestedTeam
+        ? `No wickets have been taken by a ${requestedTeam.name} bowler yet.`
+        : 'No wickets have been taken by a bowler yet.';
     }
-    return `Top wicket-taker is ${top.name} (${top.team}) with ${top.wickets}/${top.runsConceded} in ${top.overs} overs (econ ${top.economy}).`;
+    return `Top wicket-taker${requestedTeam ? ` for ${requestedTeam.name}` : ''} is ${top.name} (${top.team}) with ${top.wickets}/${top.runsConceded} in ${top.overs} overs (econ ${top.economy}).`;
   }
 
   // 8. Direct player lookup (runs before generic score/wicket intents)
-  const matchedPlayer = findPlayerInQuestion(q, roster);
+  const playerMatch = findPlayerInQuestion(q, roster);
+  if (playerMatch.ambiguous) {
+    return 'Multiple players share that name in the current squads. Please include the full player name.';
+  }
+  const matchedPlayer = playerMatch.player;
   if (matchedPlayer) {
     const parts = [];
     for (const inn of stats.innings) {
