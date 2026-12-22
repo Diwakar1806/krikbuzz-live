@@ -1,10 +1,10 @@
-import type { ComponentType } from 'react';
 import {
   ArrowLeft,
   BarChart3,
   MessageSquare,
   Sparkles,
   Trophy,
+  type LucideIcon,
 } from 'lucide-react';
 import type { AppTab } from '../../types/cricket';
 
@@ -19,7 +19,7 @@ const PLACEHOLDER_META: Record<
     title: string;
     description: string;
     stageLabel: string;
-    icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    icon: LucideIcon;
     accentClass: string;
     ringClass: string;
   }

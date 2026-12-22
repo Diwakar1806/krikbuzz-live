@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -8,6 +7,7 @@ import {
   Sparkles,
   Trophy,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 
 export type BannerKind =
@@ -38,7 +38,7 @@ const BANNER_THEME: Record<
     wrapper: string;
     badge: string;
     iconColor: string;
-    icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    icon: LucideIcon;
   }
 > = {
   four: {

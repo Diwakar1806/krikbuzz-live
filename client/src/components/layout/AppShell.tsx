@@ -1,4 +1,4 @@
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   BarChart3,
   LogIn,
@@ -9,6 +9,7 @@ import {
   Sparkles,
   Trophy,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { AppTab, ConnectionState, MatchSummary } from '../../types/cricket';
@@ -34,7 +35,7 @@ interface NavItem {
   label: string;
   mobileLabel: string;
   subLabel: string;
-  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  icon: LucideIcon;
   activeColor: string;
   activeBg: string;
   activeBar: string;
