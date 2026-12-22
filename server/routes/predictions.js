@@ -41,18 +41,29 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
       });
     }
 
-    const innings = Number(req.body?.innings);
-    const over = Number(req.body?.over);
+    const rawInnings = req.body?.innings;
+    const rawOver = req.body?.over;
     const bucket = typeof req.body?.bucket === 'string' ? req.body.bucket.trim() : '';
 
-    if (!Number.isInteger(innings) || (innings !== 1 && innings !== 2)) {
+    if (
+      typeof rawInnings !== 'number' ||
+      !Number.isInteger(rawInnings) ||
+      (rawInnings !== 1 && rawInnings !== 2)
+    ) {
       return res.status(400).json({ error: 'Innings must be 1 or 2' });
     }
-    if (!Number.isInteger(over) || over < 1 || over > match.oversPerInnings) {
+    if (
+      typeof rawOver !== 'number' ||
+      !Number.isInteger(rawOver) ||
+      rawOver < 1 ||
+      rawOver > match.oversPerInnings
+    ) {
       return res.status(400).json({
         error: `Over must be an integer between 1 and ${match.oversPerInnings}`,
       });
     }
+    const innings = rawInnings;
+    const over = rawOver;
     if (!isValidBucket(bucket)) {
       return res.status(400).json({
         error: 'Bucket must be one of: 0-5, 6-10, 11+',
@@ -144,22 +155,34 @@ router.get('/:id/predictions/me', requireAuth, async (req, res) => {
     }
     const userObjectId = new mongoose.Types.ObjectId(req.user.id);
 
-    // Cap returned list for UI/bandwidth safety while aggregating true totalPoints across all cycles
-    const [docs, totalAgg] = await Promise.all([
+    // Cap returned list for UI/bandwidth safety while aggregating true totals across all cycles
+    const [docs, summaryAgg] = await Promise.all([
       Prediction.find({ matchId: id, userId: userObjectId })
-        .sort({ createdAt: -1 })
+        .sort({ createdAt: -1, _id: -1 })
         .limit(MAX_MY_PREDICTIONS)
         .lean(),
       Prediction.aggregate([
-        { $match: { matchId: id, userId: userObjectId, settled: true } },
-        { $group: { _id: null, totalPoints: { $sum: '$points' } } },
+        { $match: { matchId: id, userId: userObjectId } },
+        {
+          $group: {
+            _id: null,
+            totalCount: { $sum: 1 },
+            totalPoints: {
+              $sum: {
+                $cond: [{ $eq: ['$settled', true] }, { $ifNull: ['$points', 0] }, 0],
+              },
+            },
+          },
+        },
       ]),
     ]);
-    const totalPoints = totalAgg[0]?.totalPoints ?? 0;
+    const totalPoints = summaryAgg[0]?.totalPoints ?? 0;
+    const totalCount = summaryAgg[0]?.totalCount ?? 0;
 
     return res.status(200).json({
       predictions: docs.map(serializePrediction),
       totalPoints,
+      totalCount,
     });
   } catch (err) {
     console.error('GET /api/matches/:id/predictions/me error:', err);

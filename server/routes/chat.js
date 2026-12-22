@@ -43,7 +43,7 @@ router.get('/:id/chat', async (req, res) => {
     }
 
     const latest = await ChatMessage.find({ matchId: id })
-      .sort({ createdAt: -1 })
+      .sort({ createdAt: -1, _id: -1 })
       .limit(limit)
       .lean();
 

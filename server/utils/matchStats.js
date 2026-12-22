@@ -16,11 +16,39 @@ const NON_PLAYER_WORDS = new Set([
   'the',
   'this',
   'that',
+  'our',
+  'my',
+  'your',
+  'his',
+  'her',
+  'its',
+  'any',
+  'all',
+  'some',
   'both',
   'each',
   'every',
   'either',
   'neither',
+  'first',
+  'second',
+  'third',
+  'next',
+  'last',
+  'new',
+  'current',
+  'active',
+  'opening',
+  'other',
+  'winning',
+  'losing',
+  'chasing',
+  'batting',
+  'bowling',
+  'top',
+  'best',
+  'highest',
+  'lowest',
   'team',
   'teams',
   'match',
@@ -50,7 +78,6 @@ const NON_PLAYER_WORDS = new Set([
   'he',
   'him',
   'she',
-  'her',
   'who',
   'what',
   'which',
@@ -70,14 +97,12 @@ const NON_PLAYER_WORDS = new Set([
   'total',
   'live',
   'today',
-  'current',
-  'last',
   'club',
   'xi',
 ]);
 
 // Well-known real-world cricketer names checked only if not present in the active roster
-const KNOWN_EXTERNAL_PLAYERS = [
+export const KNOWN_EXTERNAL_PLAYERS = [
   'virat kohli',
   'kohli',
   'rohit sharma',
@@ -532,6 +557,17 @@ function mentionsExternalPlayer(q, roster) {
     }
   }
   return false;
+}
+
+/**
+ * Post-check helper to catch LLM mentions of real-world cricketers absent from match squads.
+ */
+export function containsExternalPlayerMention(text, matchOrStats) {
+  if (!text || typeof text !== 'string') {
+    return false;
+  }
+  const roster = buildRosterLookup(matchOrStats || {});
+  return mentionsExternalPlayer(text.toLowerCase(), roster);
 }
 
 function buildTeamTokens(stats) {

@@ -44,9 +44,12 @@ router.post('/signup', async (req, res) => {
     if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
-    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+    if (
+      password.length < MIN_PASSWORD_LENGTH ||
+      Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_LENGTH
+    ) {
       return res.status(400).json({
-        error: `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`,
+        error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters and at most ${MAX_PASSWORD_LENGTH} bytes`,
       });
     }
 
@@ -82,7 +85,10 @@ router.post('/login', async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
-    if (email.length > MAX_EMAIL_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+    if (
+      email.length > MAX_EMAIL_LENGTH ||
+      Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_LENGTH
+    ) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 

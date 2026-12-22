@@ -154,8 +154,9 @@ export function initWsHub(wss, { getMatchSummary }) {
       }
 
       ws.matchId = matchId;
-      // Mark replaying sockets before joining room so balls and events buffer during DB lookup
-      ws.mode = hasSince ? 'replaying' : 'live';
+      // Start ALL sockets in 'replaying' mode before joining the room so balls and events
+      // arriving during the initial DB lookup never arrive ahead of snapshot/replay
+      ws.mode = 'replaying';
       ws.lastSentSeq = hasSince ? since : 0;
       addSocketToRoom(matchId, ws);
 
@@ -253,18 +254,61 @@ export function initWsHub(wss, { getMatchSummary }) {
       } else {
         const matchSummary = await getMatchSummary(matchId);
         if (ws.readyState !== WebSocket.OPEN) {
+          discardBuffers(ws);
           return;
         }
-        if (matchSummary && matchSummary.lastSeq > ws.lastSentSeq) {
-          ws.lastSentSeq = matchSummary.lastSeq;
-        }
+
+        ws.lastSentSeq = matchSummary?.lastSeq ?? 0;
         ws.send(
           JSON.stringify({
             type: 'snapshot',
             match: matchSummary,
-            lastSeq: Math.max(matchSummary?.lastSeq ?? 0, ws.lastSentSeq),
+            lastSeq: ws.lastSentSeq,
           })
         );
+
+        // Drain balls received during getMatchSummary strictly after snapshot.lastSeq
+        while (ws.replayBuffer.length > 0) {
+          if (ws.readyState !== WebSocket.OPEN) {
+            discardBuffers(ws);
+            return;
+          }
+          const pending = ws.replayBuffer;
+          ws.replayBuffer = [];
+          pending.sort((a, b) => a.seq - b.seq);
+
+          for (const event of pending) {
+            if (ws.readyState !== WebSocket.OPEN) {
+              discardBuffers(ws);
+              return;
+            }
+            if (event.seq > ws.lastSentSeq) {
+              ws.send(JSON.stringify(event));
+              ws.lastSentSeq = event.seq;
+            }
+          }
+        }
+
+        if (ws.readyState !== WebSocket.OPEN) {
+          discardBuffers(ws);
+          return;
+        }
+
+        ws.mode = 'live';
+        ws.replayBuffer = [];
+
+        // Flush non-ball events (commentary, chat, over_scored, match_reset) in FIFO order
+        while (ws.eventBuffer.length > 0) {
+          const pendingEvents = ws.eventBuffer;
+          ws.eventBuffer = [];
+          for (const serializedEvent of pendingEvents) {
+            if (ws.readyState !== WebSocket.OPEN) {
+              discardBuffers(ws);
+              return;
+            }
+            ws.send(serializedEvent);
+          }
+        }
       }
     } catch (err) {
       console.error(

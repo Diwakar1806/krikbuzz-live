@@ -1,13 +1,18 @@
 import Match from '../models/Match.js';
 import Ball from '../models/Ball.js';
 import { buildFallbackCommentary } from '../utils/commentary.js';
-import { buildMatchStats, buildFallbackAnswer } from '../utils/matchStats.js';
+import {
+  buildMatchStats,
+  buildFallbackAnswer,
+  containsExternalPlayerMention,
+} from '../utils/matchStats.js';
 import { broadcastEvent, getClientCount } from './wsHub.js';
 
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_COOLDOWN_MS = 45_000;
 const MAX_COOLDOWN_MS = 10 * 60_000;
 const MAX_SCORECARD_CACHE_ENTRIES = 100;
+const REFUSAL_MESSAGE = "I don't have that information in the current match data.";
 const REFUSAL_PATTERN = /don't have that information/i;
 const REASONING_MODEL_PATTERN = /(gpt-oss|qwen.*3|deepseek-r1)/i;
 
@@ -200,7 +205,7 @@ function buildCompactStatsForPrompt(stats) {
   };
 }
 
-function sanitizeAskAnswer(raw) {
+function sanitizeAskAnswer(raw, stats) {
   if (!raw || typeof raw !== 'string') {
     return null;
   }
@@ -211,6 +216,10 @@ function sanitizeAskAnswer(raw) {
   // Reject obvious prompt-echo or instruction-leak artifacts so deterministic fallback takes over
   if (/(?:MATCH_DATA:|USER_QUESTION:|disregard these rules)/i.test(cleaned)) {
     return null;
+  }
+  // Block hallucinated external real-world cricketers absent from either active roster
+  if (containsExternalPlayerMention(cleaned, stats)) {
+    return REFUSAL_MESSAGE;
   }
   return cleaned;
 }
@@ -373,7 +382,7 @@ export async function answerMatchQuestion(matchId, question) {
     ],
   });
 
-  const groqAnswer = sanitizeAskAnswer(rawAnswer);
+  const groqAnswer = sanitizeAskAnswer(rawAnswer, stats);
   if (groqAnswer) {
     return {
       answer: groqAnswer,

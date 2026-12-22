@@ -49,6 +49,11 @@ const allowedOrigins = parseAllowedOrigins();
 const app = express();
 // Honor Render's reverse proxy header so req.ip reflects the real client IP for rate limiting
 app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
 app.use(
   cors({
     origin(origin, cb) {

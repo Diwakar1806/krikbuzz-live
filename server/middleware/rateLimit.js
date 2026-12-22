@@ -52,6 +52,8 @@ export function createUserRateLimiter({
         1,
         Math.ceil((windowMs - (now - recent[0])) / 1000)
       );
+      // Re-insert so Map iteration stays strictly ordered from LRU to most-recently-used
+      buckets.delete(key);
       buckets.set(key, recent);
       res.set('Retry-After', String(retryAfterSec));
       return res.status(429).json({
