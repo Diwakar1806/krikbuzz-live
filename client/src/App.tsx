@@ -1,20 +1,25 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
-import { AskSection } from './components/ask/AskSection';
-import { ChatSection } from './components/chat/ChatSection';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
-import { PredictSection } from './components/predict/PredictSection';
-import { ScorecardSection } from './components/scorecard/ScorecardSection';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
   HighlightBanner,
   type BannerEvent,
 } from './components/scoreboard/HighlightBanner';
 import { ScoreboardHeader } from './components/scoreboard/ScoreboardHeader';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { TabSkeleton } from './components/ui/TabSkeleton';
 import { useAuth } from './context/AuthContext';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
 import { DEFAULT_MATCH_ID } from './lib/env';
 import { getDismissalShort } from './lib/format';
+import {
+  LazyAskSection,
+  LazyChatSection,
+  LazyPredictSection,
+  LazyScorecardSection,
+  preloadTab,
+} from './lib/lazyTabs';
 import type {
   AppTab,
   WsMatchResetMessage,
@@ -240,10 +245,24 @@ export default function App() {
     onMatchReset: handleMatchReset,
   });
 
+  // Keep the browser tab title updated with the live score safely
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const activeInn = match
+      ? match.innings[Math.max(0, match.currentInnings - 1)]
+      : null;
+    if (activeInn) {
+      document.title = `${activeInn.shortName} ${activeInn.runs}/${activeInn.wickets} (${activeInn.overs}) · Krikbuzz Live`;
+    } else {
+      document.title = 'Krikbuzz Live — Real-Time Cricket Match Center';
+    }
+  }, [match]);
+
   return (
     <AppShell
       activeTab={activeTab}
       onTabChange={handleTabChange}
+      onPrefetchTab={preloadTab}
       connectionState={connectionState}
       replayedCount={replayedCount}
       reconnectAttempt={reconnectAttempt}
@@ -275,22 +294,32 @@ export default function App() {
           lastSeq={lastSeq}
           onNavigateTab={handleTabChange}
         />
-      ) : activeTab === 'scorecard' ? (
-        <ScorecardSection
-          matchId={DEFAULT_MATCH_ID}
-          match={match}
-          balls={balls}
-        />
-      ) : activeTab === 'predict' ? (
-        <PredictSection
-          matchId={DEFAULT_MATCH_ID}
-          match={match}
-          balls={balls}
-        />
-      ) : activeTab === 'chat' ? (
-        <ChatSection matchId={DEFAULT_MATCH_ID} match={match} />
       ) : (
-        <AskSection matchId={DEFAULT_MATCH_ID} match={match} />
+        <ErrorBoundary
+          variant="tab"
+          resetKey={activeTab}
+          onReturnToLive={() => handleTabChange('live')}
+        >
+          <Suspense fallback={<TabSkeleton tab={activeTab} />}>
+            {activeTab === 'scorecard' ? (
+              <LazyScorecardSection
+                matchId={DEFAULT_MATCH_ID}
+                match={match}
+                balls={balls}
+              />
+            ) : activeTab === 'predict' ? (
+              <LazyPredictSection
+                matchId={DEFAULT_MATCH_ID}
+                match={match}
+                balls={balls}
+              />
+            ) : activeTab === 'chat' ? (
+              <LazyChatSection matchId={DEFAULT_MATCH_ID} match={match} />
+            ) : (
+              <LazyAskSection matchId={DEFAULT_MATCH_ID} match={match} />
+            )}
+          </Suspense>
+        </ErrorBoundary>
       )}
     </AppShell>
   );

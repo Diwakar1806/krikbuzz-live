@@ -8,6 +8,7 @@ import {
   Shield,
   Sparkles,
   Trophy,
+  WifiOff,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import { CricketBallBadge } from '../ui/CricketBallBadge';
 interface AppShellProps {
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
+  onPrefetchTab?: (tab: AppTab) => void;
   connectionState: ConnectionState;
   replayedCount: number;
   reconnectAttempt: number;
@@ -97,6 +99,7 @@ const NAV_ITEMS: NavItem[] = [
 export function AppShell({
   activeTab,
   onTabChange,
+  onPrefetchTab,
   connectionState,
   replayedCount,
   reconnectAttempt,
@@ -130,6 +133,13 @@ export function AppShell({
 
   return (
     <div className="stadium-backdrop min-h-[100svh] overflow-x-clip text-slate-100">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-xl focus:bg-neon-sky focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-stadium-deep focus:shadow-lg"
+      >
+        Skip to match content
+      </a>
+
       {/* Sticky Top Utility Bar */}
       <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/85 backdrop-blur-md">
         <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
@@ -221,6 +231,35 @@ export function AppShell({
         </div>
       </header>
 
+      {/* Offline Banner */}
+      {connectionState === 'offline' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="border-b border-neon-crimson/40 bg-neon-crimson/14 px-3 py-2 sm:px-5 lg:px-6"
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs text-rose-100">
+            <span className="inline-flex items-center gap-2">
+              <WifiOff
+                className="h-3.5 w-3.5 shrink-0 text-neon-crimson"
+                aria-hidden="true"
+              />
+              <span>
+                Offline — showing cached match data. Reconnecting automatically
+                when online.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onReconnect}
+              className="rounded-md bg-neon-crimson/25 px-2.5 py-1 font-semibold text-white transition-colors hover:bg-neon-crimson/35"
+            >
+              Retry
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Dismissible Session Notice Strip */}
       {sessionNotice && (
         <div
@@ -263,8 +302,10 @@ export function AppShell({
                   key={item.id}
                   type="button"
                   onClick={() => onTabChange(item.id)}
+                  onMouseEnter={() => onPrefetchTab?.(item.id)}
+                  onFocus={() => onPrefetchTab?.(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all ${
+                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
                     isActive
                       ? item.activeBg
                       : 'text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
@@ -332,10 +373,13 @@ export function AppShell({
                 <span className="text-neon-emerald-bright">#{lastSeq}</span>
               </div>
             </div>
+            <p className="mt-2.5 border-t border-stadium-border/70 pt-2 text-center font-sans text-[10px] text-slate-500">
+              Replay WS · Grounded AI
+            </p>
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 pt-4 pb-24 sm:px-5 lg:px-6 lg:pb-8">
             {children}
           </div>
@@ -356,8 +400,10 @@ export function AppShell({
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
+                onMouseEnter={() => onPrefetchTab?.(item.id)}
+                onFocus={() => onPrefetchTab?.(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 transition-colors ${
+                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 transition-colors focus-visible:ring-2 focus-visible:ring-neon-sky-bright focus-visible:ring-inset ${
                   isActive ? item.activeColor : 'text-slate-400 hover:text-slate-200'
                 }`}
               >

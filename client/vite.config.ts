@@ -2,21 +2,27 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
+const devProxy = {
+  '/api': {
+    target: 'http://localhost:5000',
+    changeOrigin: true,
+  },
+  '/ws': {
+    target: 'ws://localhost:5000',
+    ws: true,
+    changeOrigin: true,
+  },
+};
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-      '/ws': {
-        target: 'ws://localhost:5000',
-        ws: true,
-        changeOrigin: true,
-      },
-    },
+    proxy: devProxy,
+  },
+  preview: {
+    port: 4173,
+    proxy: devProxy,
   },
   build: {
     rolldownOptions: {
