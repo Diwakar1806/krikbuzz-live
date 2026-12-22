@@ -1,9 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { Eye, EyeOff, Loader2, Shield, Sparkles, X } from 'lucide-react';
 import { useAuth, type AuthModalMode } from '../../context/useAuth';
 import { ApiError } from '../../lib/api';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const LOGIN_TAB_ID = 'auth-tab-login';
+const SIGNUP_TAB_ID = 'auth-tab-signup';
+const PANEL_ID = 'auth-tabpanel';
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
@@ -32,6 +41,8 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const firstInputRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const loginTabRef = useRef<HTMLButtonElement | null>(null);
+  const signupTabRef = useRef<HTMLButtonElement | null>(null);
 
   // Move focus inside, trap Tab navigation, lock body scroll, and restore focus on close
   useEffect(() => {
@@ -100,6 +111,28 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
     setMode(nextMode);
     setError(null);
     setPassword('');
+  };
+
+  const handleTabListKeyDown = (
+    event: ReactKeyboardEvent<HTMLDivElement>
+  ) => {
+    let nextMode: AuthModalMode | null = null;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      nextMode = mode === 'login' ? 'signup' : 'login';
+    } else if (event.key === 'Home') {
+      nextMode = 'login';
+    } else if (event.key === 'End') {
+      nextMode = 'signup';
+    }
+
+    if (!nextMode) {
+      return;
+    }
+
+    event.preventDefault();
+    switchMode(nextMode);
+    const targetRef = nextMode === 'login' ? loginTabRef : signupTabRef;
+    targetRef.current?.focus();
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -205,12 +238,17 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
         <div
           role="tablist"
           aria-label="Authentication mode"
+          onKeyDown={handleTabListKeyDown}
           className="mb-5 grid grid-cols-2 gap-1 rounded-xl border border-stadium-border bg-stadium-deep/70 p-1"
         >
           <button
+            ref={loginTabRef}
+            id={LOGIN_TAB_ID}
             type="button"
             role="tab"
             aria-selected={mode === 'login'}
+            aria-controls={PANEL_ID}
+            tabIndex={mode === 'login' ? 0 : -1}
             onClick={() => switchMode('login')}
             className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               mode === 'login'
@@ -221,9 +259,13 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
             Sign In
           </button>
           <button
+            ref={signupTabRef}
+            id={SIGNUP_TAB_ID}
             type="button"
             role="tab"
             aria-selected={mode === 'signup'}
+            aria-controls={PANEL_ID}
+            tabIndex={mode === 'signup' ? 0 : -1}
             onClick={() => switchMode('signup')}
             className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               mode === 'signup'
@@ -235,6 +277,11 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
           </button>
         </div>
 
+        <div
+          id={PANEL_ID}
+          role="tabpanel"
+          aria-labelledby={mode === 'login' ? LOGIN_TAB_ID : SIGNUP_TAB_ID}
+        >
         {error && (
           <div
             role="alert"
@@ -353,6 +400,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
             <span>New accounts always join with the Fan role.</span>
           </p>
         )}
+        </div>
       </div>
     </div>
   );

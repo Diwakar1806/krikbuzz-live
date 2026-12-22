@@ -941,14 +941,8 @@ export function buildFallbackAnswer(question, stats) {
     return `Last ball (${last.overLabel}): ${last.bowler} to ${last.batter} — ${last.description}. Score: ${last.scoreAfter.runs}/${last.scoreAfter.wickets} (${last.scoreAfter.overs}).`;
   }
 
-  // 15. Teams / squad / lineups / players
-  if (/\b(?:teams?|squads?|lineups?|playing\s+xi|players?)\b/.test(q)) {
-    return stats.teams
-      .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
-      .join(' | ');
-  }
-
-  // 16. Current score / run rate / overs / status
+  // 15. Current score / run rate / overs / status
+  // Checked before generic team/squad lookup so "How many runs did our team score?" returns the score
   if (/\b(?:score|run\s+rate|crr|overs?|status|how\s+many\s+runs|summary|match\s+update)\b/.test(q)) {
     const parts = [formatScoreLine(inn1)];
     if (inn2Started) {
@@ -962,6 +956,13 @@ export function buildFallbackAnswer(question, stats) {
       );
     }
     return `${parts.join('. ')}.`;
+  }
+
+  // 16. Teams / squad / lineups / players
+  if (/\b(?:teams?|squads?|lineups?|playing\s+xi|players?)\b/.test(q)) {
+    return stats.teams
+      .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
+      .join(' | ');
   }
 
   return REFUSAL_MESSAGE;

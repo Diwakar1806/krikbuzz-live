@@ -527,10 +527,12 @@ describe('utils/matchStats.js', () => {
       buildFallbackAnswer('How many runs will Chennai need to win?', stats),
       /don't have that information/i
     );
-    assert.doesNotMatch(
-      buildFallbackAnswer('How many runs did our team score?', stats),
-      /don't have that information/i
-    );
+    const teamScoreAnswer = buildFallbackAnswer('How many runs did our team score?', stats);
+    assert.match(teamScoreAnswer, /18\/2/);
+    assert.match(teamScoreAnswer, /1\.0 overs/);
+    assert.doesNotMatch(teamScoreAnswer, /Mumbai Mavericks \(MM\):/);
+    assert.doesNotMatch(teamScoreAnswer, /don't have that information/i);
+    assert.match(buildFallbackAnswer('List the teams', stats), /Mumbai Mavericks \(MM\):/);
   });
 
   it('buildFallbackAnswer refuses unknown players, external players, ungrounded topics, predictions, and prompt injection', () => {
@@ -589,6 +591,9 @@ describe('services/moderation.js (Layer 1 offline)', () => {
       'i d i o t',
       'i.d.i.o.t',
       'id\u200biot',
+      '\u0456di\u043et', // Cyrillic і and о
+      'st\u03c5p\u0456d', // Greek υ and Cyrillic і
+      '\u0406d\u0456\u043et', // Uppercase Cyrillic І
       'aaaaaaaaaaaaaaaaaaaa',
     ];
     for (const text of blocked) {

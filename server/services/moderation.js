@@ -7,6 +7,41 @@ import {
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODERATION_TIMEOUT_MS = 4000;
 const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
+const HOMOGLYPH_MAP = {
+  // Cyrillic lookalikes
+  '\u0430': 'a', // а
+  '\u0435': 'e', // е
+  '\u0456': 'i', // і
+  '\u0458': 'j', // ј
+  '\u043e': 'o', // о
+  '\u0440': 'p', // р
+  '\u0441': 'c', // с
+  '\u0443': 'y', // у
+  '\u0445': 'x', // х
+  '\u0455': 's', // ѕ
+  '\u04bb': 'h', // һ
+  '\u043a': 'k', // к
+  '\u043c': 'm', // м
+  '\u0442': 't', // т
+  '\u0432': 'b', // в
+  '\u043d': 'h', // н
+  // Greek lookalikes
+  '\u03b1': 'a', // α
+  '\u03b2': 'b', // β
+  '\u03b5': 'e', // ε
+  '\u03b9': 'i', // ι
+  '\u03ba': 'k', // κ
+  '\u03bd': 'v', // ν
+  '\u03bf': 'o', // ο
+  '\u03c1': 'p', // ρ
+  '\u03c4': 't', // τ
+  '\u03c5': 'u', // υ
+  '\u03c7': 'x', // χ
+};
+const HOMOGLYPH_PATTERN = new RegExp(
+  `[${Object.keys(HOMOGLYPH_MAP).join('')}]`,
+  'g'
+);
 
 // Layer 1: targeted patterns covering slurs, severe abuse, explicit threats,
 // sexual harassment, and spam/phishing without flagging cricket banter/idioms
@@ -52,9 +87,12 @@ function checkLocalFilter(text) {
     };
   }
 
-  // Collapse 4+ repeated letters to 2, fold common leetspeak (incl. "!" when before a letter
-  // so "b!tch"/"id!ot" match without altering trailing "What a shot!")
-  const normalized = cleaned.toLowerCase().replace(/([a-z])\1{3,}/g, '$1$1');
+  // Fold Cyrillic/Greek Latin lookalikes, collapse 4+ repeated letters to 2, and fold leetspeak
+  // (incl. "!" before a letter so "b!tch"/"id!ot" match without altering trailing "What a shot!")
+  const folded = cleaned
+    .toLowerCase()
+    .replace(HOMOGLYPH_PATTERN, (ch) => HOMOGLYPH_MAP[ch] ?? ch);
+  const normalized = folded.replace(/([a-z])\1{3,}/g, '$1$1');
   const deleet = normalized
     .replace(/0/g, 'o')
     .replace(/1/g, 'i')
