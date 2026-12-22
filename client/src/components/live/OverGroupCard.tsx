@@ -50,6 +50,8 @@ export function OverGroupCard({
     0
   );
   const overCompleted = chronological.some((b) => b.overCompleted);
+  const inningsCompleted = chronological.some((b) => b.inningsCompleted);
+  const matchCompleted = chronological.some((b) => b.matchCompleted);
   const bowlerName =
     chronological.length > 0
       ? chronological[chronological.length - 1].bowler
@@ -98,6 +100,14 @@ export function OverGroupCard({
                 aria-hidden="true"
               />
               LIVE
+            </span>
+          ) : matchCompleted ? (
+            <span className="rounded-full bg-neon-amber/18 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-gold ring-1 ring-neon-amber/40">
+              FINAL OVER
+            </span>
+          ) : inningsCompleted ? (
+            <span className="rounded-full bg-neon-violet/18 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-violet-bright ring-1 ring-neon-violet/40">
+              INNINGS END
             </span>
           ) : overCompleted ? (
             <span className="rounded-full bg-stadium-elevated px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300 ring-1 ring-stadium-border">

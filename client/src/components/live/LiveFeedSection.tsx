@@ -276,7 +276,8 @@ export function LiveFeedSection({
                 const isCurrentOver =
                   match?.status === 'live' &&
                   group.innings === match.currentInnings &&
-                  group.over === feedData.latestActiveOver;
+                  group.over === feedData.latestActiveOver &&
+                  !group.allBalls.some((b) => b.overCompleted);
                 return (
                   <OverGroupCard
                     key={group.groupKey}

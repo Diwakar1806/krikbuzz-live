@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMyPredictionsQuery } from '../../hooks/useCricketQueries';
 import type { LiveBall } from '../../hooks/useMatchSocket';
 import type { MatchSummary, Prediction } from '../../types/cricket';
@@ -35,14 +35,12 @@ export function PredictSection({
   balls,
 }: PredictSectionProps) {
   const myPredictionsQuery = useMyPredictionsQuery(matchId);
-  const [selectedInnings, setSelectedInnings] = useState<number>(
-    match?.currentInnings ?? 1
-  );
+  const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [selectedOver, setSelectedOver] = useState<number | null>(null);
-  const conflictActiveRef = useRef(false);
+  const [conflictActive, setConflictActive] = useState(false);
 
   const handleConflictChange = useCallback((active: boolean) => {
-    conflictActiveRef.current = active;
+    setConflictActive(active);
   }, []);
 
   const { slotsByInnings, firstOpen } = useMemo(() => {
@@ -111,8 +109,50 @@ export function PredictSection({
     };
   }, [match, balls, myPredictionsQuery.data?.predictions]);
 
+  // Derive active slot cleanly during render (no synchronous setState in useEffect);
+  // pause auto-advancement while a 409 conflict banner is visible
+  const activeInnings =
+    selectedInnings ?? firstOpen?.innings ?? match?.currentInnings ?? 1;
+  const userSelectedSlot =
+    selectedOver !== null
+      ? (slotsByInnings[activeInnings] ?? []).find(
+          (s) => s.over === selectedOver
+        ) ?? null
+      : null;
+
+  let effectiveInnings = activeInnings;
+  let effectiveOver = selectedOver;
+  if (!match) {
+    effectiveOver = null;
+  } else if (conflictActive && selectedOver !== null) {
+    effectiveInnings = activeInnings;
+    effectiveOver = selectedOver;
+  } else if (userSelectedSlot?.state !== 'open') {
+    if (selectedInnings !== null) {
+      const openInTab = (slotsByInnings[activeInnings] ?? []).find(
+        (s) => s.state === 'open'
+      );
+      effectiveInnings = activeInnings;
+      effectiveOver = openInTab ? openInTab.over : null;
+    } else if (firstOpen) {
+      effectiveInnings = firstOpen.innings;
+      effectiveOver = firstOpen.over;
+    } else {
+      effectiveOver = null;
+    }
+  }
+
+  const effectiveSlot =
+    effectiveOver !== null
+      ? (slotsByInnings[effectiveInnings] ?? []).find(
+          (s) => s.over === effectiveOver
+        ) ?? null
+      : null;
+
   const jumpToNextOpen = useCallback(() => {
+    setConflictActive(false);
     if (!firstOpen) {
+      setSelectedInnings(null);
       setSelectedOver(null);
       return;
     }
@@ -120,33 +160,9 @@ export function PredictSection({
     setSelectedOver(firstOpen.over);
   }, [firstOpen]);
 
-  const currentSlot = useMemo(() => {
-    if (selectedOver === null) return null;
-    return (
-      (slotsByInnings[selectedInnings] ?? []).find(
-        (s) => s.over === selectedOver
-      ) ?? null
-    );
-  }, [slotsByInnings, selectedInnings, selectedOver]);
-
-  // Auto-select earliest open over on mount or when a live delivery locks the current slot
-  // (pauses while a 409 conflict banner is visible so feedback isn't wiped away)
-  useEffect(() => {
-    if (!match || conflictActiveRef.current) return;
-
-    if (selectedOver === null || currentSlot?.state !== 'open') {
-      if (firstOpen) {
-        setSelectedInnings(firstOpen.innings);
-        setSelectedOver(firstOpen.over);
-      } else if (selectedOver !== null) {
-        setSelectedOver(null);
-      }
-    }
-  }, [match, selectedOver, currentSlot?.state, firstOpen]);
-
   const handleSelectInnings = useCallback(
     (inn: number) => {
-      conflictActiveRef.current = false;
+      setConflictActive(false);
       setSelectedInnings(inn);
       const nextOpenInInn = (slotsByInnings[inn] ?? []).find(
         (s) => s.state === 'open'
@@ -156,22 +172,30 @@ export function PredictSection({
     [slotsByInnings]
   );
 
-  const handleSelectOver = useCallback((over: number) => {
-    conflictActiveRef.current = false;
-    setSelectedOver(over);
-  }, []);
+  const handleSelectOver = useCallback(
+    (over: number) => {
+      setConflictActive(false);
+      setSelectedInnings(effectiveInnings);
+      setSelectedOver(over);
+    },
+    [effectiveInnings]
+  );
 
   const handlePredictionSuccess = useCallback(
     (prediction: Prediction) => {
+      setConflictActive(false);
       // Advance smoothly to the next open over after locking one in
       const next = (slotsByInnings[prediction.innings] ?? []).find(
         (s) => s.state === 'open' && s.over !== prediction.over
       );
       if (next) {
+        setSelectedInnings(prediction.innings);
         setSelectedOver(next.over);
       } else if (firstOpen && firstOpen.over !== prediction.over) {
         setSelectedInnings(firstOpen.innings);
         setSelectedOver(firstOpen.over);
+      } else {
+        setSelectedOver(null);
       }
     },
     [slotsByInnings, firstOpen]
@@ -202,9 +226,9 @@ export function PredictSection({
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
           <OverPickerGrid
             match={match}
-            selectedInnings={selectedInnings}
+            selectedInnings={effectiveInnings}
             onSelectInnings={handleSelectInnings}
-            selectedOver={selectedOver}
+            selectedOver={effectiveOver}
             onSelectOver={handleSelectOver}
             slotsByInnings={slotsByInnings}
             onJumpToNextOpen={jumpToNextOpen}
@@ -214,9 +238,9 @@ export function PredictSection({
           <PredictionComposer
             matchId={matchId}
             match={match}
-            selectedInnings={selectedInnings}
-            selectedOver={selectedOver}
-            isSelectedOpen={currentSlot?.state === 'open'}
+            selectedInnings={effectiveInnings}
+            selectedOver={effectiveOver}
+            isSelectedOpen={effectiveSlot?.state === 'open'}
             onPredictionSuccess={handlePredictionSuccess}
             onConflictPickNext={jumpToNextOpen}
             onConflictChange={handleConflictChange}

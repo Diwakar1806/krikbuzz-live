@@ -305,7 +305,7 @@ export function AppShell({
                   onMouseEnter={() => onPrefetchTab?.(item.id)}
                   onFocus={() => onPrefetchTab?.(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
+                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
                     isActive
                       ? item.activeBg
                       : 'text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
@@ -403,7 +403,7 @@ export function AppShell({
                 onMouseEnter={() => onPrefetchTab?.(item.id)}
                 onFocus={() => onPrefetchTab?.(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 transition-colors focus-visible:ring-2 focus-visible:ring-neon-sky-bright focus-visible:ring-inset ${
+                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright focus-visible:ring-inset ${
                   isActive ? item.activeColor : 'text-slate-400 hover:text-slate-200'
                 }`}
               >

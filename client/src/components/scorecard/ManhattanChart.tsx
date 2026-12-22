@@ -180,7 +180,14 @@ export function ManhattanChart({
     });
 
     const totalRuns = rows.reduce((sum, r) => sum + r.runs, 0);
-    const average = rows.length > 0 ? totalRuns / rows.length : 0;
+    const totalLegalBalls = rows.reduce((sum, r) => sum + r.legalBalls, 0);
+    // Use actual fractional overs bowled so an in-progress partial over doesn't skew Avg RPO
+    const average =
+      totalLegalBalls > 0
+        ? totalRuns / (totalLegalBalls / 6)
+        : rows.length > 0
+          ? totalRuns / rows.length
+          : 0;
     const peak = rows.reduce((max, r) => Math.max(max, r.runs), 6);
 
     return {

@@ -34,8 +34,8 @@ function extractErrorInfo(error: unknown): {
   };
 }
 
-export class ErrorBoundary extends Component<
-  ErrorBoundaryProps,
+class ErrorBoundaryCore extends Component<
+  Omit<ErrorBoundaryProps, 'resetKey'>,
   ErrorBoundaryState
 > {
   state: ErrorBoundaryState = {
@@ -59,13 +59,6 @@ export class ErrorBoundary extends Component<
       error.message,
       info.componentStack
     );
-  }
-
-  componentDidUpdate(prevProps: ErrorBoundaryProps): void {
-    // Switching tabs resets a contained tab failure so one broken view never locks the app
-    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
-      this.setState({ hasError: false, message: '', isChunkError: false });
-    }
   }
 
   private handleReset = (): void => {
@@ -170,4 +163,12 @@ export class ErrorBoundary extends Component<
 
     return card;
   }
+}
+
+/**
+ * Keying the inner class boundary by resetKey clears tab errors cleanly without
+ * calling setState inside componentDidUpdate.
+ */
+export function ErrorBoundary({ resetKey, ...props }: ErrorBoundaryProps) {
+  return <ErrorBoundaryCore key={resetKey} {...props} />;
 }

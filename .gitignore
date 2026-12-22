@@ -1,6 +1,10 @@
-cat << 'EOF' > .gitignore
 node_modules/
 .env
+.env.*
+!.env.example
+*.local
 dist/
+coverage/
+*.log
 .DS_Store
-EOF
+Thumbs.db

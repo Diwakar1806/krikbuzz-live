@@ -38,7 +38,6 @@ export interface UseMatchSocketResult {
   reconnectAttempt: number;
   lastEventAt: string | null;
   manualReconnect: () => void;
-  clearBalls: () => void;
 }
 
 function getCursorKey(matchId: string): string {
@@ -201,14 +200,6 @@ export function useMatchSocket(
       window.clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
     }
-  }, []);
-
-  const clearBalls = useCallback(() => {
-    seenSeqsRef.current.clear();
-    ballsRef.current = [];
-    setBalls([]);
-    replayCountRef.current = 0;
-    setReplayedCount(0);
   }, []);
 
   const persistCursor = useCallback(
@@ -669,6 +660,5 @@ export function useMatchSocket(
     reconnectAttempt,
     lastEventAt,
     manualReconnect,
-    clearBalls,
   };
 }

@@ -76,7 +76,8 @@ export function BattingTable({
                   isCurrentInnings && !row.isOut && row.name === strikerName;
                 const isNonStriker =
                   isCurrentInnings && !row.isOut && row.name === nonStrikerName;
-                const isAtCrease = isStriker || isNonStriker || row.currentlyBatting;
+                const isAtCrease =
+                  isCurrentInnings && (isStriker || isNonStriker || row.currentlyBatting);
                 const isTop = row.name === topBatterName && row.runs > 0;
                 const dismissalText = row.isOut
                   ? getDismissalShort(row.dismissal)

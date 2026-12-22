@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -32,7 +32,7 @@ function prefersReducedMotion(): boolean {
 export function ChatSection({ matchId, match }: ChatSectionProps) {
   const { user } = useAuth();
   const chatQuery = useChatHistoryQuery(matchId, 100);
-  const messages = chatQuery.data ?? [];
+  const messages = useMemo(() => chatQuery.data ?? [], [chatQuery.data]);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
