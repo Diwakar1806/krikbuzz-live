@@ -41,6 +41,11 @@ const ballSchema = new mongoose.Schema({
   description: { type: String, default: '' },
   // Populated asynchronously later in M6 so live ball delivery never waits on the LLM
   commentary: { type: String, default: '' },
+  commentarySource: {
+    type: String,
+    enum: ['groq', 'fallback', null],
+    default: null,
+  },
   scoreAfter: { type: scoreAfterSchema, required: true },
   overCompleted: { type: Boolean, default: false },
   inningsCompleted: { type: Boolean, default: false },

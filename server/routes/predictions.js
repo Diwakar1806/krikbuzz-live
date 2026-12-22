@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import Match from '../models/Match.js';
 import Ball from '../models/Ball.js';
 import Prediction from '../models/Prediction.js';
@@ -7,6 +8,7 @@ import { isValidBucket } from '../utils/predictions.js';
 import { getLeaderboard } from '../services/predictions.js';
 
 const router = Router();
+const MAX_MY_PREDICTIONS = 200;
 
 function serializePrediction(doc) {
   return {
@@ -98,18 +100,25 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
       bucket,
     });
 
+    // Narrow TOCTOU guard: if the simulator bowled ball 1 concurrently during Prediction.create,
+    // retract the unsettled pick and reject with 409 so no late prediction slips through
+    if (innings === match.currentInnings) {
+      const startedConcurrently = await Ball.exists({
+        matchId: id,
+        cycle: match.cycle,
+        innings,
+        over,
+      });
+      if (startedConcurrently) {
+        await Prediction.deleteOne({ _id: prediction._id, settled: false });
+        return res.status(409).json({
+          error: 'Over has already started and is locked',
+        });
+      }
+    }
+
     return res.status(201).json({
-      prediction: {
-        id: prediction._id.toString(),
-        matchId: prediction.matchId,
-        cycle: prediction.cycle,
-        innings: prediction.innings,
-        over: prediction.over,
-        bucket: prediction.bucket,
-        settled: prediction.settled,
-        points: prediction.points,
-        createdAt: prediction.createdAt.toISOString(),
-      },
+      prediction: serializePrediction(prediction),
     });
   } catch (err) {
     if (err?.code === 11000) {
@@ -130,13 +139,23 @@ router.get('/:id/predictions/me', requireAuth, async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const docs = await Prediction.find({ matchId: id, userId: req.user.id })
-      .sort({ createdAt: -1 })
-      .lean();
-    const totalPoints = docs.reduce(
-      (sum, doc) => sum + (doc.settled ? doc.points || 0 : 0),
-      0
-    );
+    if (!mongoose.isValidObjectId(req.user.id)) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+    const userObjectId = new mongoose.Types.ObjectId(req.user.id);
+
+    // Cap returned list for UI/bandwidth safety while aggregating true totalPoints across all cycles
+    const [docs, totalAgg] = await Promise.all([
+      Prediction.find({ matchId: id, userId: userObjectId })
+        .sort({ createdAt: -1 })
+        .limit(MAX_MY_PREDICTIONS)
+        .lean(),
+      Prediction.aggregate([
+        { $match: { matchId: id, userId: userObjectId, settled: true } },
+        { $group: { _id: null, totalPoints: { $sum: '$points' } } },
+      ]),
+    ]);
+    const totalPoints = totalAgg[0]?.totalPoints ?? 0;
 
     return res.status(200).json({
       predictions: docs.map(serializePrediction),

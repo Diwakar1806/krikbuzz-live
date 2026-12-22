@@ -286,7 +286,7 @@ export async function generateAndBroadcastCommentary(payload) {
 
     await Ball.updateOne(
       { matchId, cycle: ball.cycle, seq: ball.seq },
-      { $set: { commentary: finalText } }
+      { $set: { commentary: finalText, commentarySource: source } }
     );
     invalidateScorecardCache(matchId);
 

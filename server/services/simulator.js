@@ -11,6 +11,7 @@ import { broadcastBall, broadcastEvent } from './wsHub.js';
 const DEMO_MATCH_ID = 'demo';
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
+const INNINGS_BREAK_TICKS = 2;
 const BOWLER_INDICES = [6, 7, 8, 9, 10];
 const DISMISSAL_TYPES = ['caught', 'bowled', 'lbw', 'runout'];
 
@@ -53,6 +54,8 @@ const DEFAULT_TEAMS = [
 
 // Per-match promise mutex so timer ticks and admin simulate calls never interleave
 const locks = new Map();
+// Hold brief innings_break pause (~2 auto ticks = 6s); cleared on restart or admin /simulate
+const inningsBreakTicks = new Map();
 const ballListeners = [];
 const overListeners = [];
 
@@ -253,15 +256,32 @@ export async function getMatchSummary(matchId) {
  * Bowl one simulated ball (or reset a completed match into its next cycle).
  * Protected by a per-match mutex to prevent duplicate seq numbers or lost updates.
  */
-export async function bowlNextBall(matchId = DEMO_MATCH_ID) {
+export async function bowlNextBall(matchId = DEMO_MATCH_ID, { fromTimer = false } = {}) {
   return withLock(matchId, async () => {
     const match = await Match.findOne({ id: matchId });
     if (!match) {
       return null;
     }
 
+    // Brief innings break between innings 1 & 2 on auto ticks; admin /simulate starts immediately
+    if (match.status === 'innings_break') {
+      const remaining = inningsBreakTicks.get(matchId) ?? 0;
+      if (fromTimer && remaining > 0) {
+        inningsBreakTicks.set(matchId, remaining - 1);
+        return {
+          reset: false,
+          breakTick: true,
+          ball: null,
+          match: computeMatchSummary(match),
+        };
+      }
+      inningsBreakTicks.delete(matchId);
+      match.status = 'live';
+    }
+
     // Cycle reset: keep lastSeq untouched so existing client replay cursors remain valid
     if (match.status === 'completed') {
+      inningsBreakTicks.delete(matchId);
       match.cycle += 1;
       match.status = 'live';
       match.currentInnings = 1;
@@ -362,6 +382,8 @@ export async function bowlNextBall(matchId = DEMO_MATCH_ID) {
         inningsCompleted = true;
         match.target = inn.runs + 1;
         match.currentInnings = 2;
+        match.status = 'innings_break';
+        inningsBreakTicks.set(matchId, INNINGS_BREAK_TICKS);
       }
     } else if (
       inn.runs >= match.target ||
@@ -388,45 +410,77 @@ export async function bowlNextBall(matchId = DEMO_MATCH_ID) {
       }
     }
 
-    // Persist Ball FIRST, then updated Match state
-    const ballDoc = await Ball.create({
-      matchId,
-      cycle: match.cycle,
-      seq,
-      innings: inningsNumber,
-      over,
-      ballInOver,
-      overLabel,
-      batter,
-      nonStriker,
-      bowler,
-      runsOffBat: outcome.runsOffBat,
-      extraRuns: outcome.extraRuns,
-      extraType: outcome.extraType,
-      runs: totalRuns,
-      isLegal: outcome.isLegal,
-      isWicket: outcome.isWicket,
-      dismissalType: outcome.dismissalType,
-      description: outcome.description,
-      commentary: '',
-      scoreAfter,
-      overCompleted,
-      inningsCompleted,
-      matchCompleted,
-      timestamp: now,
-    });
+    // Persist Ball FIRST, then updated Match state.
+    // Reconcile lastSeq if a previous partial write left a duplicate seq behind, and retry
+    // match.save() once on transient failure so the simulator cannot stall permanently on E11000.
+    let ballDoc;
+    try {
+      ballDoc = await Ball.create({
+        matchId,
+        cycle: match.cycle,
+        seq,
+        innings: inningsNumber,
+        over,
+        ballInOver,
+        overLabel,
+        batter,
+        nonStriker,
+        bowler,
+        runsOffBat: outcome.runsOffBat,
+        extraRuns: outcome.extraRuns,
+        extraType: outcome.extraType,
+        runs: totalRuns,
+        isLegal: outcome.isLegal,
+        isWicket: outcome.isWicket,
+        dismissalType: outcome.dismissalType,
+        description: outcome.description,
+        commentary: '',
+        commentarySource: null,
+        scoreAfter,
+        overCompleted,
+        inningsCompleted,
+        matchCompleted,
+        timestamp: now,
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        const latestBall = await Ball.findOne({ matchId })
+          .sort({ seq: -1 })
+          .select('seq')
+          .lean();
+        if (latestBall && latestBall.seq >= match.lastSeq) {
+          await Match.updateOne(
+            { id: matchId, lastSeq: { $lt: latestBall.seq } },
+            { $set: { lastSeq: latestBall.seq } }
+          );
+          console.warn(
+            `Simulator reconciled lastSeq for ${matchId} to ${latestBall.seq} after E11000`
+          );
+        }
+      }
+      throw err;
+    }
 
     match.markModified('innings');
-    await match.save();
+    try {
+      await match.save();
+    } catch (saveErr) {
+      console.warn(
+        `Retrying match.save() for ${matchId} after transient failure:`,
+        saveErr?.message || 'Unknown error'
+      );
+      await match.save();
+    }
 
     const serializedBall = serializeBall(ballDoc);
     const summary = computeMatchSummary(match);
 
     broadcastBall(matchId, serializedBall, summary);
 
-    // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed
+    // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed.
+    // Include inningsCompleted / matchCompleted so partial mid-over endings still settle.
     notifyListeners(ballListeners, { matchId, ball: serializedBall, match: summary });
-    if (overCompleted) {
+    if (overCompleted || inningsCompleted || matchCompleted) {
       notifyListeners(overListeners, {
         matchId,
         cycle: match.cycle,
@@ -452,7 +506,7 @@ export function startSimulator() {
     }
     tickInFlight = true;
     try {
-      await bowlNextBall(DEMO_MATCH_ID);
+      await bowlNextBall(DEMO_MATCH_ID, { fromTimer: true });
     } catch (err) {
       console.error('Simulator tick error:', err.message);
     } finally {

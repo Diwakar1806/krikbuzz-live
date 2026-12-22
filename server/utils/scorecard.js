@@ -94,6 +94,7 @@ export function serializeBall(ballDoc) {
     dismissalType: ballDoc.dismissalType ?? null,
     description: ballDoc.description || '',
     commentary: ballDoc.commentary || '',
+    commentarySource: ballDoc.commentarySource ?? null,
     scoreAfter: {
       runs: ballDoc.scoreAfter?.runs ?? 0,
       wickets: ballDoc.scoreAfter?.wickets ?? 0,

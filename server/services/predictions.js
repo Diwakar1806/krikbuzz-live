@@ -36,26 +36,27 @@ export async function scoreCompletedOver(payload) {
     const actualBucket = runsToBucket(actualRuns);
     const settledAt = new Date();
 
-    let scoredCount = 0;
-    for (const pred of pending) {
+    // Bulk idempotent update: conditional settled:false filter prevents double-scoring on retries
+    const ops = pending.map((pred) => {
       const points = scorePrediction(pred.bucket, actualBucket);
-      // Conditional settled:false filter makes settlement idempotent under retries/overlap
-      const result = await Prediction.updateOne(
-        { _id: pred._id, settled: false },
-        {
-          $set: {
-            settled: true,
-            actualRuns,
-            actualBucket,
-            points,
-            settledAt,
+      return {
+        updateOne: {
+          filter: { _id: pred._id, settled: false },
+          update: {
+            $set: {
+              settled: true,
+              actualRuns,
+              actualBucket,
+              points,
+              settledAt,
+            },
           },
-        }
-      );
-      if (result.modifiedCount > 0) {
-        scoredCount += 1;
-      }
-    }
+        },
+      };
+    });
+
+    const bulkResult = await Prediction.bulkWrite(ops, { ordered: false });
+    const scoredCount = bulkResult.modifiedCount ?? 0;
 
     if (scoredCount > 0) {
       broadcastEvent(matchId, {
