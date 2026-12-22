@@ -11,8 +11,23 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Authentication required' });
   }
 
+  const secret = process.env.JWT_SECRET;
+  if (typeof secret !== 'string' || !secret.trim()) {
+    return res.status(500).json({ error: 'Authentication service misconfigured' });
+  }
+
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    // Pin HS256 to prevent algorithm-confusion attacks
+    const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      typeof payload.id !== 'string' ||
+      payload.id.trim().length === 0
+    ) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
+
     req.user = {
       id: payload.id,
       email: payload.email,

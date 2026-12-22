@@ -6,6 +6,12 @@ import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_NAME_LENGTH = 2;
+const MAX_NAME_LENGTH = 60;
+const MAX_EMAIL_LENGTH = 254;
+const MIN_PASSWORD_LENGTH = 6;
+// bcrypt silently truncates inputs beyond 72 bytes
+const MAX_PASSWORD_LENGTH = 72;
 
 function formatUser(user) {
   return {
@@ -18,7 +24,10 @@ function formatUser(user) {
 
 function signToken(user) {
   const payload = formatUser(user);
-  return jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign(payload, process.env.JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: '7d',
+  });
 }
 
 router.post('/signup', async (req, res) => {
@@ -27,14 +36,18 @@ router.post('/signup', async (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-    if (!name) {
-      return res.status(400).json({ error: 'Name is required' });
+    if (name.length < MIN_NAME_LENGTH || name.length > MAX_NAME_LENGTH) {
+      return res.status(400).json({
+        error: `Name must be between ${MIN_NAME_LENGTH} and ${MAX_NAME_LENGTH} characters`,
+      });
     }
-    if (!email || !EMAIL_REGEX.test(email)) {
+    if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({
+        error: `Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`,
+      });
     }
 
     const existing = await User.findOne({ email }).lean();
@@ -68,6 +81,9 @@ router.post('/login', async (req, res) => {
 
     if (!email || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
+    }
+    if (email.length > MAX_EMAIL_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(401).json({ error: 'Invalid email or password' });
     }
 
     const user = await User.findOne({ email });

@@ -29,11 +29,18 @@ router.get('/:id/chat', async (req, res) => {
       return res.status(404).json({ error: 'Match not found' });
     }
 
-    const parsedLimit = Number(req.query.limit);
-    const limit =
-      Number.isInteger(parsedLimit) && parsedLimit > 0
-        ? Math.min(parsedLimit, 100)
-        : 50;
+    const rawLimit = req.query.limit;
+    let limit = 50;
+    if (rawLimit !== undefined && rawLimit !== '') {
+      if (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit)) {
+        return res.status(400).json({ error: 'Invalid limit parameter' });
+      }
+      const parsedLimit = Number(rawLimit);
+      if (!Number.isSafeInteger(parsedLimit) || parsedLimit <= 0 || parsedLimit > 100) {
+        return res.status(400).json({ error: 'Invalid limit parameter' });
+      }
+      limit = parsedLimit;
+    }
 
     const latest = await ChatMessage.find({ matchId: id })
       .sort({ createdAt: -1 })

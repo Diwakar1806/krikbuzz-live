@@ -4,7 +4,11 @@ import { getMatchScorecard, answerMatchQuestion } from '../services/ai.js';
 
 const router = Router();
 // Protects Groq quota on public /ask while comfortably allowing contract tests
-const askLimiter = createUserRateLimiter({ max: 12, windowMs: 60_000 });
+const askLimiter = createUserRateLimiter({
+  max: 12,
+  windowMs: 60_000,
+  label: 'questions',
+});
 
 router.get('/:id/scorecard', async (req, res) => {
   try {
