@@ -10,6 +10,14 @@ export function buildApiUrl(path: string): string {
   return `${API_BASE_URL}${normalizedPath}`;
 }
 
+function getDefaultOriginWsUrl(): string {
+  if (typeof window !== 'undefined') {
+    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${wsProtocol}//${window.location.host}/ws`;
+  }
+  return 'ws://localhost:5000/ws';
+}
+
 /**
  * Derive the WebSocket endpoint from VITE_WS_URL, API_BASE_URL, or window.location
  * so both local Vite proxying and split-origin production deploys work seamlessly.
@@ -19,14 +27,18 @@ export function buildWsUrl(matchId: string, since?: number | null): string {
 
   if (!baseWsUrl) {
     if (API_BASE_URL) {
-      const apiUrl = new URL(API_BASE_URL);
-      const wsProtocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
-      baseWsUrl = `${wsProtocol}//${apiUrl.host}/ws`;
-    } else if (typeof window !== 'undefined') {
-      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      baseWsUrl = `${wsProtocol}//${window.location.host}/ws`;
+      try {
+        const apiUrl = new URL(API_BASE_URL);
+        const wsProtocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+        baseWsUrl = `${wsProtocol}//${apiUrl.host}/ws`;
+      } catch {
+        console.warn(
+          `Invalid VITE_API_URL "${API_BASE_URL}"; falling back to same-origin /ws`
+        );
+        baseWsUrl = getDefaultOriginWsUrl();
+      }
     } else {
-      baseWsUrl = 'ws://localhost:5000/ws';
+      baseWsUrl = getDefaultOriginWsUrl();
     }
   }
 

@@ -88,7 +88,7 @@ export function useMyPredictionsQuery(matchId: string) {
 
 export function useChatHistoryQuery(matchId: string, limit = 50) {
   return useQuery({
-    queryKey: queryKeys.chat(matchId),
+    queryKey: queryKeys.chat(matchId, limit),
     queryFn: async () => (await fetchChatHistory(matchId, limit)).messages,
     enabled: Boolean(matchId),
     // Kept fresh live via WebSocket `chat` events
@@ -125,9 +125,9 @@ export function useSendChatMutation(matchId: string) {
     mutationFn: (text: string) => sendChatMessage(matchId, text),
     // Merge sender's accepted message immediately, deduped by id so WS broadcast never doubles it
     onSuccess: (res) => {
-      queryClient.setQueryData<ChatMessage[]>(
-        queryKeys.chat(matchId),
-        (prev) => mergeChatMessage(prev, res.message)
+      queryClient.setQueriesData<ChatMessage[]>(
+        { queryKey: queryKeys.chat(matchId) },
+        (prev) => (prev ? mergeChatMessage(prev, res.message) : prev)
       );
     },
   });

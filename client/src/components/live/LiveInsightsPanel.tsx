@@ -272,7 +272,7 @@ export function LiveInsightsPanel({
             <div className="min-w-0">
               <p className="text-xs font-bold text-white">Ask Match AI</p>
               <p className="truncate text-[11px] text-slate-400">
-                Check partnerships or chase math
+                Check top scorers or chase math
               </p>
             </div>
           </div>

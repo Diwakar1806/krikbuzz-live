@@ -1,21 +1,27 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Loader2, Shield, Sparkles, X } from 'lucide-react';
 import { useAuth, type AuthModalMode } from '../../context/AuthContext';
 import { ApiError } from '../../lib/api';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 export function AuthModal() {
-  const {
-    authModalOpen,
-    authModalMode,
-    authModalReason,
-    login,
-    signup,
-    closeAuthModal,
-  } = useAuth();
+  const { authModalOpen, authModalMode } = useAuth();
 
-  const [mode, setMode] = useState<AuthModalMode>(authModalMode);
+  if (!authModalOpen) {
+    return null;
+  }
+
+  // Keyed mount resets form state cleanly per open/mode without setState inside useEffect
+  return <AuthModalDialog key={authModalMode} initialMode={authModalMode} />;
+}
+
+function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
+  const { authModalReason, login, signup, closeAuthModal } = useAuth();
+
+  const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,40 +29,71 @@ export function AuthModal() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Reset form state whenever the modal opens or its initial mode changes
-  useEffect(() => {
-    if (authModalOpen) {
-      setMode(authModalMode);
-      setError(null);
-      setPassword('');
-      setShowPassword(false);
-      setIsSubmitting(false);
-    }
-  }, [authModalOpen, authModalMode]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const firstInputRef = useRef<HTMLInputElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  // Close on Escape and lock background body scroll while open
+  // Move focus inside, trap Tab navigation, lock body scroll, and restore focus on close
   useEffect(() => {
-    if (!authModalOpen) return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
 
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
+    const focusTimer = window.requestAnimationFrame(() => {
+      if (firstInputRef.current) {
+        firstInputRef.current.focus();
+      } else {
+        dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+      }
+    });
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         closeAuthModal();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !dialogRef.current) {
+        return;
+      }
+
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !dialogRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialogRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.cancelAnimationFrame(focusTimer);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
+      if (previousFocusRef.current?.isConnected) {
+        previousFocusRef.current.focus();
+      }
     };
-  }, [authModalOpen, closeAuthModal]);
-
-  if (!authModalOpen) {
-    return null;
-  }
+  }, [closeAuthModal]);
 
   const switchMode = (nextMode: AuthModalMode) => {
     if (nextMode === mode) return;
@@ -122,6 +159,7 @@ export function AuthModal() {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
@@ -209,12 +247,14 @@ export function AuthModal() {
                 Full Name
               </label>
               <input
+                ref={firstInputRef}
                 id="auth-name"
                 type="text"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 placeholder="Your name"
                 minLength={2}
+                maxLength={60}
                 required
                 disabled={isSubmitting}
                 autoComplete="name"
@@ -231,11 +271,13 @@ export function AuthModal() {
               Email
             </label>
             <input
+              ref={mode === 'login' ? firstInputRef : undefined}
               id="auth-email"
               type="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="fan@example.com"
+              maxLength={254}
               required
               disabled={isSubmitting}
               autoComplete="email"
@@ -258,6 +300,7 @@ export function AuthModal() {
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
                 minLength={mode === 'signup' ? 6 : undefined}
+                maxLength={72}
                 required
                 disabled={isSubmitting}
                 autoComplete={mode === 'login' ? 'current-password' : 'new-password'}

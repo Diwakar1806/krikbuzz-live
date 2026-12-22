@@ -75,12 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = getStoredToken();
     if (!stored) {
-      setIsBootstrapping(false);
       return;
     }
 
     let active = true;
-    fetchMe()
+    fetchMe({ notifyUnauthorized: false })
       .then((res) => {
         if (!active) return;
         setToken(stored);

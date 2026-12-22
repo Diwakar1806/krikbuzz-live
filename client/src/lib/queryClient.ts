@@ -29,5 +29,6 @@ export const queryKeys = {
   leaderboard: (id: string) => ['leaderboard', id] as const,
   myPredictions: (id: string, userId: string | null) =>
     ['predictions', id, userId ?? 'anon'] as const,
-  chat: (id: string) => ['chat', id] as const,
+  chat: (id: string, limit?: number) =>
+    limit !== undefined ? (['chat', id, limit] as const) : (['chat', id] as const),
 };

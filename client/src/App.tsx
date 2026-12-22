@@ -22,6 +22,7 @@ import {
 } from './lib/lazyTabs';
 import type {
   AppTab,
+  MatchSummary,
   WsMatchResetMessage,
   WsOverScoredMessage,
 } from './types/cricket';
@@ -50,6 +51,7 @@ export default function App() {
 
   const bannerTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
+  const matchRef = useRef<MatchSummary | null>(null);
 
   const clearTimers = useCallback(() => {
     if (bannerTimerRef.current !== null) {
@@ -120,16 +122,24 @@ export default function App() {
 
   // Priority: match result > wicket > SIX > FOUR > innings break (live balls only)
   const handleLiveBall = useCallback(
-    (ball: LiveBall) => {
+    (ball: LiveBall, score?: MatchSummary) => {
       const scoreTag = `${ball.scoreAfter.runs}/${ball.scoreAfter.wickets} (${ball.scoreAfter.overs})`;
+      const breakSuffix = ball.inningsCompleted ? ' · Innings Break' : '';
+      const breakBadge = ball.inningsCompleted
+        ? ` · TGT ${ball.scoreAfter.runs + 1}`
+        : '';
 
       if (ball.matchCompleted) {
+        const resultText =
+          score?.result ||
+          matchRef.current?.result ||
+          `Match finished at ${scoreTag} — check the scoreboard for the final outcome.`;
         showBanner(
           {
             id: `result-${ball.seq}`,
             kind: 'result',
             title: 'MATCH RESULT',
-            subtitle: `Match finished at ${scoreTag} — check the scoreboard for the final outcome.`,
+            subtitle: resultText,
             badge: 'FINAL',
           },
           4500
@@ -144,10 +154,10 @@ export default function App() {
             id: `wicket-${ball.seq}`,
             kind: 'wicket',
             title: 'WICKET!',
-            subtitle: `${ball.batter} (${getDismissalShort(ball.dismissalType)}) off ${ball.bowler} · ${scoreTag}`,
-            badge: ball.overLabel,
+            subtitle: `${ball.batter} (${getDismissalShort(ball.dismissalType)}) off ${ball.bowler} · ${scoreTag}${breakSuffix}`,
+            badge: `${ball.overLabel}${breakBadge}`,
           },
-          3200
+          ball.inningsCompleted ? 4500 : 3200
         );
         return;
       }
@@ -159,10 +169,10 @@ export default function App() {
             id: `six-${ball.seq}`,
             kind: 'six',
             title: 'MAXIMUM! SIX!',
-            subtitle: `${ball.batter} launches ${ball.bowler} over the rope · ${scoreTag}`,
-            badge: '+6',
+            subtitle: `${ball.batter} launches ${ball.bowler} over the rope · ${scoreTag}${breakSuffix}`,
+            badge: `+6${breakBadge}`,
           },
-          3200
+          ball.inningsCompleted ? 4500 : 3200
         );
         return;
       }
@@ -174,10 +184,10 @@ export default function App() {
             id: `four-${ball.seq}`,
             kind: 'four',
             title: 'FOUR!',
-            subtitle: `${ball.batter} finds the boundary off ${ball.bowler} · ${scoreTag}`,
-            badge: '+4',
+            subtitle: `${ball.batter} finds the boundary off ${ball.bowler} · ${scoreTag}${breakSuffix}`,
+            badge: `+4${breakBadge}`,
           },
-          3200
+          ball.inningsCompleted ? 4500 : 3200
         );
         return;
       }
@@ -245,8 +255,9 @@ export default function App() {
     onMatchReset: handleMatchReset,
   });
 
-  // Keep the browser tab title updated with the live score safely
+  // Keep latest match summary in a ref for callback access and sync document title
   useEffect(() => {
+    matchRef.current = match;
     if (typeof document === 'undefined') return;
     const activeInn = match
       ? match.innings[Math.max(0, match.currentInnings - 1)]

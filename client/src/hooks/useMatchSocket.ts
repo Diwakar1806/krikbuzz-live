@@ -15,6 +15,7 @@ import type {
 
 const MAX_BALLS = 240;
 const MAX_CHAT_CACHE = 100;
+const MAX_PENDING_COMMENTARY = 50;
 const BACKOFF_STEPS_MS = [1000, 2000, 4000, 8000, 15000];
 
 export interface LiveBall extends Ball {
@@ -23,7 +24,7 @@ export interface LiveBall extends Ball {
 
 export interface UseMatchSocketOptions {
   // Fires ONLY for live non-replayed deliveries (prevents alert spam during catch-up)
-  onLiveBall?: (ball: LiveBall) => void;
+  onLiveBall?: (ball: LiveBall, score?: MatchSummary) => void;
   onOverScored?: (event: WsOverScoredMessage) => void;
   onMatchReset?: (event: WsMatchResetMessage) => void;
 }
@@ -65,10 +66,26 @@ function setStoredLastSeq(matchId: string, seq: number): void {
   }
 }
 
+interface PendingCommentary {
+  commentary: string;
+  source: AiSource;
+}
+
+function extractCommentarySource(value: unknown): AiSource | undefined {
+  if (value && typeof value === 'object' && 'commentarySource' in value) {
+    const src = (value as { commentarySource?: unknown }).commentarySource;
+    if (src === 'groq' || src === 'fallback') {
+      return src;
+    }
+  }
+  return undefined;
+}
+
 function mergeBalls(
   existing: LiveBall[],
   incoming: LiveBall[],
-  targetCycle: number | null
+  targetCycle: number | null,
+  pendingCommentary?: Map<number, PendingCommentary>
 ): LiveBall[] {
   const bySeq = new Map<number, LiveBall>();
   let newestCycle = targetCycle ?? -1;
@@ -102,6 +119,21 @@ function mergeBalls(
     }
   }
 
+  // Apply any commentary events that arrived while initial REST hydration was in flight
+  if (pendingCommentary && pendingCommentary.size > 0) {
+    for (const [seq, pending] of pendingCommentary.entries()) {
+      const target = bySeq.get(seq);
+      if (target) {
+        bySeq.set(seq, {
+          ...target,
+          commentary: pending.commentary,
+          commentarySource: pending.source,
+        });
+        pendingCommentary.delete(seq);
+      }
+    }
+  }
+
   const sorted = Array.from(bySeq.values()).sort((a, b) => a.seq - b.seq);
   return sorted.length > MAX_BALLS ? sorted.slice(-MAX_BALLS) : sorted;
 }
@@ -122,6 +154,7 @@ export function useMatchSocket(
   matchId: string,
   options: UseMatchSocketOptions = {}
 ): UseMatchSocketResult {
+  const [trackedMatchId, setTrackedMatchId] = useState(matchId);
   const [connectionState, setConnectionState] =
     useState<ConnectionState>('connecting');
   const [match, setMatch] = useState<MatchSummary | null>(null);
@@ -131,9 +164,22 @@ export function useMatchSocket(
   const [reconnectAttempt, setReconnectAttempt] = useState(0);
   const [lastEventAt, setLastEventAt] = useState<string | null>(null);
 
+  // Reset UI state during render on matchId change instead of synchronously inside useEffect
+  if (trackedMatchId !== matchId) {
+    setTrackedMatchId(matchId);
+    setConnectionState('connecting');
+    setMatch(null);
+    setBalls([]);
+    setLastSeq(getStoredLastSeq(matchId));
+    setReplayedCount(0);
+    setReconnectAttempt(0);
+    setLastEventAt(null);
+  }
+
   const lastSeqRef = useRef<number>(getStoredLastSeq(matchId));
   const ballsRef = useRef<LiveBall[]>([]);
   const seenSeqsRef = useRef<Set<number>>(new Set());
+  const pendingCommentaryRef = useRef<Map<number, PendingCommentary>>(new Map());
   const activeCycleRef = useRef<number | null>(null);
   const hasHydratedRef = useRef(false);
   const expectingReplayRef = useRef(false);
@@ -193,7 +239,10 @@ export function useMatchSocket(
           return;
         }
 
-        const fetched: LiveBall[] = res.balls;
+        const fetched: LiveBall[] = res.balls.map((ball) => ({
+          ...ball,
+          commentarySource: extractCommentarySource(ball),
+        }));
         const effectiveCycle =
           targetCycle ??
           activeCycleRef.current ??
@@ -205,7 +254,12 @@ export function useMatchSocket(
             : fetched;
 
         if (filtered.length > 0) {
-          const merged = mergeBalls(ballsRef.current, filtered, effectiveCycle);
+          const merged = mergeBalls(
+            ballsRef.current,
+            filtered,
+            effectiveCycle,
+            pendingCommentaryRef.current
+          );
           ballsRef.current = merged;
           for (const ball of merged) {
             seenSeqsRef.current.add(ball.seq);
@@ -230,18 +284,15 @@ export function useMatchSocket(
   useEffect(() => {
     disposedRef.current = false;
     const storedSeq = getStoredLastSeq(matchId);
+    const pendingCommentary = pendingCommentaryRef.current;
     lastSeqRef.current = storedSeq;
-    setLastSeq(storedSeq);
-    setMatch(null);
     ballsRef.current = [];
-    setBalls([]);
     seenSeqsRef.current.clear();
+    pendingCommentary.clear();
     activeCycleRef.current = null;
     hasHydratedRef.current = false;
     replayCountRef.current = 0;
-    setReplayedCount(0);
     reconnectAttemptRef.current = 0;
-    setReconnectAttempt(0);
 
     const scheduleReconnect = () => {
       if (disposedRef.current) return;
@@ -354,6 +405,7 @@ export function useMatchSocket(
               dismissalType: msg.dismissalType,
               description: msg.description,
               commentary: msg.commentary,
+              commentarySource: extractCommentarySource(msg),
               scoreAfter: msg.scoreAfter,
               overCompleted: msg.overCompleted,
               inningsCompleted: msg.inningsCompleted,
@@ -367,6 +419,7 @@ export function useMatchSocket(
 
             if (cycleChanged) {
               seenSeqsRef.current.clear();
+              pendingCommentaryRef.current.clear();
               ballsRef.current = [];
               activeCycleRef.current = incomingBall.cycle;
             } else if (activeCycleRef.current === null) {
@@ -381,7 +434,8 @@ export function useMatchSocket(
             const merged = mergeBalls(
               ballsRef.current,
               [incomingBall],
-              activeCycleRef.current
+              activeCycleRef.current,
+              pendingCommentaryRef.current
             );
             ballsRef.current = merged;
             setBalls(merged);
@@ -401,7 +455,7 @@ export function useMatchSocket(
               replayCountRef.current += 1;
               setReplayedCount(replayCountRef.current);
             } else {
-              callbacksRef.current.onLiveBall?.(incomingBall);
+              callbacksRef.current.onLiveBall?.(incomingBall, msg.score);
             }
             break;
           }
@@ -422,6 +476,7 @@ export function useMatchSocket(
             if (snapshotLastSeq < lastSeqRef.current) {
               persistCursor(snapshotLastSeq);
               seenSeqsRef.current.clear();
+              pendingCommentaryRef.current.clear();
               ballsRef.current = [];
               setBalls([]);
               hasHydratedRef.current = false;
@@ -437,6 +492,7 @@ export function useMatchSocket(
                 msg.match.cycle !== activeCycleRef.current
               ) {
                 seenSeqsRef.current.clear();
+                pendingCommentaryRef.current.clear();
                 ballsRef.current = [];
                 setBalls([]);
                 hasHydratedRef.current = false;
@@ -461,7 +517,22 @@ export function useMatchSocket(
 
           case 'commentary': {
             const idx = ballsRef.current.findIndex((b) => b.seq === msg.seq);
-            if (idx === -1) break;
+            if (idx === -1) {
+              // Stash commentary arriving before initial ball hydration completes
+              const pending = pendingCommentaryRef.current;
+              if (!pending.has(msg.seq) && pending.size >= MAX_PENDING_COMMENTARY) {
+                const oldestSeq = pending.keys().next().value;
+                if (oldestSeq !== undefined) {
+                  pending.delete(oldestSeq);
+                }
+              }
+              pending.set(msg.seq, {
+                commentary: msg.commentary,
+                source: msg.source,
+              });
+              break;
+            }
+            pendingCommentaryRef.current.delete(msg.seq);
             const next = ballsRef.current.slice();
             next[idx] = {
               ...next[idx],
@@ -474,9 +545,10 @@ export function useMatchSocket(
           }
 
           case 'chat': {
-            queryClient.setQueryData<ChatMessage[]>(
-              queryKeys.chat(matchId),
-              (prev) => appendChatMessage(prev, msg.message)
+            // Only append when chat history is already cached so staleTime never hides old messages
+            queryClient.setQueriesData<ChatMessage[]>(
+              { queryKey: queryKeys.chat(matchId) },
+              (prev) => (prev ? appendChatMessage(prev, msg.message) : prev)
             );
             break;
           }
@@ -500,6 +572,7 @@ export function useMatchSocket(
             setMatch(msg.match);
             queryClient.setQueryData(queryKeys.match(matchId), msg.match);
             seenSeqsRef.current.clear();
+            pendingCommentaryRef.current.clear();
             ballsRef.current = [];
             setBalls([]);
             hasHydratedRef.current = true;
@@ -561,6 +634,7 @@ export function useMatchSocket(
       window.removeEventListener('online', handleOnline);
       clearReconnectTimer();
       hydrationAbortRef.current?.abort();
+      pendingCommentary.clear();
 
       const active = wsRef.current;
       if (active) {

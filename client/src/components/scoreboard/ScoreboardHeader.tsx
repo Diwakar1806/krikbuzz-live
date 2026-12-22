@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CircleDot, Flame, ShieldCheck, Target, Trophy } from 'lucide-react';
 import { formatRunRate, getTeamAccent } from '../../lib/format';
 import type { InningsSummary, MatchSummary } from '../../types/cricket';
@@ -26,6 +27,31 @@ export function ScoreboardHeader({
   latestBurst,
   lastSeq,
 }: ScoreboardHeaderProps) {
+  const scorePopRef = useRef<HTMLDivElement | null>(null);
+  const activeIdx = match ? Math.max(0, match.currentInnings - 1) : 0;
+  const activeInnings = match
+    ? match.innings[activeIdx] ?? match.innings[0]
+    : undefined;
+  const scoreAnimKey =
+    match && activeInnings
+      ? `${match.cycle}-${match.currentInnings}-${activeInnings.runs}-${activeInnings.wickets}`
+      : '';
+  const prevScoreKeyRef = useRef(scoreAnimKey);
+
+  // Trigger CSS pop pulse directly on the DOM node so <CountUp> stays mounted and eases smoothly
+  useEffect(() => {
+    if (!scoreAnimKey || prevScoreKeyRef.current === scoreAnimKey) {
+      prevScoreKeyRef.current = scoreAnimKey;
+      return;
+    }
+    prevScoreKeyRef.current = scoreAnimKey;
+    const el = scorePopRef.current;
+    if (!el) return;
+    el.classList.remove('animate-score-pop');
+    void el.offsetWidth;
+    el.classList.add('animate-score-pop');
+  }, [scoreAnimKey]);
+
   if (isLoading || !match) {
     return (
       <section
@@ -47,8 +73,6 @@ export function ScoreboardHeader({
     );
   }
 
-  const activeIdx = Math.max(0, match.currentInnings - 1);
-  const activeInnings = match.innings[activeIdx] ?? match.innings[0];
   const totalBallsInInnings = Math.max(1, match.oversPerInnings * 6);
 
   const statusTone =
@@ -89,10 +113,6 @@ export function ScoreboardHeader({
   const innings1ProgressPct = activeInnings
     ? Math.min(100, Math.max(0, (activeInnings.legalBalls / totalBallsInInnings) * 100))
     : 0;
-
-  const scoreAnimKey = activeInnings
-    ? `${match.cycle}-${match.currentInnings}-${activeInnings.runs}-${activeInnings.wickets}`
-    : `${match.cycle}-0-0`;
 
   const strikerLabel = match.striker ? `${match.striker}*` : 'Between overs';
   const nonStrikerLabel = match.nonStriker || 'Setting crease';
@@ -221,11 +241,12 @@ export function ScoreboardHeader({
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stadium-border/90 bg-stadium-deep/65 px-4 py-3.5 sm:px-5 sm:py-4">
             <div className="flex flex-wrap items-baseline gap-3">
               <div
-                key={scoreAnimKey}
+                ref={scorePopRef}
                 aria-live="polite"
-                className="animate-score-pop inline-flex items-baseline gap-1 font-display text-4xl font-bold tracking-tight text-white tabular-nums-strict sm:text-5xl"
+                className="inline-flex items-baseline gap-1 font-display text-4xl font-bold tracking-tight text-white tabular-nums-strict sm:text-5xl"
               >
                 <CountUp
+                  key={`${match.cycle}-${match.currentInnings}`}
                   value={activeInnings.runs}
                   className="bg-gradient-to-b from-white to-neon-emerald-bright bg-clip-text text-transparent"
                 />
@@ -330,53 +351,67 @@ export function ScoreboardHeader({
           </div>
         )}
 
-        {/* Active Crease Strip */}
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="flex items-center gap-2 rounded-xl border border-neon-sky/30 bg-stadium-deep/55 px-3 py-2">
-            <Flame
-              className="h-3.5 w-3.5 shrink-0 text-neon-sky-bright"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold tracking-wider text-neon-sky-bright uppercase">
-                Striker
-              </p>
-              <p className="truncate text-xs font-semibold text-white">
-                {strikerLabel}
-              </p>
-            </div>
+        {/* Active Crease Strip (hidden once match finishes) */}
+        {match.status === 'completed' ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stadium-border bg-stadium-deep/55 px-3.5 py-2.5 text-xs text-slate-300">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-neon-gold">
+              <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              Final Summary
+            </span>
+            <span className="font-mono text-[11px] text-slate-300 tabular-nums-strict">
+              {match.innings
+                .map((inn) => `${inn.shortName} ${inn.runs}/${inn.wickets} (${inn.overs})`)
+                .join(' · ')}
+            </span>
           </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="flex items-center gap-2 rounded-xl border border-neon-sky/30 bg-stadium-deep/55 px-3 py-2">
+              <Flame
+                className="h-3.5 w-3.5 shrink-0 text-neon-sky-bright"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold tracking-wider text-neon-sky-bright uppercase">
+                  Striker
+                </p>
+                <p className="truncate text-xs font-semibold text-white">
+                  {strikerLabel}
+                </p>
+              </div>
+            </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-stadium-border bg-stadium-deep/55 px-3 py-2">
-            <CircleDot
-              className="h-3.5 w-3.5 shrink-0 text-slate-400"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                Non-Striker
-              </p>
-              <p className="truncate text-xs font-medium text-slate-200">
-                {nonStrikerLabel}
-              </p>
+            <div className="flex items-center gap-2 rounded-xl border border-stadium-border bg-stadium-deep/55 px-3 py-2">
+              <CircleDot
+                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                  Non-Striker
+                </p>
+                <p className="truncate text-xs font-medium text-slate-200">
+                  {nonStrikerLabel}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-neon-violet/30 bg-stadium-deep/55 px-3 py-2">
-            <Target
-              className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright"
-              aria-hidden="true"
-            />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold tracking-wider text-neon-violet-bright uppercase">
-                Bowler
-              </p>
-              <p className="truncate text-xs font-semibold text-white">
-                {bowlerLabel}
-              </p>
+            <div className="flex items-center gap-2 rounded-xl border border-neon-violet/30 bg-stadium-deep/55 px-3 py-2">
+              <Target
+                className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright"
+                aria-hidden="true"
+              />
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold tracking-wider text-neon-violet-bright uppercase">
+                  Bowler
+                </p>
+                <p className="truncate text-xs font-semibold text-white">
+                  {bowlerLabel}
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

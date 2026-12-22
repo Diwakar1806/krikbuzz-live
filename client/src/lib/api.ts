@@ -73,11 +73,15 @@ export class ApiError extends Error {
   }
 }
 
+const DEFAULT_TIMEOUT_MS = 12_000;
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
+  notifyUnauthorized?: boolean;
+  timeoutMs?: number;
 }
 
 function parseRetryAfter(headerValue: string | null): number | undefined {
@@ -101,7 +105,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, signal } = options;
+  const {
+    method = 'GET',
+    body,
+    auth = true,
+    signal,
+    notifyUnauthorized = true,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  } = options;
   const headers: Record<string, string> = {};
 
   if (body !== undefined) {
@@ -113,22 +124,58 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const response = await fetch(buildApiUrl(path), {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    signal,
-  });
+  // Manual AbortController timeout bridge keeps compatibility with older mobile Safari
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId =
+    timeoutMs > 0
+      ? window.setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : null;
 
-  if (response.status === 204) {
-    return undefined as T;
+  const forwardAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      signal.addEventListener('abort', forwardAbort, { once: true });
+    }
   }
 
+  let response: Response;
   let data: unknown = null;
   try {
-    data = await response.json();
-  } catch {
-    data = null;
+    response = await fetch(buildApiUrl(path), {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError({
+        status: 0,
+        error: 'Request timed out. Please check your connection.',
+      });
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+    }
+    signal?.removeEventListener('abort', forwardAbort);
   }
 
   if (!response.ok) {
@@ -144,7 +191,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         : undefined;
 
     // Only auto-logout when a stored token was sent so wrong login passwords stay local
-    if (response.status === 401 && token && unauthorizedHandler) {
+    if (response.status === 401 && token && notifyUnauthorized && unauthorizedHandler) {
       unauthorizedHandler();
     }
 
@@ -180,8 +227,10 @@ export function login(payload: LoginPayload): Promise<AuthResponse> {
   });
 }
 
-export function fetchMe(): Promise<MeResponse> {
-  return request<MeResponse>('/api/auth/me');
+export function fetchMe(opts?: { notifyUnauthorized?: boolean }): Promise<MeResponse> {
+  return request<MeResponse>('/api/auth/me', {
+    notifyUnauthorized: opts?.notifyUnauthorized ?? false,
+  });
 }
 
 export function fetchMatches(): Promise<{ matches: MatchSummary[] }> {

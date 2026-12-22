@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { getBallVisualMeta, getDismissalShort } from '../../lib/format';
 import type { LiveBall } from '../../hooks/useMatchSocket';
@@ -26,19 +26,22 @@ function getLeftAccentClass(category: ReturnType<typeof getBallVisualMeta>['cate
   }
 }
 
-function shouldShimmerCommentary(ball: LiveBall, isLatest: boolean): boolean {
-  if (isLatest) {
-    return true;
-  }
-  const ts = Date.parse(ball.timestamp);
-  if (Number.isNaN(ts)) {
-    return false;
-  }
-  // Stop shimmering historical rows that never received async commentary
-  return Date.now() - ts < COMMENTARY_SHIMMER_WINDOW_MS;
-}
-
 function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
+  const [shimmerTimedOut, setShimmerTimedOut] = useState(false);
+
+  // Stop the commentary skeleton automatically after 15s if no async update arrives
+  useEffect(() => {
+    if (ball.commentary || !isLatest || shimmerTimedOut) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setShimmerTimedOut(true);
+    }, COMMENTARY_SHIMMER_WINDOW_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [ball.commentary, isLatest, shimmerTimedOut, ball.seq]);
+
   const meta = getBallVisualMeta(ball);
   const leftAccent = getLeftAccentClass(meta.category);
   const runUnit = ball.runs === 1 ? 'run' : 'runs';
@@ -71,7 +74,7 @@ function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
           ? 'text-neon-violet-bright'
           : 'text-slate-100';
 
-  const showShimmer = !ball.commentary && shouldShimmerCommentary(ball, isLatest);
+  const showShimmer = !ball.commentary && isLatest && !shimmerTimedOut;
 
   return (
     <li
