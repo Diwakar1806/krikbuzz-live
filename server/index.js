@@ -10,11 +10,14 @@ import authRouter from './routes/auth.js';
 import matchesRouter from './routes/matches.js';
 import predictionsRouter from './routes/predictions.js';
 import chatRouter from './routes/chat.js';
+import askRouter from './routes/ask.js';
 import { initWsHub, shutdownWsHub } from './services/wsHub.js';
 import { scoreCompletedOver } from './services/predictions.js';
+import { generateAndBroadcastCommentary } from './services/ai.js';
 import {
   ensureDemoMatch,
   getMatchSummary,
+  onBallBowled,
   onOverCompleted,
   startSimulator,
   stopSimulator,
@@ -37,6 +40,7 @@ app.use('/api/auth', authRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);
 app.use('/api/matches', chatRouter);
+app.use('/api/matches', askRouter);
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
@@ -71,6 +75,7 @@ async function start() {
   await seedAdmin();
   await ensureDemoMatch();
   onOverCompleted(scoreCompletedOver);
+  onBallBowled(generateAndBroadcastCommentary);
 
   server.listen(PORT, () => {
     console.log(`Server listening on port ${PORT}`);

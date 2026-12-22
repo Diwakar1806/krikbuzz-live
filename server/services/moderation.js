@@ -13,6 +13,11 @@ const LOCAL_BLOCK_PATTERNS = [
   /\bfucking\s+(?:idiot|moron|loser|bastard|bitch|scum|trash|pig|dog)\b/,
   /\bsuck\s+(?:my|a)\s+(?:dick|cock)\b/,
   /\b(?:send|show)\s+(?:nudes|bob|vagina|boobs)\b/,
+  // Direct harassment and insults (word-bounded to keep positive cricket idioms allowed)
+  /\b(?:idiot(?:s|ic)?|moron(?:s|ic)?|loser(?:s)?|dumb\s*ass(?:es)?|stupid|shut\s*up|stfu|pathetic|clown(?:s)?|garbage(?:\s+player)?|imbecile(?:s)?|jackass(?:es)?|dipshit(?:s)?|douche(?:bag)?s?|scumbag(?:s)?|worthless)\b/,
+  /\btrash\s+(?:player|team|batter|bowler|umpire|fan|person|guy)s?\b/,
+  /\b(?:you|he|she|they)(?:'re|'s|\s+are|\s+is)\s+(?:total\s+|pure\s+|absolute\s+)?trash\b/,
+  /\byou\s+suck\b/,
   // Slurs and hate speech
   /\b(?:nigg(?:er|a)s?|fagg(?:ot|ots)?|kike|chink|spic|wetback|paki|tranny|retard(?:ed)?)\b/,
   /\b(?:terrorist|subhuman)\s+(?:scum|dogs?|pigs?|vermin)\b/,
@@ -37,10 +42,24 @@ function checkLocalFilter(text) {
     };
   }
 
-  // Collapse 4+ repeated letters to 2 (e.g. "fuuuuck" -> "fuuck") while preserving word boundaries
+  // Collapse 4+ repeated letters to 2, fold common leetspeak digits/symbols, and
+  // join spaced-out single-letter evasions ("i d i o t" -> "idiot", "s t f u" -> "stfu")
   const normalized = text.toLowerCase().replace(/([a-z])\1{3,}/g, '$1$1');
+  const deleet = normalized
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/@/g, 'a')
+    .replace(/\$/g, 's');
+  const despaced = deleet.replace(/\b(?:[a-z]\s+){2,}[a-z]\b/g, (match) =>
+    match.replace(/\s+/g, '')
+  );
+  const variants = [normalized, deleet, despaced];
+
   for (const pattern of LOCAL_BLOCK_PATTERNS) {
-    if (pattern.test(normalized)) {
+    if (variants.some((variant) => pattern.test(variant))) {
       return {
         allowed: false,
         reason: 'Abusive or inappropriate language detected',
@@ -102,7 +121,9 @@ export async function moderateMessage(text) {
       body: JSON.stringify({
         model,
         temperature: 0,
-        max_tokens: 80,
+        max_completion_tokens: 512,
+        reasoning_effort: 'low',
+        reasoning_format: 'hidden',
         messages: [
           {
             role: 'system',
@@ -124,6 +145,11 @@ export async function moderateMessage(text) {
 
     const data = await response.json();
     const content = data?.choices?.[0]?.message?.content;
+    // Treat empty or whitespace-only content (e.g. reasoning budget exhausted) as inconclusive
+    if (typeof content !== 'string' || !content.trim()) {
+      console.warn('Moderation fallback: empty/whitespace content from Groq');
+      return { allowed: true, reason: '', source: 'fallback' };
+    }
     const verdict = parseVerdictJson(content);
 
     if (!verdict) {

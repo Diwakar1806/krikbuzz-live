@@ -1,0 +1,291 @@
+import type {
+  AskResponse,
+  AuthResponse,
+  Ball,
+  ChatMessage,
+  CreatePredictionPayload,
+  HealthResponse,
+  LeaderboardEntry,
+  LoginPayload,
+  MatchScorecard,
+  MatchSummary,
+  MeResponse,
+  MyPredictionsResponse,
+  Prediction,
+  SendChatResponse,
+  SignupPayload,
+} from '../types/cricket';
+import { buildApiUrl } from './env';
+
+export const TOKEN_STORAGE_KEY = 'krikbuzz_token';
+
+export function getStoredToken(): string | null {
+  try {
+    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token: string): void {
+  try {
+    window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+export function clearStoredToken(): void {
+  try {
+    window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore private-mode restrictions
+  }
+}
+
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  unauthorizedHandler = fn;
+}
+
+export class ApiError extends Error {
+  status: number;
+  error: string;
+  reason?: string;
+  retryAfterSec?: number;
+  data?: unknown;
+
+  constructor(options: {
+    status: number;
+    error: string;
+    reason?: string;
+    retryAfterSec?: number;
+    data?: unknown;
+  }) {
+    super(options.error);
+    this.name = 'ApiError';
+    this.status = options.status;
+    this.error = options.error;
+    this.reason = options.reason;
+    this.retryAfterSec = options.retryAfterSec;
+    this.data = options.data;
+  }
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  auth?: boolean;
+  signal?: AbortSignal;
+}
+
+function parseRetryAfter(headerValue: string | null): number | undefined {
+  if (!headerValue) {
+    return undefined;
+  }
+  const asSeconds = Number(headerValue);
+  if (Number.isFinite(asSeconds) && asSeconds > 0) {
+    return Math.ceil(asSeconds);
+  }
+  const asDate = Date.parse(headerValue);
+  if (!Number.isNaN(asDate)) {
+    const diffSec = Math.ceil((asDate - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : 1;
+  }
+  return undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, auth = true, signal } = options;
+  const headers: Record<string, string> = {};
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const token = auth ? getStoredToken() : null;
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(buildApiUrl(path), {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
+  });
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
+
+  if (!response.ok) {
+    const errorText =
+      isRecord(data) && typeof data.error === 'string' && data.error.trim()
+        ? data.error
+        : `Request failed with status ${response.status}`;
+    const reason =
+      isRecord(data) && typeof data.reason === 'string' ? data.reason : undefined;
+    const retryAfterSec =
+      response.status === 429
+        ? parseRetryAfter(response.headers.get('Retry-After'))
+        : undefined;
+
+    // Only auto-logout when a stored token was sent so wrong login passwords stay local
+    if (response.status === 401 && token && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+
+    throw new ApiError({
+      status: response.status,
+      error: errorText,
+      reason,
+      retryAfterSec,
+      data,
+    });
+  }
+
+  return data as T;
+}
+
+export function fetchHealth(): Promise<HealthResponse> {
+  return request<HealthResponse>('/api/health', { auth: false });
+}
+
+export function signup(payload: SignupPayload): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/signup', {
+    method: 'POST',
+    body: payload,
+    auth: false,
+  });
+}
+
+export function login(payload: LoginPayload): Promise<AuthResponse> {
+  return request<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: payload,
+    auth: false,
+  });
+}
+
+export function fetchMe(): Promise<MeResponse> {
+  return request<MeResponse>('/api/auth/me');
+}
+
+export function fetchMatches(): Promise<{ matches: MatchSummary[] }> {
+  return request<{ matches: MatchSummary[] }>('/api/matches', { auth: false });
+}
+
+export function fetchMatch(matchId: string): Promise<{ match: MatchSummary }> {
+  return request<{ match: MatchSummary }>(
+    `/api/matches/${encodeURIComponent(matchId)}`,
+    { auth: false }
+  );
+}
+
+export function fetchBalls(
+  matchId: string,
+  opts?: { since?: number; limit?: number }
+): Promise<{ balls: Ball[] }> {
+  const params = new URLSearchParams();
+  if (typeof opts?.since === 'number' && Number.isInteger(opts.since) && opts.since >= 0) {
+    params.set('since', String(opts.since));
+  }
+  if (typeof opts?.limit === 'number' && Number.isInteger(opts.limit) && opts.limit > 0) {
+    params.set('limit', String(opts.limit));
+  }
+  const qs = params.toString();
+  const path = `/api/matches/${encodeURIComponent(matchId)}/balls${qs ? `?${qs}` : ''}`;
+  return request<{ balls: Ball[] }>(path, { auth: false });
+}
+
+export function fetchScorecard(
+  matchId: string
+): Promise<{ scorecard: MatchScorecard }> {
+  return request<{ scorecard: MatchScorecard }>(
+    `/api/matches/${encodeURIComponent(matchId)}/scorecard`,
+    { auth: false }
+  );
+}
+
+export function simulateNextBall(
+  matchId: string
+): Promise<{ ball: Ball | null; match: MatchSummary }> {
+  return request<{ ball: Ball | null; match: MatchSummary }>(
+    `/api/matches/${encodeURIComponent(matchId)}/simulate`,
+    { method: 'POST' }
+  );
+}
+
+export function createPrediction(
+  matchId: string,
+  payload: CreatePredictionPayload
+): Promise<{ prediction: Prediction }> {
+  return request<{ prediction: Prediction }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+    { method: 'POST', body: payload }
+  );
+}
+
+export function fetchMyPredictions(
+  matchId: string
+): Promise<MyPredictionsResponse> {
+  return request<MyPredictionsResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions/me`
+  );
+}
+
+export function fetchLeaderboard(
+  matchId: string
+): Promise<{ leaderboard: LeaderboardEntry[] }> {
+  return request<{ leaderboard: LeaderboardEntry[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/leaderboard`,
+    { auth: false }
+  );
+}
+
+export function fetchChatHistory(
+  matchId: string,
+  limit?: number
+): Promise<{ messages: ChatMessage[] }> {
+  const qs =
+    typeof limit === 'number' && Number.isInteger(limit) && limit > 0
+      ? `?limit=${limit}`
+      : '';
+  return request<{ messages: ChatMessage[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat${qs}`,
+    { auth: false }
+  );
+}
+
+export function sendChatMessage(
+  matchId: string,
+  text: string
+): Promise<SendChatResponse> {
+  return request<SendChatResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    { method: 'POST', body: { text } }
+  );
+}
+
+export function askMatchQuestion(
+  matchId: string,
+  question: string
+): Promise<AskResponse> {
+  return request<AskResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/ask`,
+    { method: 'POST', body: { question }, auth: false }
+  );
+}

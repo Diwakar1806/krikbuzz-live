@@ -1,0 +1,200 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  /* Floodlight Stadium Neon — Surfaces */
+  --color-stadium-base: #0f172a;
+  --color-stadium-deep: #020617;
+  --color-stadium-card: #111c33;
+  --color-stadium-elevated: #172542;
+  --color-stadium-border: #1e3252;
+
+  /* Floodlight Stadium Neon — Accents */
+  --color-neon-emerald: #10b981;
+  --color-neon-emerald-bright: #34d399;
+  --color-neon-sky: #0ea5e9;
+  --color-neon-sky-bright: #38bdf8;
+  --color-neon-amber: #f59e0b;
+  --color-neon-gold: #fbbf24;
+  --color-neon-crimson: #f43f5e;
+  --color-neon-violet: #8b5cf6;
+  --color-neon-violet-bright: #a78bfa;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-stadium-base);
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    color-scheme: dark;
+    margin: 0;
+    min-height: 100svh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-neon-sky-bright);
+    outline-offset: 2px;
+  }
+
+  /* Thin dark scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #1e3252 transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #1e3252;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #334e77;
+  }
+}
+
+.tabular-nums-strict {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.stadium-backdrop {
+  background-color: var(--color-stadium-base);
+  background-image:
+    radial-gradient(64rem 34rem at 12% -8%, rgba(14, 165, 233, 0.2), transparent 62%),
+    radial-gradient(52rem 30rem at 88% -4%, rgba(16, 185, 129, 0.16), transparent 58%),
+    radial-gradient(46rem 32rem at 50% 108%, rgba(139, 92, 246, 0.15), transparent 60%);
+}
+
+.glass-card {
+  background: rgba(17, 28, 51, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.14);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes seam-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes live-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.15);
+    opacity: 0;
+  }
+}
+
+@keyframes score-pop {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  35% {
+    transform: scale(1.06);
+    filter: brightness(1.3);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes banner-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-seam-spin {
+  animation: seam-spin 9s linear infinite;
+}
+
+.animate-live-pulse {
+  animation: live-pulse 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.animate-score-pop {
+  animation: score-pop 0.42s ease-out;
+}
+
+.animate-banner-enter {
+  animation: banner-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(30, 50, 82, 0.35) 25%,
+    rgba(56, 189, 248, 0.16) 50%,
+    rgba(30, 50, 82, 0.35) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-seam-spin,
+  .animate-live-pulse,
+  .animate-score-pop,
+  .animate-banner-enter,
+  .animate-shimmer {
+    animation: none !important;
+  }
+}
