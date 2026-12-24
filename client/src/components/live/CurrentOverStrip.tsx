@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { getBallVisualMeta } from '../../lib/format';
 import type { LiveBall } from '../../hooks/useMatchSocket';
 import type { MatchSummary } from '../../types/cricket';
+import { ReviewCircles } from '../scoreboard/ReviewCircles';
 
 interface CurrentOverStripProps {
   match: MatchSummary | null;
@@ -100,10 +101,20 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
     };
   }, [match, balls]);
 
-  return (
+  const drsEnabled = match?.drs?.enabled === true;
+  const activeInnSummary =
+    match?.innings[Math.max(0, (match?.currentInnings ?? 1) - 1)] ?? null;
+  const bowlingTeamName = activeInnSummary?.bowlingTeam || 'Bowling team';
+  const bowlingTeamShort =
+    match?.teams.find((t) => t.name === activeInnSummary?.bowlingTeam)
+      ?.shortName || 'BOWLING';
+
+  const stripSection = (
     <section
       aria-label={overData.isLastOver ? 'Last over summary' : 'Current over strip'}
-      className="glass-card rounded-2xl px-3.5 py-3 sm:px-4"
+      className={`glass-card rounded-2xl px-3.5 py-3 sm:px-4 ${
+        drsEnabled ? 'min-w-0 flex-1' : ''
+      }`}
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -173,5 +184,30 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
         )}
       </div>
     </section>
+  );
+
+  // Silent omission: non-DRS matches keep THIS OVER at full original width
+  if (!drsEnabled || !match?.drs) {
+    return stripSection;
+  }
+
+  const maxReviews = match.drs.maxReviewsPerInnings || 2;
+
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+      {stripSection}
+
+      <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 sm:w-auto sm:min-w-[148px] sm:flex-col sm:justify-center">
+        <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          {bowlingTeamShort} Reviews
+        </span>
+        <ReviewCircles
+          remaining={match.drs.bowlingRemaining}
+          total={maxReviews}
+          ariaLabel={`${bowlingTeamName} bowling reviews: ${match.drs.bowlingRemaining} of ${maxReviews} remaining`}
+          title={`${bowlingTeamName} bowling reviews: ${match.drs.bowlingRemaining}/${maxReviews}`}
+        />
+      </div>
+    </div>
   );
 }

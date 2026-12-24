@@ -6,6 +6,7 @@ import { AuroraBackdrop } from '../ui/AuroraBackdrop';
 import { CountUp } from '../ui/CountUp';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 import { ShinyText } from '../ui/ShinyText';
+import { ReviewCircles } from './ReviewCircles';
 
 interface ScoreboardHeaderProps {
   match: MatchSummary | null;
@@ -305,15 +306,26 @@ export function ScoreboardHeader({
               </div>
             </div>
 
-            <div className="hidden sm:flex">
-              <CricketBallBadge
-                size="md"
-                spinning={match.status === 'live'}
-                burst={latestBurst}
-                variant={ballType}
-                title={ballTitle}
-                ariaLabel={ballTitle}
-              />
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              {match.drs?.enabled && (
+                <ReviewCircles
+                  remaining={match.drs.battingRemaining}
+                  total={match.drs.maxReviewsPerInnings || 2}
+                  label="DRS"
+                  ariaLabel={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining} of ${match.drs.maxReviewsPerInnings || 2} remaining`}
+                  title={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining}/${match.drs.maxReviewsPerInnings || 2}`}
+                />
+              )}
+              <div className="hidden sm:flex">
+                <CricketBallBadge
+                  size="md"
+                  spinning={match.status === 'live'}
+                  burst={latestBurst}
+                  variant={ballType}
+                  title={ballTitle}
+                  ariaLabel={ballTitle}
+                />
+              </div>
             </div>
           </div>
         )}

@@ -57,6 +57,33 @@ export interface InningsSummary {
   extras: ExtrasSummary;
 }
 
+export interface DrsReviewEvent {
+  reviewNumber: number;
+  innings: 1 | 2;
+  over: number;
+  ballInOver: number;
+  overLabel: string;
+  seq: number;
+  batter: string;
+  bowler: string;
+  takenByRole: 'batting' | 'bowling';
+  takenByTeam: string;
+  takenByShort: string;
+  outcome: 'successful' | 'unsuccessful';
+  retained: boolean;
+  beforeStatement: string;
+  afterStatement: string;
+  createdAt: string;
+}
+
+export interface MatchDrsState {
+  enabled: boolean;
+  maxReviewsPerInnings: number;
+  battingRemaining: number;
+  bowlingRemaining: number;
+  reviews: DrsReviewEvent[];
+}
+
 export interface MatchSummary {
   id: string;
   title: string;
@@ -77,6 +104,7 @@ export interface MatchSummary {
   nonStriker: string;
   bowler: string;
   innings: InningsSummary[];
+  drs?: MatchDrsState;
 }
 
 // Ball contracts (server/utils/scorecard.js serializeBall)

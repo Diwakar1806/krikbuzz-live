@@ -15,6 +15,7 @@ import {
   getTeamAccent,
 } from '../../lib/format';
 import type { AppTab, MatchSummary } from '../../types/cricket';
+import { ReviewsSummaryCard } from './ReviewsSummaryCard';
 
 interface LiveInsightsPanelProps {
   matchId: string;
@@ -235,6 +236,9 @@ export function LiveInsightsPanel({
           </div>
         </div>
       </div>
+
+      {/* DRS Reviews Summary (strictly below Last 12 Balls, above Predict Next Over; silent when disabled) */}
+      <ReviewsSummaryCard match={match} />
 
       {/* Quick Action Teasers */}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
