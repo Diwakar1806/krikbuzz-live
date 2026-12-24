@@ -9,6 +9,7 @@ import { AppShell } from './components/layout/AppShell';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
 import { LeaguePointsModal } from './components/matches/LeaguePointsModal';
 import { MatchListPage } from './components/matches/MatchListPage';
+import { UpcomingMatchPage } from './components/matches/UpcomingMatchPage';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
   HighlightBanner,
@@ -22,7 +23,7 @@ import {
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { TabSkeleton } from './components/ui/TabSkeleton';
 import { useAuth } from './context/useAuth';
-import type { LeagueInfo } from './data/cricketHubData';
+import { UPCOMING_MATCHES, type LeagueInfo } from './data/cricketHubData';
 import { useMatchesQuery } from './hooks/useCricketQueries';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
 import { getDismissalShort } from './lib/format';
@@ -50,11 +51,13 @@ const VALID_TABS: readonly AppTab[] = [
 ];
 
 const MATCH_PATH_REGEX = /^\/match\/([^/]+)\/?$/;
+const UPCOMING_PATH_REGEX = /^\/upcoming\/([^/]+)\/?$/;
 const MATCH_ID_SAFE_REGEX = /^[a-z0-9_-]{1,40}$/i;
 
 type ParsedAppRoute =
   | { kind: TopLevelRoute }
-  | { kind: 'match'; matchId: string };
+  | { kind: 'match'; matchId: string }
+  | { kind: 'upcoming'; matchId: string };
 
 const ROUTE_PATHS: Record<TopLevelRoute, string> = {
   home: '/',
@@ -97,11 +100,23 @@ function readAppRoute(): ParsedAppRoute {
       return { kind: 'home' };
     }
   }
+
+  const upcomingHit = UPCOMING_PATH_REGEX.exec(window.location.pathname);
+  if (upcomingHit) {
+    try {
+      const decoded = decodeURIComponent(upcomingHit[1]);
+      if (MATCH_ID_SAFE_REGEX.test(decoded)) {
+        return { kind: 'upcoming', matchId: decoded };
+      }
+    } catch {
+      return { kind: 'home' };
+    }
+  }
   return { kind: 'home' };
 }
 
 export default function App() {
-  const { sessionNotice, clearSessionNotice } = useAuth();
+  const { user, sessionNotice, clearSessionNotice } = useAuth();
   const matchesQuery = useMatchesQuery();
 
   const [route, setRoute] = useState<ParsedAppRoute>(() => readAppRoute());
@@ -225,6 +240,21 @@ export default function App() {
       setRoute({ kind: 'match', matchId });
       if (typeof window !== 'undefined') {
         const nextUrl = `/match/${encodeURIComponent(matchId)}#live`;
+        window.history.pushState(null, '', nextUrl);
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [clearTimers]
+  );
+
+  const openUpcomingMatch = useCallback(
+    (matchId: string) => {
+      clearTimers();
+      setBanner(null);
+      setLatestBurst('none');
+      setRoute({ kind: 'upcoming', matchId });
+      if (typeof window !== 'undefined') {
+        const nextUrl = `/upcoming/${encodeURIComponent(matchId)}`;
         window.history.pushState(null, '', nextUrl);
         window.scrollTo({ top: 0 });
       }
@@ -453,10 +483,21 @@ export default function App() {
     onMatchReset: handleMatchReset,
   });
 
-  // Sync document title across directory routes and live match center
+  const upcomingMatch =
+    route.kind === 'upcoming'
+      ? UPCOMING_MATCHES.find((m) => m.id === route.matchId)
+      : undefined;
+
+  // Sync document title across directory routes, upcoming previews, and live match center
   useEffect(() => {
     matchRef.current = match;
     if (typeof document === 'undefined') return;
+    if (route.kind === 'upcoming') {
+      document.title = upcomingMatch
+        ? `${upcomingMatch.title} — Match Preview · Krikbuzz Live`
+        : 'Match Preview · Krikbuzz Live';
+      return;
+    }
     if (route.kind !== 'match') {
       document.title = ROUTE_TITLES[route.kind];
       return;
@@ -469,7 +510,7 @@ export default function App() {
     } else {
       document.title = 'Krikbuzz Live — Real-Time Cricket Match Center';
     }
-  }, [match, route.kind]);
+  }, [match, route.kind, upcomingMatch]);
 
   const effectiveTab: AppTab =
     isDesktop && activeTab === 'chat' ? 'live' : activeTab;
@@ -487,10 +528,10 @@ export default function App() {
           matches={matchesQuery.data ?? []}
           onClose={() => setGlobalSearchOpen(false)}
           onSelectMatch={openMatch}
+          onSelectUpcomingMatch={openUpcomingMatch}
           onSelectPlayer={openPlayerFromSearch}
           onSelectTeam={() => navigateRoute('teams')}
           onSelectLeague={openLeagueFromSearch}
-          onNavigateRoute={navigateRoute}
         />
       )}
       <LeaguePointsModal
@@ -501,12 +542,15 @@ export default function App() {
   );
 
   if (route.kind !== 'match') {
+    const shellActiveRoute: TopLevelRoute =
+      route.kind === 'upcoming' ? 'home' : route.kind;
+
     return (
       <>
         {overlays}
         <AppShell
           viewMode="hub"
-          activeRoute={route.kind}
+          activeRoute={shellActiveRoute}
           onNavigateRoute={navigateRoute}
           onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
           onGoHome={goHome}
@@ -523,9 +567,17 @@ export default function App() {
           chatRailOpen={false}
           onOpenChatRail={() => {}}
         >
-          {route.kind === 'home' ? (
+          {route.kind === 'upcoming' ? (
+            <UpcomingMatchPage
+              key={route.matchId}
+              match={upcomingMatch}
+              user={user}
+              onBack={() => navigateRoute('home')}
+            />
+          ) : route.kind === 'home' ? (
             <MatchListPage
               onSelectMatch={openMatch}
+              onSelectUpcomingMatch={openUpcomingMatch}
               onReplayIntro={replayIntro}
             />
           ) : route.kind === 'players' ? (

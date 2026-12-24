@@ -29,10 +29,10 @@ interface GlobalSearchModalProps {
   matches: MatchSummary[];
   onClose: () => void;
   onSelectMatch: (matchId: string) => void;
+  onSelectUpcomingMatch: (matchId: string) => void;
   onSelectPlayer: (playerName: string) => void;
   onSelectTeam: (team: DirectoryTeam) => void;
   onSelectLeague: (league: LeagueInfo) => void;
-  onNavigateRoute: (route: TopLevelRoute) => void;
 }
 
 const POPULAR_SEARCHES: readonly string[] = [
@@ -48,10 +48,10 @@ export function GlobalSearchModal({
   matches,
   onClose,
   onSelectMatch,
+  onSelectUpcomingMatch,
   onSelectPlayer,
   onSelectTeam,
   onSelectLeague,
-  onNavigateRoute,
 }: GlobalSearchModalProps) {
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -367,7 +367,7 @@ export function GlobalSearchModal({
                       key={match.id}
                       type="button"
                       onClick={() => {
-                        onNavigateRoute('home');
+                        onSelectUpcomingMatch(match.id);
                         onClose();
                       }}
                       className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-sky/50 hover:bg-stadium-elevated/70"

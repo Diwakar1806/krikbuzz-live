@@ -31,6 +31,7 @@ import { LeaguePointsModal } from './LeaguePointsModal';
 
 interface MatchListPageProps {
   onSelectMatch: (matchId: string) => void;
+  onSelectUpcomingMatch: (matchId: string) => void;
   onReplayIntro?: () => void;
 }
 
@@ -357,7 +358,10 @@ function PlayerOfMatchPanel({ potm }: { potm: PlayerOfMatchInfo }) {
   );
 }
 
-export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
+export function MatchListPage({
+  onSelectMatch,
+  onSelectUpcomingMatch,
+}: MatchListPageProps) {
   const matchesQuery = useMatchesQuery({ refetchInterval: 10_000 });
   const [primaryTab, setPrimaryTab] = useState<PrimaryHubTab>('live');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('all');
@@ -856,11 +860,13 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
             const catMeta = CATEGORY_BADGE[match.category];
 
             return (
-              <article
+              <button
                 key={match.id}
-                className="glass-card flex w-full flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
+                type="button"
+                onClick={() => onSelectUpcomingMatch(match.id)}
+                className={`glass-card group flex w-full flex-col gap-3.5 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 hover:shadow-[0_14px_40px_rgba(2,6,23,0.6)] sm:p-5 ${ballMeta.hoverBorderClass}`}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex w-full items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex items-center gap-1 rounded-full border border-neon-sky/40 bg-neon-sky/14 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-sky-bright">
                       <CalendarClock className="h-3 w-3" aria-hidden="true" />
@@ -933,16 +939,23 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
-                  <p className="text-xs font-semibold text-slate-200">
-                    {match.startLabel}
-                  </p>
-                  <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-slate-400">
-                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{match.venue}</span>
-                  </p>
+                <div className="flex w-full flex-wrap items-center justify-between gap-2.5 border-t border-stadium-border/70 pt-3">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <p className="text-xs font-semibold text-slate-200">
+                      {match.startLabel}
+                    </p>
+                    <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-slate-400">
+                      <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{match.venue}</span>
+                    </p>
+                  </div>
+
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-neon-sky/45 bg-neon-sky/14 px-3 py-1.5 text-xs font-bold text-neon-sky-bright transition-all group-hover:translate-x-0.5 group-hover:border-neon-emerald-bright/55 group-hover:bg-neon-emerald/18 group-hover:text-white">
+                    <span>Match Preview &amp; Critics</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
                 </div>
-              </article>
+              </button>
             );
           })}
         </div>

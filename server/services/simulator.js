@@ -19,6 +19,43 @@ const SECONDARY_MATCH_IDS = [
   'challenger-t20',
   'domestic-t20',
 ];
+const DEFAULT_TEAMS = [
+  {
+    name: 'Mumbai Mavericks',
+    shortName: 'MM',
+    players: [
+      'Aarav Kulkarni',
+      'Rohan Sawant',
+      'Kabir Deshmukh',
+      'Vivaan Nair',
+      'Devansh Mehta',
+      'Siddharth Joshi',
+      'Pranav Iyer',
+      'Karan Malhotra',
+      'Harsh Vardhan',
+      'Nikhil Rao',
+      'Arjun Verma',
+    ],
+  },
+  {
+    name: 'Chennai Chargers',
+    shortName: 'CC',
+    players: [
+      'Karthik Subramanian',
+      'Vikramaditya Pillai',
+      'Raghav Menon',
+      'Anirudh Krishnan',
+      'Surya Prakash',
+      'Manish Reddy',
+      'Deepak Natarajan',
+      'Varun Sundaram',
+      'Ashwin Balasubramanian',
+      'Tarun Murugan',
+      'Santhosh Kumar',
+    ],
+  },
+];
+
 const COMPLETED_MATCH_SPECS = [
   {
     id: 'completed-kpl-1',
@@ -546,43 +583,6 @@ const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
 const BOWLER_INDICES = [6, 7, 8, 9, 10];
 const DISMISSAL_TYPES = ['caught', 'bowled', 'lbw', 'runout'];
-
-const DEFAULT_TEAMS = [
-  {
-    name: 'Mumbai Mavericks',
-    shortName: 'MM',
-    players: [
-      'Aarav Kulkarni',
-      'Rohan Sawant',
-      'Kabir Deshmukh',
-      'Vivaan Nair',
-      'Devansh Mehta',
-      'Siddharth Joshi',
-      'Pranav Iyer',
-      'Karan Malhotra',
-      'Harsh Vardhan',
-      'Nikhil Rao',
-      'Arjun Verma',
-    ],
-  },
-  {
-    name: 'Chennai Chargers',
-    shortName: 'CC',
-    players: [
-      'Karthik Subramanian',
-      'Vikramaditya Pillai',
-      'Raghav Menon',
-      'Anirudh Krishnan',
-      'Surya Prakash',
-      'Manish Reddy',
-      'Deepak Natarajan',
-      'Varun Sundaram',
-      'Ashwin Balasubramanian',
-      'Tarun Murugan',
-      'Santhosh Kumar',
-    ],
-  },
-];
 
 const EXTRA_MATCH_CONFIGS = [
   {
