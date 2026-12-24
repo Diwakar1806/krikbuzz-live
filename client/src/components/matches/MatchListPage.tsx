@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Play,
   RefreshCw,
   ShieldCheck,
   Trophy,
@@ -14,6 +15,7 @@ import { ShinyText } from '../ui/ShinyText';
 
 interface MatchListPageProps {
   onSelectMatch: (matchId: string) => void;
+  onReplayIntro?: () => void;
 }
 
 type FormatFilter = 'all' | 'T20' | 'Test' | 'Day-Night Test';
@@ -82,7 +84,10 @@ function findTeamInnings(
   return innings.find((inn) => inn.battingTeam === teamName) ?? null;
 }
 
-export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
+export function MatchListPage({
+  onSelectMatch,
+  onReplayIntro,
+}: MatchListPageProps) {
   const matchesQuery = useMatchesQuery({ refetchInterval: 10_000 });
   const [formatFilter, setFormatFilter] = useState<FormatFilter>('all');
 
@@ -135,21 +140,35 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void matchesQuery.refetch()}
-            aria-label="Refresh match list"
-            title="Refresh matches"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${
-                matchesQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''
-              }`}
-              aria-hidden="true"
-            />
-            <span>Refresh</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onReplayIntro && (
+              <button
+                type="button"
+                onClick={onReplayIntro}
+                aria-label="Replay batting six intro animation"
+                title="Replay Shot"
+                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-neon-amber/35 bg-neon-amber/10 px-3.5 text-xs font-semibold text-neon-gold transition-colors hover:border-neon-gold/60 hover:bg-neon-amber/18 hover:text-amber-100"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <span>Replay Shot</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void matchesQuery.refetch()}
+              aria-label="Refresh match list"
+              title="Refresh matches"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  matchesQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
       </div>
 

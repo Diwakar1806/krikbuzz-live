@@ -237,6 +237,190 @@
   }
 }
 
+/* BattingIntroSplash — 4-beat straight-bat lofted six choreography (2.1s) */
+@keyframes kb-intro-torso {
+  0%,
+  18% {
+    transform: rotate(4deg);
+  }
+  38% {
+    transform: rotate(-6deg);
+  }
+  52% {
+    transform: rotate(10deg);
+  }
+  66% {
+    transform: rotate(1deg);
+  }
+  100% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes kb-intro-head {
+  0%,
+  52% {
+    transform: rotate(8deg);
+  }
+  66%,
+  100% {
+    transform: rotate(-22deg);
+  }
+}
+
+@keyframes kb-intro-swing {
+  0%,
+  18% {
+    transform: rotate(22deg);
+  }
+  38% {
+    transform: rotate(118deg);
+  }
+  44% {
+    transform: rotate(112deg);
+  }
+  52% {
+    transform: rotate(-28deg);
+  }
+  64% {
+    transform: rotate(-118deg);
+  }
+  100% {
+    transform: rotate(-114deg);
+  }
+}
+
+@keyframes kb-intro-swoosh {
+  0%,
+  42% {
+    opacity: 0;
+    stroke-dashoffset: 300;
+  }
+  49% {
+    opacity: 0.95;
+    stroke-dashoffset: 120;
+  }
+  56% {
+    opacity: 0.95;
+    stroke-dashoffset: 0;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes kb-intro-impact {
+  0%,
+  50% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  53% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  65%,
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+
+@keyframes kb-intro-ring {
+  0%,
+  50% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  53% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  68%,
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes kb-intro-ball {
+  0%,
+  51% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.8);
+  }
+  52% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1.1);
+  }
+  60% {
+    opacity: 1;
+    transform: translate3d(32px, -50px, 0) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(72px, -98px, 0) scale(0.88);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(120px, -138px, 0) scale(0.72);
+  }
+  94% {
+    opacity: 0.9;
+    transform: translate3d(164px, -166px, 0) scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(172px, -172px, 0) scale(0.45);
+  }
+}
+
+@keyframes kb-intro-comet {
+  0%,
+  51% {
+    opacity: 0;
+    stroke-dashoffset: 260;
+  }
+  54% {
+    opacity: 0.95;
+    stroke-dashoffset: 220;
+  }
+  90% {
+    opacity: 0.85;
+    stroke-dashoffset: 0;
+  }
+  100% {
+    opacity: 0.15;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes kb-intro-badge {
+  0%,
+  58% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.92);
+  }
+  72%,
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kb-hub-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .animate-seam-spin {
   animation: seam-spin 9s linear infinite;
 }
@@ -297,6 +481,70 @@
   animation: kb-logo-ring 6s ease-in-out infinite;
 }
 
+.kb-intro-torso {
+  transform-origin: 148px 158px;
+  animation: kb-intro-torso 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-intro-head {
+  transform-origin: 150px 98px;
+  animation: kb-intro-head 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.kb-intro-swing {
+  transform-origin: 148px 112px;
+  animation: kb-intro-swing 2.1s cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+
+.kb-intro-torso-final {
+  transform-origin: 148px 158px;
+  transform: rotate(-4deg);
+}
+
+.kb-intro-head-final {
+  transform-origin: 150px 98px;
+  transform: rotate(-22deg);
+}
+
+.kb-intro-swing-final {
+  transform-origin: 148px 112px;
+  transform: rotate(-114deg);
+}
+
+.kb-intro-swoosh {
+  stroke-dasharray: 300;
+  stroke-dashoffset: 300;
+  animation: kb-intro-swoosh 2.1s ease-out forwards;
+}
+
+.kb-intro-impact {
+  transform-origin: 192px 186px;
+  animation: kb-intro-impact 2.1s ease-out forwards;
+}
+
+.kb-intro-ring {
+  transform-origin: 192px 186px;
+  animation: kb-intro-ring 2.1s ease-out forwards;
+}
+
+.kb-intro-ball {
+  animation: kb-intro-ball 2.1s linear forwards;
+}
+
+.kb-intro-comet {
+  stroke-dasharray: 260;
+  stroke-dashoffset: 260;
+  animation: kb-intro-comet 2.1s linear forwards;
+}
+
+.kb-intro-badge {
+  animation: kb-intro-badge 2.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.kb-hub-reveal {
+  animation: kb-hub-reveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html,
   body,
@@ -314,7 +562,17 @@
   .animate-shiny-sheen,
   .kb-ball-spin,
   .kb-ball-sheen,
-  .kb-logo-ring {
+  .kb-logo-ring,
+  .kb-intro-torso,
+  .kb-intro-head,
+  .kb-intro-swing,
+  .kb-intro-swoosh,
+  .kb-intro-impact,
+  .kb-intro-ring,
+  .kb-intro-ball,
+  .kb-intro-comet,
+  .kb-intro-badge,
+  .kb-hub-reveal {
     animation: none !important;
   }
 }

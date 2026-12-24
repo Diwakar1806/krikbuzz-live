@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { BattingIntroSplash } from './components/intro/BattingIntroSplash';
 import { AppShell } from './components/layout/AppShell';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
 import { MatchListPage } from './components/matches/MatchListPage';
@@ -62,6 +63,11 @@ export default function App() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
     readMatchIdFromPath()
   );
+  // Play the batting six intro once when landing directly on `/`, never on `/match/:id`
+  const [showIntro, setShowIntro] = useState<boolean>(
+    () => readMatchIdFromPath() === null
+  );
+  const [hasSeenIntro, setHasSeenIntro] = useState(false);
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -376,24 +382,39 @@ export default function App() {
 
   if (!selectedMatchId) {
     return (
-      <AppShell
-        viewMode="hub"
-        onGoHome={goHome}
-        activeTab={effectiveTab}
-        onTabChange={handleTabChange}
-        onPrefetchTab={preloadTab}
-        connectionState={connectionState}
-        replayedCount={replayedCount}
-        reconnectAttempt={reconnectAttempt}
-        onReconnect={manualReconnect}
-        sessionNotice={sessionNotice}
-        onDismissSessionNotice={clearSessionNotice}
-        isDesktop={isDesktop}
-        chatRailOpen={false}
-        onOpenChatRail={() => {}}
-      >
-        <MatchListPage onSelectMatch={openMatch} />
-      </AppShell>
+      <>
+        {showIntro && (
+          <BattingIntroSplash
+            onComplete={() => {
+              setShowIntro(false);
+              setHasSeenIntro(true);
+            }}
+          />
+        )}
+        <AppShell
+          viewMode="hub"
+          onGoHome={goHome}
+          activeTab={effectiveTab}
+          onTabChange={handleTabChange}
+          onPrefetchTab={preloadTab}
+          connectionState={connectionState}
+          replayedCount={replayedCount}
+          reconnectAttempt={reconnectAttempt}
+          onReconnect={manualReconnect}
+          sessionNotice={sessionNotice}
+          onDismissSessionNotice={clearSessionNotice}
+          isDesktop={isDesktop}
+          chatRailOpen={false}
+          onOpenChatRail={() => {}}
+        >
+          <div className={hasSeenIntro ? 'kb-hub-reveal' : undefined}>
+            <MatchListPage
+              onSelectMatch={openMatch}
+              onReplayIntro={() => setShowIntro(true)}
+            />
+          </div>
+        </AppShell>
+      </>
     );
   }
 
