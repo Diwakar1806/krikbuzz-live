@@ -22,6 +22,7 @@ import {
   LazyScorecardSection,
   preloadTab,
 } from './lib/lazyTabs';
+import { unlockSixAudio } from './lib/sixSound';
 import type {
   AppTab,
   MatchSummary,
@@ -63,11 +64,9 @@ export default function App() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
     readMatchIdFromPath()
   );
-  // Play the batting six intro once when landing directly on `/`, never on `/match/:id`
-  const [showIntro, setShowIntro] = useState<boolean>(
-    () => readMatchIdFromPath() === null
-  );
-  const [hasSeenIntro, setHasSeenIntro] = useState(false);
+  // Play the slow-motion batting six intro on initial load, refresh (any URL), and page changes
+  const [showIntro, setShowIntro] = useState(true);
+  const [introKey, setIntroKey] = useState(0);
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -84,10 +83,27 @@ export default function App() {
   const burstTimerRef = useRef<number | null>(null);
   const matchRef = useRef<MatchSummary | null>(null);
   const isDesktopRef = useRef(isDesktop);
+  const selectedMatchIdRef = useRef<string | null>(selectedMatchId);
+  const activeTabRef = useRef<AppTab>(activeTab);
 
   useEffect(() => {
     isDesktopRef.current = isDesktop;
   }, [isDesktop]);
+
+  useEffect(() => {
+    selectedMatchIdRef.current = selectedMatchId;
+  }, [selectedMatchId]);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  const triggerIntro = useCallback(() => {
+    // Unlock AudioContext inside the navigation click gesture so browsers allow autoplay
+    void unlockSixAudio();
+    setIntroKey((current) => current + 1);
+    setShowIntro(true);
+  }, []);
 
   // Track lg breakpoint so ChatSection mounts in ONLY one slot (right rail OR mobile tab)
   useEffect(() => {
@@ -115,20 +131,30 @@ export default function App() {
   // Sync pathname (/ vs /match/:matchId) with browser back/forward navigation
   useEffect(() => {
     const handlePopState = () => {
-      setSelectedMatchId(readMatchIdFromPath());
-      const next = readTabFromHash();
-      if (isDesktopRef.current && next === 'chat') {
+      const nextMatchId = readMatchIdFromPath();
+      const nextTab = readTabFromHash();
+      const resolvedTab: AppTab =
+        isDesktopRef.current && nextTab === 'chat' ? 'live' : nextTab;
+      const routeChanged =
+        nextMatchId !== selectedMatchIdRef.current ||
+        resolvedTab !== activeTabRef.current;
+
+      setSelectedMatchId(nextMatchId);
+      if (isDesktopRef.current && nextTab === 'chat') {
         setChatRailOpen(true);
         setActiveTab('live');
       } else {
-        setActiveTab(next);
+        setActiveTab(nextTab);
       }
       setBanner(null);
       setLatestBurst('none');
+      if (routeChanged) {
+        triggerIntro();
+      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+  }, [triggerIntro]);
 
   const openMatch = useCallback(
     (matchId: string) => {
@@ -142,11 +168,13 @@ export default function App() {
         window.history.pushState(null, '', nextUrl);
         window.scrollTo({ top: 0 });
       }
+      triggerIntro();
     },
-    [clearTimers]
+    [clearTimers, triggerIntro]
   );
 
   const goHome = useCallback(() => {
+    const wasInMatch = selectedMatchIdRef.current !== null;
     clearTimers();
     setBanner(null);
     setLatestBurst('none');
@@ -157,37 +185,53 @@ export default function App() {
       }
       window.scrollTo({ top: 0 });
     }
-  }, [clearTimers]);
+    if (wasInMatch) {
+      triggerIntro();
+    }
+  }, [clearTimers, triggerIntro]);
 
   // Sync active tab with URL hash so direct links (#scorecard, #predict, #chat, etc.) work cleanly
   useEffect(() => {
     const handleHashChange = () => {
       const next = readTabFromHash();
+      const resolvedTab: AppTab =
+        isDesktopRef.current && next === 'chat' ? 'live' : next;
+      const changed = resolvedTab !== activeTabRef.current;
       if (isDesktopRef.current && next === 'chat') {
         setChatRailOpen(true);
         setActiveTab('live');
       } else {
         setActiveTab(next);
       }
+      if (changed) {
+        triggerIntro();
+      }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, []);
+  }, [triggerIntro]);
 
-  const handleTabChange = useCallback((nextTab: AppTab) => {
-    if (isDesktopRef.current && nextTab === 'chat') {
-      setChatRailOpen(true);
-      setActiveTab((current) => (current === 'chat' ? 'live' : current));
-      return;
-    }
-    setActiveTab(nextTab);
-    if (typeof window !== 'undefined') {
-      const nextHash = `#${nextTab}`;
-      if (window.location.hash !== nextHash) {
-        window.history.replaceState(null, '', nextHash);
+  const handleTabChange = useCallback(
+    (nextTab: AppTab) => {
+      if (isDesktopRef.current && nextTab === 'chat') {
+        setChatRailOpen(true);
+        setActiveTab((current) => (current === 'chat' ? 'live' : current));
+        return;
       }
-    }
-  }, []);
+      const changed = nextTab !== activeTabRef.current;
+      setActiveTab(nextTab);
+      if (typeof window !== 'undefined') {
+        const nextHash = `#${nextTab}`;
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(null, '', nextHash);
+        }
+      }
+      if (changed) {
+        triggerIntro();
+      }
+    },
+    [triggerIntro]
+  );
 
   const showBanner = useCallback((nextBanner: BannerEvent, durationMs: number) => {
     if (bannerTimerRef.current !== null) {
@@ -380,17 +424,14 @@ export default function App() {
   const effectiveTab: AppTab =
     isDesktop && activeTab === 'chat' ? 'live' : activeTab;
 
+  const introOverlay = showIntro ? (
+    <BattingIntroSplash key={introKey} onComplete={() => setShowIntro(false)} />
+  ) : null;
+
   if (!selectedMatchId) {
     return (
       <>
-        {showIntro && (
-          <BattingIntroSplash
-            onComplete={() => {
-              setShowIntro(false);
-              setHasSeenIntro(true);
-            }}
-          />
-        )}
+        {introOverlay}
         <AppShell
           viewMode="hub"
           onGoHome={goHome}
@@ -407,12 +448,10 @@ export default function App() {
           chatRailOpen={false}
           onOpenChatRail={() => {}}
         >
-          <div className={hasSeenIntro ? 'kb-hub-reveal' : undefined}>
-            <MatchListPage
-              onSelectMatch={openMatch}
-              onReplayIntro={() => setShowIntro(true)}
-            />
-          </div>
+          <MatchListPage
+            onSelectMatch={openMatch}
+            onReplayIntro={triggerIntro}
+          />
         </AppShell>
       </>
     );
@@ -463,63 +502,66 @@ export default function App() {
     ) : undefined;
 
   return (
-    <AppShell
-      viewMode="match"
-      onGoHome={goHome}
-      activeTab={effectiveTab}
-      onTabChange={handleTabChange}
-      onPrefetchTab={preloadTab}
-      connectionState={connectionState}
-      replayedCount={replayedCount}
-      reconnectAttempt={reconnectAttempt}
-      onReconnect={manualReconnect}
-      sessionNotice={sessionNotice}
-      onDismissSessionNotice={clearSessionNotice}
-      isDesktop={isDesktop}
-      chatRailOpen={chatRailOpen}
-      onOpenChatRail={() => setChatRailOpen(true)}
-      topContent={topContent}
-      rightRail={rightRail}
-    >
-      {effectiveTab === 'live' ? (
-        <LiveFeedSection
-          matchId={selectedMatchId}
-          match={match}
-          balls={balls}
-          lastSeq={lastSeq}
-          onNavigateTab={handleTabChange}
-        />
-      ) : (
-        <ErrorBoundary
-          variant="tab"
-          resetKey={`${selectedMatchId}-${effectiveTab}`}
-          onReturnToLive={() => handleTabChange('live')}
-        >
-          <Suspense fallback={<TabSkeleton tab={effectiveTab} />}>
-            {effectiveTab === 'scorecard' ? (
-              <LazyScorecardSection
-                matchId={selectedMatchId}
-                match={match}
-                balls={balls}
-              />
-            ) : effectiveTab === 'predict' ? (
-              <LazyPredictSection
-                matchId={selectedMatchId}
-                match={match}
-                balls={balls}
-              />
-            ) : effectiveTab === 'chat' ? (
-              <LazyChatSection
-                matchId={selectedMatchId}
-                match={match}
-                layout="page"
-              />
-            ) : (
-              <LazyAskSection matchId={selectedMatchId} match={match} />
-            )}
-          </Suspense>
-        </ErrorBoundary>
-      )}
-    </AppShell>
+    <>
+      {introOverlay}
+      <AppShell
+        viewMode="match"
+        onGoHome={goHome}
+        activeTab={effectiveTab}
+        onTabChange={handleTabChange}
+        onPrefetchTab={preloadTab}
+        connectionState={connectionState}
+        replayedCount={replayedCount}
+        reconnectAttempt={reconnectAttempt}
+        onReconnect={manualReconnect}
+        sessionNotice={sessionNotice}
+        onDismissSessionNotice={clearSessionNotice}
+        isDesktop={isDesktop}
+        chatRailOpen={chatRailOpen}
+        onOpenChatRail={() => setChatRailOpen(true)}
+        topContent={topContent}
+        rightRail={rightRail}
+      >
+        {effectiveTab === 'live' ? (
+          <LiveFeedSection
+            matchId={selectedMatchId}
+            match={match}
+            balls={balls}
+            lastSeq={lastSeq}
+            onNavigateTab={handleTabChange}
+          />
+        ) : (
+          <ErrorBoundary
+            variant="tab"
+            resetKey={`${selectedMatchId}-${effectiveTab}`}
+            onReturnToLive={() => handleTabChange('live')}
+          >
+            <Suspense fallback={<TabSkeleton tab={effectiveTab} />}>
+              {effectiveTab === 'scorecard' ? (
+                <LazyScorecardSection
+                  matchId={selectedMatchId}
+                  match={match}
+                  balls={balls}
+                />
+              ) : effectiveTab === 'predict' ? (
+                <LazyPredictSection
+                  matchId={selectedMatchId}
+                  match={match}
+                  balls={balls}
+                />
+              ) : effectiveTab === 'chat' ? (
+                <LazyChatSection
+                  matchId={selectedMatchId}
+                  match={match}
+                  layout="page"
+                />
+              ) : (
+                <LazyAskSection matchId={selectedMatchId} match={match} />
+              )}
+            </Suspense>
+          </ErrorBoundary>
+        )}
+      </AppShell>
+    </>
   );
 }
