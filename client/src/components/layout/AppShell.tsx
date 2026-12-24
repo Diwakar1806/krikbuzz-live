@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import {
   BarChart3,
   LogIn,
@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
-import type { AppTab, ConnectionState, MatchSummary } from '../../types/cricket';
+import type { AppTab, ConnectionState } from '../../types/cricket';
 import { ConnectionPill } from '../ui/ConnectionPill';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 
@@ -25,74 +25,70 @@ interface AppShellProps {
   replayedCount: number;
   reconnectAttempt: number;
   onReconnect: () => void;
-  match: MatchSummary | null;
-  lastSeq: number;
   sessionNotice: string | null;
   onDismissSessionNotice: () => void;
+  isDesktop: boolean;
+  chatRailOpen: boolean;
+  onOpenChatRail: () => void;
+  topContent: ReactNode;
+  rightRail?: ReactNode;
   children: ReactNode;
 }
 
 interface NavItem {
   id: AppTab;
   label: string;
-  mobileLabel: string;
   subLabel: string;
   icon: LucideIcon;
-  activeColor: string;
-  activeBg: string;
-  activeBar: string;
+  activeClass: string;
+  iconActiveClass: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const ALL_TABS: NavItem[] = [
   {
     id: 'live',
     label: 'Live',
-    mobileLabel: 'Live',
     subLabel: 'Ball-by-ball',
     icon: Radio,
-    activeColor: 'text-neon-emerald-bright',
-    activeBg: 'bg-neon-emerald/14 ring-1 ring-neon-emerald/35 shadow-[0_0_24px_rgba(16,185,129,0.16)]',
-    activeBar: 'bg-neon-emerald-bright',
+    activeClass:
+      'border-neon-emerald-bright/55 bg-neon-emerald/16 text-white shadow-[0_0_20px_rgba(16,185,129,0.18)]',
+    iconActiveClass: 'text-neon-emerald-bright',
   },
   {
     id: 'scorecard',
     label: 'Scorecard',
-    mobileLabel: 'Stats',
     subLabel: 'Stats & charts',
     icon: BarChart3,
-    activeColor: 'text-neon-sky-bright',
-    activeBg: 'bg-neon-sky/14 ring-1 ring-neon-sky/35 shadow-[0_0_24px_rgba(14,165,233,0.16)]',
-    activeBar: 'bg-neon-sky-bright',
+    activeClass:
+      'border-neon-sky-bright/55 bg-neon-sky/16 text-white shadow-[0_0_20px_rgba(14,165,233,0.18)]',
+    iconActiveClass: 'text-neon-sky-bright',
   },
   {
     id: 'predict',
     label: 'Predict',
-    mobileLabel: 'Predict',
     subLabel: 'Win points',
     icon: Trophy,
-    activeColor: 'text-neon-gold',
-    activeBg: 'bg-neon-amber/14 ring-1 ring-neon-amber/35 shadow-[0_0_24px_rgba(245,158,11,0.16)]',
-    activeBar: 'bg-neon-gold',
+    activeClass:
+      'border-neon-gold/55 bg-neon-amber/16 text-white shadow-[0_0_20px_rgba(245,158,11,0.18)]',
+    iconActiveClass: 'text-neon-gold',
   },
   {
     id: 'chat',
     label: 'Chat',
-    mobileLabel: 'Chat',
     subLabel: 'Fan lounge',
     icon: MessageSquare,
-    activeColor: 'text-neon-emerald-bright',
-    activeBg: 'bg-neon-emerald/14 ring-1 ring-neon-emerald/35 shadow-[0_0_24px_rgba(16,185,129,0.16)]',
-    activeBar: 'bg-neon-emerald-bright',
+    activeClass:
+      'border-neon-emerald-bright/55 bg-neon-emerald/16 text-white shadow-[0_0_20px_rgba(16,185,129,0.18)]',
+    iconActiveClass: 'text-neon-emerald-bright',
   },
   {
     id: 'ask',
     label: 'Ask AI',
-    mobileLabel: 'Ask AI',
     subLabel: 'Grounded Q&A',
     icon: Sparkles,
-    activeColor: 'text-neon-violet-bright',
-    activeBg: 'bg-neon-violet/14 ring-1 ring-neon-violet/35 shadow-[0_0_24px_rgba(139,92,246,0.18)]',
-    activeBar: 'bg-neon-violet-bright',
+    activeClass:
+      'border-neon-violet-bright/55 bg-neon-violet/18 text-white shadow-[0_0_20px_rgba(139,92,246,0.2)]',
+    iconActiveClass: 'text-neon-violet-bright',
   },
 ];
 
@@ -104,30 +100,48 @@ export function AppShell({
   replayedCount,
   reconnectAttempt,
   onReconnect,
-  match,
-  lastSeq,
   sessionNotice,
   onDismissSessionNotice,
+  isDesktop,
+  chatRailOpen,
+  onOpenChatRail,
+  topContent,
+  rightRail,
   children,
 }: AppShellProps) {
   const { user, isAuthenticated, isAdmin, isBootstrapping, openAuthModal, logout } =
     useAuth();
+  const tabRefs = useRef<Partial<Record<AppTab, HTMLButtonElement | null>>>({});
 
-  const statusText =
-    match?.status === 'completed'
-      ? 'Completed'
-      : match?.status === 'innings_break'
-        ? 'Innings Break'
-        : match
-          ? 'Live'
-          : 'Loading';
+  // Desktop docks Live Chat in the right rail, keeping the horizontal bar focused on 4 match tabs
+  const visibleTabs = isDesktop
+    ? ALL_TABS.filter((item) => item.id !== 'chat')
+    : ALL_TABS;
 
-  const statusDot =
-    match?.status === 'completed'
-      ? 'bg-neon-gold'
-      : match?.status === 'innings_break'
-        ? 'bg-neon-violet-bright'
-        : 'bg-neon-emerald-bright';
+  const currentTab: AppTab =
+    isDesktop && activeTab === 'chat' ? 'live' : activeTab;
+
+  const handleTabListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const idx = visibleTabs.findIndex((item) => item.id === currentTab);
+    if (idx === -1) return;
+
+    let nextIdx: number | null = null;
+    if (event.key === 'ArrowRight') {
+      nextIdx = (idx + 1) % visibleTabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIdx = (idx - 1 + visibleTabs.length) % visibleTabs.length;
+    } else if (event.key === 'Home') {
+      nextIdx = 0;
+    } else if (event.key === 'End') {
+      nextIdx = visibleTabs.length - 1;
+    }
+
+    if (nextIdx === null) return;
+    event.preventDefault();
+    const nextTab = visibleTabs[nextIdx].id;
+    onTabChange(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
 
   const userInitial = user?.name?.trim().charAt(0).toUpperCase() || 'F';
 
@@ -142,7 +156,7 @@ export function AppShell({
 
       {/* Sticky Top Utility Bar */}
       <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/85 backdrop-blur-md">
-        <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
+        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
           <div className="group flex min-w-0 items-center gap-2.5">
             <CricketBallBadge
               size="sm"
@@ -178,6 +192,19 @@ export function AppShell({
                 onReconnect={onReconnect}
               />
             </div>
+
+            {!chatRailOpen && (
+              <button
+                type="button"
+                onClick={onOpenChatRail}
+                onMouseEnter={() => onPrefetchTab?.('chat')}
+                onFocus={() => onPrefetchTab?.('chat')}
+                className="hidden h-8 items-center gap-1.5 rounded-lg border border-neon-emerald/40 bg-neon-emerald/12 px-3 text-xs font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/22 lg:inline-flex"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Show Chat</span>
+              </button>
+            )}
 
             {isBootstrapping ? (
               <span className="animate-shimmer h-8 w-16 rounded-lg" />
@@ -241,9 +268,9 @@ export function AppShell({
         <div
           role="status"
           aria-live="polite"
-          className="border-b border-neon-crimson/40 bg-neon-crimson/14 px-3 py-2 sm:px-5 lg:px-6"
+          className="border-b border-neon-crimson/40 bg-neon-crimson/14 px-3 py-2 sm:px-5"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs text-rose-100">
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 text-xs text-rose-100">
             <span className="inline-flex items-center gap-2">
               <WifiOff
                 className="h-3.5 w-3.5 shrink-0 text-neon-crimson"
@@ -270,9 +297,9 @@ export function AppShell({
         <div
           role="status"
           aria-live="polite"
-          className="border-b border-neon-amber/35 bg-neon-amber/12 px-3 py-2 sm:px-5 lg:px-6"
+          className="border-b border-neon-amber/35 bg-neon-amber/12 px-3 py-2 sm:px-5"
         >
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs text-amber-100">
+          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 text-xs text-amber-100">
             <span>{sessionNotice}</span>
             <div className="flex items-center gap-2">
               <button
@@ -295,138 +322,80 @@ export function AppShell({
         </div>
       )}
 
-      {/* Body Grid: Desktop Left Side Rail + Main Content */}
-      <div className="flex w-full">
-        <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 border-r border-stadium-border/70 bg-stadium-deep/35 p-3 lg:flex lg:w-60 lg:flex-col lg:justify-between xl:w-64">
-          <nav aria-label="Primary navigation" className="flex flex-col gap-1.5">
-            {NAV_ITEMS.map((item) => {
+      {/* Wide Two-Column Workspace: Match Center + YouTube Live–Style Right Chat Rail */}
+      <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 px-3 py-4 sm:px-5 lg:gap-5">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="flex min-w-0 flex-1 flex-col gap-4 pb-6 focus:outline-none"
+        >
+          {topContent}
+
+          {/* Horizontal Segmented Pill Navigation Bar directly below the Scoreboard */}
+          <div
+            role="tablist"
+            aria-label="Match center sections"
+            onKeyDown={handleTabListKeyDown}
+            className="glass-card no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+          >
+            {visibleTabs.map((item) => {
               const Icon = item.icon;
-              const isActive = activeTab === item.id;
+              const isActive = currentTab === item.id;
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    tabRefs.current[item.id] = el;
+                  }}
+                  id={`tab-${item.id}`}
                   type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`tabpanel-${item.id}`}
+                  tabIndex={isActive ? 0 : -1}
                   onClick={() => onTabChange(item.id)}
                   onMouseEnter={() => onPrefetchTab?.(item.id)}
                   onFocus={() => onPrefetchTab?.(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
+                  className={`inline-flex min-h-[42px] shrink-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright sm:px-3.5 sm:text-sm ${
                     isActive
-                      ? item.activeBg
-                      : 'text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
+                      ? item.activeClass
+                      : 'border-transparent text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
                   }`}
                 >
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-2 bottom-2 left-0 w-1 rounded-r-full ${item.activeBar}`}
-                    />
-                  )}
-                  <span
-                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                      isActive
-                        ? `bg-stadium-deep/70 ${item.activeColor}`
-                        : 'bg-stadium-elevated/70 text-slate-400 group-hover:text-slate-100'
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive ? item.iconActiveClass : 'text-slate-400'
                     }`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block text-sm font-semibold ${
-                        isActive ? 'text-white' : 'text-slate-200'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                    <span className="block text-[11px] text-slate-400">
-                      {item.subLabel}
-                    </span>
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                  <span className="hidden text-[11px] font-normal text-slate-400 xl:inline">
+                    {item.subLabel}
                   </span>
                 </button>
               );
             })}
-          </nav>
-
-          {/* Compact Stream Telemetry Card */}
-          <div className="rounded-xl border border-stadium-border bg-stadium-card/70 p-3 font-mono text-[11px] text-slate-400 tabular-nums-strict">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="font-sans text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                Stream Telemetry
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-200">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${statusDot}`}
-                  aria-hidden="true"
-                />
-                {statusText}
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <span>Match ID</span>
-                <span className="text-slate-200">{match?.id ?? 'demo'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Cycle</span>
-                <span className="text-neon-sky-bright">
-                  #{match?.cycle ?? '—'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span>Cursor</span>
-                <span className="text-neon-emerald-bright">#{lastSeq}</span>
-              </div>
-            </div>
-            <p className="mt-2.5 border-t border-stadium-border/70 pt-2 text-center font-sans text-[10px] text-slate-500">
-              Replay WS · Grounded AI
-            </p>
           </div>
-        </aside>
 
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
-          <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-3 pt-4 pb-24 sm:px-5 lg:px-6 lg:pb-8">
+          <div
+            id={`tabpanel-${currentTab}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${currentTab}`}
+            className="min-w-0"
+          >
             {children}
           </div>
         </main>
-      </div>
 
-      {/* Mobile Floating Bottom Navigation Dock */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-stadium-border/80 bg-stadium-base/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
-      >
-        <div className="grid grid-cols-5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                onMouseEnter={() => onPrefetchTab?.(item.id)}
-                onFocus={() => onPrefetchTab?.(item.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-[56px] flex-col items-center justify-center gap-1 px-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright focus-visible:ring-inset ${
-                  isActive ? item.activeColor : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute top-0 h-0.5 w-10 rounded-full ${item.activeBar}`}
-                  />
-                )}
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span className="text-[11px] font-semibold leading-none">
-                  {item.mobileLabel}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+        {rightRail && (
+          <aside
+            aria-label="Live chat rail"
+            className="sticky top-[4.75rem] hidden h-[calc(100vh-5.75rem)] w-[360px] shrink-0 lg:flex xl:w-[390px]"
+          >
+            <div className="h-full min-h-0 w-full">{rightRail}</div>
+          </aside>
+        )}
+      </div>
     </div>
   );
 }

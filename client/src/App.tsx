@@ -44,6 +44,12 @@ function readTabFromHash(): AppTab {
 export default function App() {
   const { sessionNotice, clearSessionNotice } = useAuth();
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : true
+  );
+  const [chatRailOpen, setChatRailOpen] = useState(true);
   const [banner, setBanner] = useState<BannerEvent | null>(null);
   const [latestBurst, setLatestBurst] = useState<
     'none' | 'four' | 'six' | 'wicket'
@@ -52,6 +58,21 @@ export default function App() {
   const bannerTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const matchRef = useRef<MatchSummary | null>(null);
+  const isDesktopRef = useRef(isDesktop);
+
+  useEffect(() => {
+    isDesktopRef.current = isDesktop;
+  }, [isDesktop]);
+
+  // Track lg breakpoint so ChatSection mounts in ONLY one slot (right rail OR mobile tab)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(media.matches);
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (bannerTimerRef.current !== null) {
@@ -66,16 +87,27 @@ export default function App() {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  // Sync active tab with URL hash so direct links (#scorecard, #predict, etc.) work cleanly
+  // Sync active tab with URL hash so direct links (#scorecard, #predict, #chat, etc.) work cleanly
   useEffect(() => {
     const handleHashChange = () => {
-      setActiveTab(readTabFromHash());
+      const next = readTabFromHash();
+      if (isDesktopRef.current && next === 'chat') {
+        setChatRailOpen(true);
+        setActiveTab('live');
+      } else {
+        setActiveTab(next);
+      }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
   const handleTabChange = useCallback((nextTab: AppTab) => {
+    if (isDesktopRef.current && nextTab === 'chat') {
+      setChatRailOpen(true);
+      setActiveTab((current) => (current === 'chat' ? 'live' : current));
+      return;
+    }
     setActiveTab(nextTab);
     if (typeof window !== 'undefined') {
       const nextHash = `#${nextTab}`;
@@ -269,20 +301,11 @@ export default function App() {
     }
   }, [match]);
 
-  return (
-    <AppShell
-      activeTab={activeTab}
-      onTabChange={handleTabChange}
-      onPrefetchTab={preloadTab}
-      connectionState={connectionState}
-      replayedCount={replayedCount}
-      reconnectAttempt={reconnectAttempt}
-      onReconnect={manualReconnect}
-      match={match}
-      lastSeq={lastSeq}
-      sessionNotice={sessionNotice}
-      onDismissSessionNotice={clearSessionNotice}
-    >
+  const effectiveTab: AppTab =
+    isDesktop && activeTab === 'chat' ? 'live' : activeTab;
+
+  const topContent = (
+    <>
       <HighlightBanner banner={banner} onDismiss={dismissBanner} />
 
       <ScoreboardHeader
@@ -296,8 +319,42 @@ export default function App() {
         matchId={DEFAULT_MATCH_ID}
         matchStatus={match?.status ?? null}
       />
+    </>
+  );
 
-      {activeTab === 'live' ? (
+  // Mount ChatSection inside the sticky right rail ONLY on desktop when open
+  const rightRail =
+    isDesktop && chatRailOpen ? (
+      <ErrorBoundary variant="tab" resetKey="chat-rail">
+        <Suspense fallback={<TabSkeleton tab="chat" />}>
+          <LazyChatSection
+            matchId={DEFAULT_MATCH_ID}
+            match={match}
+            layout="rail"
+            onCloseRail={() => setChatRailOpen(false)}
+          />
+        </Suspense>
+      </ErrorBoundary>
+    ) : undefined;
+
+  return (
+    <AppShell
+      activeTab={effectiveTab}
+      onTabChange={handleTabChange}
+      onPrefetchTab={preloadTab}
+      connectionState={connectionState}
+      replayedCount={replayedCount}
+      reconnectAttempt={reconnectAttempt}
+      onReconnect={manualReconnect}
+      sessionNotice={sessionNotice}
+      onDismissSessionNotice={clearSessionNotice}
+      isDesktop={isDesktop}
+      chatRailOpen={chatRailOpen}
+      onOpenChatRail={() => setChatRailOpen(true)}
+      topContent={topContent}
+      rightRail={rightRail}
+    >
+      {effectiveTab === 'live' ? (
         <LiveFeedSection
           matchId={DEFAULT_MATCH_ID}
           match={match}
@@ -308,24 +365,28 @@ export default function App() {
       ) : (
         <ErrorBoundary
           variant="tab"
-          resetKey={activeTab}
+          resetKey={effectiveTab}
           onReturnToLive={() => handleTabChange('live')}
         >
-          <Suspense fallback={<TabSkeleton tab={activeTab} />}>
-            {activeTab === 'scorecard' ? (
+          <Suspense fallback={<TabSkeleton tab={effectiveTab} />}>
+            {effectiveTab === 'scorecard' ? (
               <LazyScorecardSection
                 matchId={DEFAULT_MATCH_ID}
                 match={match}
                 balls={balls}
               />
-            ) : activeTab === 'predict' ? (
+            ) : effectiveTab === 'predict' ? (
               <LazyPredictSection
                 matchId={DEFAULT_MATCH_ID}
                 match={match}
                 balls={balls}
               />
-            ) : activeTab === 'chat' ? (
-              <LazyChatSection matchId={DEFAULT_MATCH_ID} match={match} />
+            ) : effectiveTab === 'chat' ? (
+              <LazyChatSection
+                matchId={DEFAULT_MATCH_ID}
+                match={match}
+                layout="page"
+              />
             ) : (
               <LazyAskSection matchId={DEFAULT_MATCH_ID} match={match} />
             )}

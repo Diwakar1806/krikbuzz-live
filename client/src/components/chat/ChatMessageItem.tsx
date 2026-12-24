@@ -7,6 +7,7 @@ interface ChatMessageItemProps {
   message: ChatMessage;
   isOwn: boolean;
   isGroupedWithPrev?: boolean;
+  compact?: boolean;
 }
 
 const AVATAR_STYLES = [
@@ -37,14 +38,29 @@ function ChatMessageItemInner({
   message,
   isOwn,
   isGroupedWithPrev = false,
+  compact = false,
 }: ChatMessageItemProps) {
   const avatarStyle = getAvatarStyle(message.userId || message.userName);
   const isAdmin = message.userRole === 'admin';
+  // Keep follow-up grouped bubbles flush with the first bubble beside the avatar
+  const sideOffset = isOwn
+    ? compact
+      ? 'mr-7'
+      : 'mr-8'
+    : compact
+      ? 'ml-7'
+      : 'ml-8';
 
   return (
     <div
       className={`flex flex-col ${isOwn ? 'items-end' : 'items-start'} ${
-        isGroupedWithPrev ? 'mt-1' : 'mt-3 first:mt-0'
+        isGroupedWithPrev
+          ? compact
+            ? 'mt-0.5'
+            : 'mt-1'
+          : compact
+            ? 'mt-2 first:mt-0'
+            : 'mt-3 first:mt-0'
       }`}
     >
       {/* Header row renders once per sender burst (within 2 minutes) */}
@@ -56,7 +72,9 @@ function ChatMessageItemInner({
         >
           <span
             aria-hidden="true"
-            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-display text-[10px] font-bold ${avatarStyle}`}
+            className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-display font-bold ${
+              compact ? 'h-5 w-5 text-[9px]' : 'h-6 w-6 text-[10px]'
+            } ${avatarStyle}`}
           >
             {getInitials(message.userName)}
           </span>
@@ -66,7 +84,11 @@ function ChatMessageItemInner({
               isOwn ? 'justify-end' : 'justify-start'
             }`}
           >
-            <span className="max-w-36 truncate text-xs font-semibold text-slate-200">
+            <span
+              className={`truncate font-semibold text-slate-200 ${
+                compact ? 'max-w-32 text-[11px]' : 'max-w-36 text-xs'
+              }`}
+            >
               {message.userName}
             </span>
 
@@ -91,13 +113,21 @@ function ChatMessageItemInner({
       )}
 
       <div
-        className={`max-w-[85%] rounded-2xl border px-3.5 py-2 sm:max-w-[78%] ${
+        className={`rounded-2xl border ${sideOffset} ${
+          compact
+            ? 'max-w-[86%] px-2.5 py-1.5'
+            : 'max-w-[85%] px-3.5 py-2 sm:max-w-[78%]'
+        } ${
           isOwn
             ? 'rounded-tr-md border-neon-sky/40 bg-neon-sky/16 text-slate-50'
             : 'rounded-tl-md border-stadium-border bg-stadium-elevated/80 text-slate-100'
-        } ${isGroupedWithPrev ? '' : isOwn ? 'mr-8' : 'ml-8'}`}
+        }`}
       >
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+        <p
+          className={`whitespace-pre-wrap break-words ${
+            compact ? 'text-[13px] leading-snug' : 'text-sm leading-relaxed'
+          }`}
+        >
           {message.text}
         </p>
       </div>
@@ -110,5 +140,6 @@ export const ChatMessageItem = memo(
   (prev, next) =>
     prev.message.id === next.message.id &&
     prev.isOwn === next.isOwn &&
-    prev.isGroupedWithPrev === next.isGroupedWithPrev
+    prev.isGroupedWithPrev === next.isGroupedWithPrev &&
+    prev.compact === next.compact
 );

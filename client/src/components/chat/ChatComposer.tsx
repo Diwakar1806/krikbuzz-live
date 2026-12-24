@@ -21,6 +21,7 @@ interface ChatComposerProps {
   matchId: string;
   maxLength?: number;
   onMessageSent?: () => void;
+  compact?: boolean;
 }
 
 interface ChatNotice {
@@ -41,6 +42,7 @@ export function ChatComposer({
   matchId,
   maxLength = 300,
   onMessageSent,
+  compact = false,
 }: ChatComposerProps) {
   const { isAuthenticated, openAuthModal } = useAuth();
   const sendMutation = useSendChatMutation(matchId);
@@ -119,22 +121,43 @@ export function ChatComposer({
 
   if (!isAuthenticated) {
     return (
-      <div className="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+      <div
+        className={
+          compact
+            ? 'flex flex-col gap-2.5'
+            : 'glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4'
+        }
+      >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-neon-sky/15 text-neon-sky-bright ring-1 ring-neon-sky/35">
-            <LockKeyhole className="h-4.5 w-4.5" aria-hidden="true" />
+          <span
+            className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-neon-sky/15 text-neon-sky-bright ring-1 ring-neon-sky/35 ${
+              compact ? 'h-8 w-8' : 'h-10 w-10'
+            }`}
+          >
+            <LockKeyhole
+              className={compact ? 'h-4 w-4' : 'h-4.5 w-4.5'}
+              aria-hidden="true"
+            />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-white">
+            <p
+              className={`font-semibold text-white ${
+                compact ? 'text-xs' : 'text-sm'
+              }`}
+            >
               Sign in to join the live fan chat
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-[11px] text-slate-400">
               AI-moderated banter with real-time updates
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className={
+            compact ? 'grid grid-cols-2 gap-2' : 'flex flex-wrap items-center gap-2'
+          }
+        >
           <button
             type="button"
             onClick={() =>
@@ -143,7 +166,9 @@ export function ChatComposer({
                 'Sign in to chat in the live AI-moderated fan lounge.'
               )
             }
-            className="min-h-[40px] rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-4 text-xs font-bold text-stadium-deep transition-opacity hover:opacity-90"
+            className={`${
+              compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-4'
+            } rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-xs font-bold text-stadium-deep transition-opacity hover:opacity-90`}
           >
             Sign In
           </button>
@@ -155,7 +180,9 @@ export function ChatComposer({
                 'Create a fan account to join the live chat.'
               )
             }
-            className="min-h-[40px] rounded-xl border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
+            className={`${
+              compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-3.5'
+            } rounded-xl border border-stadium-border bg-stadium-deep/70 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white`}
           >
             Create Account
           </button>
@@ -165,7 +192,13 @@ export function ChatComposer({
   }
 
   return (
-    <div className="glass-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5">
+    <div
+      className={
+        compact
+          ? 'flex flex-col gap-2'
+          : 'glass-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5'
+      }
+    >
       {/* Quick Cheer Chips (populate input only to prevent accidental 429 bursts) */}
       <div
         className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
@@ -176,7 +209,11 @@ export function ChatComposer({
             key={cheer}
             type="button"
             onClick={() => handleCheerClick(cheer)}
-            className="min-h-[32px] shrink-0 rounded-full border border-stadium-border bg-stadium-deep/70 px-3 text-[11px] font-medium text-slate-300 transition-colors hover:border-neon-emerald/45 hover:bg-neon-emerald/12 hover:text-white"
+            className={`${
+              compact
+                ? 'min-h-[28px] px-2.5 text-[10px]'
+                : 'min-h-[32px] px-3 text-[11px]'
+            } shrink-0 rounded-full border border-stadium-border bg-stadium-deep/70 font-medium text-slate-300 transition-colors hover:border-neon-emerald/45 hover:bg-neon-emerald/12 hover:text-white`}
           >
             {cheer}
           </button>
@@ -241,15 +278,25 @@ export function ChatComposer({
               if (notice) setNotice(null);
             }}
             onKeyDown={handleKeyDown}
-            placeholder="Share a live reaction… (Enter to send)"
+            placeholder={
+              compact
+                ? 'Chat live… (Enter to send)'
+                : 'Share a live reaction… (Enter to send)'
+            }
             aria-label="Chat message"
             maxLength={maxLength}
             disabled={sendMutation.isPending}
-            className="max-h-28 min-h-[44px] w-full resize-none rounded-xl border border-stadium-border bg-stadium-deep/85 py-2.5 pr-16 pl-3.5 text-sm text-white placeholder-slate-500 transition-colors focus:border-neon-sky-bright disabled:opacity-60"
+            className={`w-full resize-none rounded-xl border border-stadium-border bg-stadium-deep/85 text-white placeholder-slate-500 transition-colors focus:border-neon-sky-bright disabled:opacity-60 ${
+              compact
+                ? 'max-h-24 min-h-[40px] py-2 pr-14 pl-3 text-[13px]'
+                : 'max-h-28 min-h-[44px] py-2.5 pr-16 pl-3.5 text-sm'
+            }`}
           />
           <span
             aria-live="off"
-            className={`pointer-events-none absolute right-3 bottom-2.5 font-mono text-[10px] tabular-nums-strict ${
+            className={`pointer-events-none absolute right-2.5 font-mono text-[10px] tabular-nums-strict ${
+              compact ? 'bottom-2' : 'right-3 bottom-2.5'
+            } ${
               text.length >= maxLength
                 ? 'font-bold text-neon-crimson'
                 : nearLimit
@@ -265,7 +312,11 @@ export function ChatComposer({
           type="submit"
           disabled={!canSend}
           aria-label="Send chat message"
-          className="inline-flex h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
+            compact
+              ? 'h-[40px] min-w-[40px] px-2.5'
+              : 'h-[44px] min-w-[44px] px-3.5'
+          }`}
         >
           {sendMutation.isPending ? (
             <Loader2 className="h-4.5 w-4.5 animate-spin" aria-hidden="true" />

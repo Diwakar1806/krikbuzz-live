@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowDown,
   MessageSquare,
+  PanelRightClose,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -16,6 +17,8 @@ import { ChatMessageItem } from './ChatMessageItem';
 interface ChatSectionProps {
   matchId: string;
   match: MatchSummary | null;
+  layout?: 'page' | 'rail';
+  onCloseRail?: () => void;
 }
 
 const CHAT_MAX_LENGTH = 300;
@@ -29,10 +32,16 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function ChatSection({ matchId, match }: ChatSectionProps) {
+export function ChatSection({
+  matchId,
+  match,
+  layout = 'page',
+  onCloseRail,
+}: ChatSectionProps) {
   const { user } = useAuth();
   const chatQuery = useChatHistoryQuery(matchId, 100);
   const messages = useMemo(() => chatQuery.data ?? [], [chatQuery.data]);
+  const isRail = layout === 'rail';
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const isNearBottomRef = useRef(true);
@@ -110,6 +119,180 @@ export function ChatSection({ matchId, match }: ChatSectionProps) {
     ? match.innings[Math.max(0, match.currentInnings - 1)]
     : null;
 
+  const streamContent =
+    chatQuery.isPending && !chatQuery.data ? (
+      <div className="flex flex-col gap-3">
+        <div className="h-12 w-3/4 animate-shimmer rounded-2xl" />
+        <div className="ml-auto h-12 w-2/3 animate-shimmer rounded-2xl" />
+        <div className="h-12 w-4/5 animate-shimmer rounded-2xl" />
+        <div className="h-12 w-1/2 animate-shimmer rounded-2xl" />
+      </div>
+    ) : chatQuery.isError && !chatQuery.data ? (
+      <div
+        role="alert"
+        className="flex h-full flex-col items-center justify-center text-center"
+      >
+        <AlertCircle
+          className="mb-2 h-6 w-6 text-neon-crimson"
+          aria-hidden="true"
+        />
+        <p className="text-sm font-semibold text-white">
+          Could not load fan chat
+        </p>
+        <p className="mt-1 text-xs text-rose-200/80">
+          {chatQuery.error instanceof Error
+            ? chatQuery.error.message
+            : 'Please retry in a moment.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => void chatQuery.refetch()}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-neon-crimson/20 px-3.5 py-2 text-xs font-semibold text-white hover:bg-neon-crimson/30"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          Retry
+        </button>
+      </div>
+    ) : messages.length === 0 ? (
+      <div className="flex h-full flex-col items-center justify-center px-4 text-center">
+        <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-neon-sky/12 text-neon-sky-bright ring-1 ring-neon-sky/30">
+          <MessageSquare className="h-6 w-6" aria-hidden="true" />
+        </span>
+        <p className="font-display text-sm font-bold text-white">
+          No messages yet — cheer the first delivery!
+        </p>
+        <p className="mt-1 max-w-xs text-xs text-slate-400">
+          React to boundaries, wickets, and tight overs in real time.
+        </p>
+      </div>
+    ) : (
+      <div className="flex flex-col">
+        {messages.map((msg, idx) => {
+          const prev = idx > 0 ? messages[idx - 1] : null;
+          const timeGap = prev
+            ? Math.abs(
+                Date.parse(msg.createdAt) - Date.parse(prev.createdAt)
+              )
+            : Number.POSITIVE_INFINITY;
+          const isGroupedWithPrev = Boolean(
+            prev && prev.userId === msg.userId && timeGap < GROUP_WINDOW_MS
+          );
+
+          return (
+            <ChatMessageItem
+              key={msg.id}
+              message={msg}
+              isOwn={Boolean(user && msg.userId === user.id)}
+              isGroupedWithPrev={isGroupedWithPrev}
+              compact={isRail}
+            />
+          );
+        })}
+      </div>
+    );
+
+  const unreadPill = unreadCount > 0 && (
+    <div
+      className={`pointer-events-none absolute inset-x-0 flex justify-center ${
+        isRail ? 'bottom-2' : 'bottom-3'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={() => scrollToBottom(false)}
+        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-transform hover:scale-105"
+      >
+        <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>
+          {unreadCount} new {unreadCount === 1 ? 'message' : 'messages'}
+        </span>
+      </button>
+    </div>
+  );
+
+  if (isRail) {
+    return (
+      <section
+        aria-label="Live fan chat panel"
+        className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d1117]/95 shadow-2xl backdrop-blur-md"
+      >
+        {/* Pinned Top Bar (YouTube Live style) */}
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+              <span className="animate-live-pulse absolute inline-flex h-full w-full rounded-full bg-neon-emerald-bright" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald-bright" />
+            </span>
+            <h2 className="truncate font-display text-sm font-bold text-white">
+              Live chat
+            </h2>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neon-emerald/35 bg-neon-emerald/12 px-2 py-0.5 text-[10px] font-semibold text-neon-emerald-bright">
+              <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
+              AI Moderated
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums-strict">
+              {messages.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => void chatQuery.refetch()}
+              aria-label="Refresh chat messages"
+              title="Refresh chat"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-neon-sky/45 hover:text-white"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''}`}
+                aria-hidden="true"
+              />
+            </button>
+            {onCloseRail && (
+              <button
+                type="button"
+                onClick={onCloseRail}
+                aria-label="Hide live chat"
+                title="Hide chat"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-neon-crimson/45 hover:text-white"
+              >
+                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Middle Scrollable Feed */}
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleScroll}
+            role="log"
+            aria-live="polite"
+            aria-label="Live fan chat messages"
+            className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5"
+          >
+            {streamContent}
+          </div>
+          {unreadPill}
+        </div>
+
+        {/* Pinned Bottom Composer */}
+        <div className="shrink-0 border-t border-white/10 bg-[#0b0f14] p-3">
+          <ChatComposer
+            matchId={matchId}
+            maxLength={CHAT_MAX_LENGTH}
+            onMessageSent={handleOwnMessageSent}
+            compact
+          />
+          <p className="mt-1.5 text-center text-[10px] text-slate-500">
+            AI-moderated · Friendly banter · 5 msgs / 10s
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {/* Header Row */}
@@ -161,92 +344,9 @@ export function ChatSection({ matchId, match }: ChatSectionProps) {
           aria-label="Live fan chat messages"
           className="glass-card h-[50vh] max-h-[540px] min-h-[300px] overflow-y-auto rounded-2xl p-3.5 sm:h-[56vh] sm:p-4"
         >
-          {chatQuery.isPending && !chatQuery.data ? (
-            <div className="flex flex-col gap-3">
-              <div className="h-12 w-3/4 animate-shimmer rounded-2xl" />
-              <div className="ml-auto h-12 w-2/3 animate-shimmer rounded-2xl" />
-              <div className="h-12 w-4/5 animate-shimmer rounded-2xl" />
-              <div className="h-12 w-1/2 animate-shimmer rounded-2xl" />
-            </div>
-          ) : chatQuery.isError && !chatQuery.data ? (
-            <div
-              role="alert"
-              className="flex h-full flex-col items-center justify-center text-center"
-            >
-              <AlertCircle
-                className="mb-2 h-6 w-6 text-neon-crimson"
-                aria-hidden="true"
-              />
-              <p className="text-sm font-semibold text-white">
-                Could not load fan chat
-              </p>
-              <p className="mt-1 text-xs text-rose-200/80">
-                {chatQuery.error instanceof Error
-                  ? chatQuery.error.message
-                  : 'Please retry in a moment.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => void chatQuery.refetch()}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-neon-crimson/20 px-3.5 py-2 text-xs font-semibold text-white hover:bg-neon-crimson/30"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Retry
-              </button>
-            </div>
-          ) : messages.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-              <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-neon-sky/12 text-neon-sky-bright ring-1 ring-neon-sky/30">
-                <MessageSquare className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <p className="font-display text-sm font-bold text-white">
-                No messages yet — cheer the first delivery!
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-slate-400">
-                React to boundaries, wickets, and tight overs in real time.
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col">
-              {messages.map((msg, idx) => {
-                const prev = idx > 0 ? messages[idx - 1] : null;
-                const timeGap = prev
-                  ? Math.abs(
-                      Date.parse(msg.createdAt) - Date.parse(prev.createdAt)
-                    )
-                  : Number.POSITIVE_INFINITY;
-                const isGroupedWithPrev = Boolean(
-                  prev && prev.userId === msg.userId && timeGap < GROUP_WINDOW_MS
-                );
-
-                return (
-                  <ChatMessageItem
-                    key={msg.id}
-                    message={msg}
-                    isOwn={Boolean(user && msg.userId === user.id)}
-                    isGroupedWithPrev={isGroupedWithPrev}
-                  />
-                );
-              })}
-            </div>
-          )}
+          {streamContent}
         </div>
-
-        {/* Floating Unread Pill */}
-        {unreadCount > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <button
-              type="button"
-              onClick={() => scrollToBottom(false)}
-              className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-transform hover:scale-105"
-            >
-              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {unreadCount} new {unreadCount === 1 ? 'message' : 'messages'}
-              </span>
-            </button>
-          </div>
-        )}
+        {unreadPill}
       </div>
 
       {/* Docked Composer */}
