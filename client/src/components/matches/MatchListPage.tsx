@@ -325,7 +325,7 @@ export function MatchListPage({
           />
         </div>
 
-        <div className="flex w-full flex-col gap-2.5">
+        <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
           {match.teams.slice(0, 2).map((team) => {
             const teamInn = findTeamInnings(match.innings, team.name);
             const isBattingNow =
@@ -341,7 +341,7 @@ export function MatchListPage({
             return (
               <div
                 key={team.shortName}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
+                className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
                   isBattingNow
                     ? 'border-neon-emerald/35 bg-neon-emerald/8'
                     : 'border-stadium-border/80 bg-stadium-deep/55'
@@ -553,22 +553,22 @@ export function MatchListPage({
         </div>
       </div>
 
-      {/* Tab Content */}
+      {/* Tab Content — strictly vertical top-to-bottom stack */}
       {primaryTab === 'live' && (
         <>
           {matchesQuery.isPending && !matchesQuery.data ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="flex max-w-4xl flex-col gap-3.5">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="glass-card h-64 animate-shimmer rounded-2xl"
+                  className="glass-card h-44 animate-shimmer rounded-2xl"
                 />
               ))}
             </div>
           ) : matchesQuery.isError && !matchesQuery.data ? (
             <div
               role="alert"
-              className="glass-card flex flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
+              className="glass-card flex max-w-4xl flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
             >
               <AlertCircle
                 className="mb-2.5 h-7 w-7 text-neon-crimson"
@@ -592,7 +592,7 @@ export function MatchListPage({
               </button>
             </div>
           ) : filteredLive.length === 0 ? (
-            <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
+            <div className="glass-card flex max-w-4xl flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
               <Trophy
                 className="mb-2.5 h-7 w-7 text-slate-500"
                 aria-hidden="true"
@@ -612,7 +612,7 @@ export function MatchListPage({
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="flex max-w-4xl flex-col gap-3.5">
               {filteredLive.map(renderBackendMatchCard)}
             </div>
           )}
@@ -620,7 +620,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'completed' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex max-w-4xl flex-col gap-3.5">
           {filteredCompletedBackend.map(renderBackendMatchCard)}
 
           {filteredCompletedCurated.map((match) => {
@@ -630,7 +630,7 @@ export function MatchListPage({
             return (
               <article
                 key={match.id}
-                className="glass-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-5"
+                className="glass-card flex flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -648,6 +648,9 @@ export function MatchListPage({
                     >
                       {match.format} · {ballMeta.label}
                     </span>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {match.series} · {match.dateLabel}
+                    </span>
                   </div>
 
                   <CricketBallBadge
@@ -658,57 +661,52 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div>
-                  <p className="mb-2.5 text-[11px] font-medium text-slate-400">
-                    {match.series} · {match.dateLabel}
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    {match.teams.map((team) => (
-                      <div
-                        key={team.shortName}
-                        className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 ${
-                          team.winner
-                            ? 'border-neon-emerald/40 bg-neon-emerald/8'
-                            : 'border-stadium-border/80 bg-stadium-deep/55'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
-                          >
-                            {team.shortName}
-                          </span>
-                          <p
-                            className={`truncate font-display text-sm font-bold ${
-                              team.winner ? 'text-white' : 'text-slate-300'
-                            }`}
-                          >
-                            {team.name}
-                          </p>
-                        </div>
-
-                        <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                          <p
-                            className={`text-sm font-bold ${
-                              team.winner ? 'text-white' : 'text-slate-300'
-                            }`}
-                          >
-                            {team.score}
-                          </p>
-                          <p className="text-[10px] text-slate-400">
-                            {team.overs}
-                          </p>
-                        </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {match.teams.map((team) => (
+                    <div
+                      key={team.shortName}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                        team.winner
+                          ? 'border-neon-emerald/40 bg-neon-emerald/8'
+                          : 'border-stadium-border/80 bg-stadium-deep/55'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
+                        >
+                          {team.shortName}
+                        </span>
+                        <p
+                          className={`truncate font-display text-sm font-bold ${
+                            team.winner ? 'text-white' : 'text-slate-300'
+                          }`}
+                        >
+                          {team.name}
+                        </p>
                       </div>
-                    ))}
-                  </div>
+
+                      <div className="shrink-0 text-right font-mono tabular-nums-strict">
+                        <p
+                          className={`text-sm font-bold ${
+                            team.winner ? 'text-white' : 'text-slate-300'
+                          }`}
+                        >
+                          {team.score}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {team.overs}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <div className="flex flex-col gap-1 border-t border-stadium-border/70 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
                   <p className="text-xs font-bold text-neon-emerald-bright">
                     {match.result}
                   </p>
-                  <p className="flex items-center gap-1 truncate text-[11px] text-slate-400">
+                  <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-slate-400">
                     <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{match.venue}</span>
                   </p>
@@ -720,7 +718,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'upcoming' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex max-w-4xl flex-col gap-3.5">
           {filteredUpcoming.map((match) => {
             const ballMeta = BALL_META[match.ballType];
             const catMeta = CATEGORY_BADGE[match.category];
@@ -728,7 +726,7 @@ export function MatchListPage({
             return (
               <article
                 key={match.id}
-                className="glass-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-5"
+                className="glass-card flex flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -746,6 +744,9 @@ export function MatchListPage({
                     >
                       {match.format} · {ballMeta.label}
                     </span>
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {match.series}
+                    </span>
                   </div>
 
                   <CricketBallBadge
@@ -756,44 +757,39 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div>
-                  <p className="mb-2.5 text-[11px] font-medium text-slate-400">
-                    {match.series}
-                  </p>
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-stadium-border/80 bg-stadium-deep/55 px-3.5 py-4">
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <span
-                        className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[0].shortName)}`}
-                      >
-                        {match.teams[0].shortName}
-                      </span>
-                      <span className="truncate font-display text-sm font-bold text-white">
-                        {match.teams[0].name}
-                      </span>
-                    </div>
-
-                    <span className="shrink-0 font-mono text-[10px] font-bold tracking-widest text-slate-500 uppercase">
-                      VS
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-stadium-border/80 bg-stadium-deep/55 px-3.5 py-3.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[0].shortName)}`}
+                    >
+                      {match.teams[0].shortName}
                     </span>
+                    <span className="truncate font-display text-sm font-bold text-white sm:text-base">
+                      {match.teams[0].name}
+                    </span>
+                  </div>
 
-                    <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-                      <span className="truncate text-right font-display text-sm font-bold text-white">
-                        {match.teams[1].name}
-                      </span>
-                      <span
-                        className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[1].shortName)}`}
-                      >
-                        {match.teams[1].shortName}
-                      </span>
-                    </div>
+                  <span className="shrink-0 font-mono text-[11px] font-bold tracking-widest text-slate-500 uppercase">
+                    VS
+                  </span>
+
+                  <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+                    <span className="truncate text-right font-display text-sm font-bold text-white sm:text-base">
+                      {match.teams[1].name}
+                    </span>
+                    <span
+                      className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[1].shortName)}`}
+                    >
+                      {match.teams[1].shortName}
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1 border-t border-stadium-border/70 pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
                   <p className="text-xs font-semibold text-slate-200">
                     {match.startLabel}
                   </p>
-                  <p className="flex items-center gap-1 truncate text-[11px] text-slate-400">
+                  <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-slate-400">
                     <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span className="truncate">{match.venue}</span>
                   </p>
@@ -805,7 +801,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'leagues' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex max-w-4xl flex-col gap-3.5">
           {filteredLeagues.map((league) => {
             const ballMeta = BALL_META[league.ballType];
             const catMeta = CATEGORY_BADGE[league.category];
@@ -816,7 +812,7 @@ export function MatchListPage({
                 key={league.id}
                 type="button"
                 onClick={() => setActiveLeague(league)}
-                className={`glass-card group flex flex-col justify-between gap-4 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 hover:shadow-[0_14px_40px_rgba(2,6,23,0.6)] sm:p-5 ${ballMeta.hoverBorderClass}`}
+                className={`glass-card group flex w-full flex-col gap-3.5 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 hover:shadow-[0_14px_40px_rgba(2,6,23,0.6)] sm:p-5 ${ballMeta.hoverBorderClass}`}
               >
                 <div className="flex w-full items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -840,16 +836,18 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div className="w-full">
-                  <h2 className="font-display text-base font-bold leading-snug text-white">
-                    {league.name}
-                  </h2>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    {league.season} · {league.stage}
-                  </p>
+                <div className="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div className="min-w-0 md:max-w-[44%]">
+                    <h2 className="font-display text-base font-bold leading-snug text-white sm:text-lg">
+                      {league.name}
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-slate-400">
+                      {league.season} · {league.stage}
+                    </p>
+                  </div>
 
                   {/* Top 2 Leader Preview */}
-                  <div className="mt-3 flex flex-col gap-1.5">
+                  <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
                     {leaders.map((leader) => (
                       <div
                         key={leader.shortName}
