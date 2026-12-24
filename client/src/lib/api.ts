@@ -339,10 +339,17 @@ export function askMatchQuestion(
   );
 }
 
-// Cricket League Rules KB & AI Q&A contracts (server/routes/rules.js)
+// Cricket Leagues Directory, Rules & AI Q&A contracts (server/routes/rules.js)
 export interface LeagueRuleCategory {
   id: string;
   label: string;
+}
+
+export interface LeagueSeasonRecord {
+  seasonNumber: number | string;
+  year: string;
+  winner: string;
+  runnerUp: string;
 }
 
 export interface LeagueRuleItem {
@@ -359,6 +366,7 @@ export interface LeagueRuleItem {
   briefHistory: string;
   keyRules: string[];
   notableFact: string;
+  previousSeasons: LeagueSeasonRecord[];
 }
 
 export interface RulesResponse {
@@ -376,7 +384,7 @@ export interface RulesAskResponse {
 export function fetchLeagueRules(query?: string): Promise<RulesResponse> {
   const trimmed = query?.trim();
   const qs = trimmed ? `?q=${encodeURIComponent(trimmed)}` : '';
-  return request<RulesResponse>(`/api/rules${qs}`, { auth: false });
+  return request<RulesResponse>(`/api/leagues${qs}`, { auth: false });
 }
 
 export function askRulesAi(
@@ -387,9 +395,12 @@ export function askRulesAi(
   if (leagueId && leagueId.trim()) {
     body.leagueId = leagueId.trim();
   }
-  return request<RulesAskResponse>('/api/rules/ask', {
+  return request<RulesAskResponse>('/api/leagues/ask', {
     method: 'POST',
     body,
     auth: false,
   });
 }
+
+export const fetchLeaguesDirectory = fetchLeagueRules;
+export const askLeaguesAi = askRulesAi;

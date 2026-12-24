@@ -23,7 +23,7 @@ import {
   UPCOMING_MATCHES,
   type LeagueInfo,
 } from '../../data/cricketHubData';
-import { fetchLeagueRules } from '../../lib/api';
+import { fetchLeaguesDirectory } from '../../lib/api';
 import type { MatchSummary } from '../../types/cricket';
 
 export type TopLevelRoute =
@@ -32,7 +32,7 @@ export type TopLevelRoute =
   | 'teams'
   | 'series'
   | 'stats'
-  | 'rules';
+  | 'leagues';
 
 interface GlobalSearchModalProps {
   matches: MatchSummary[];
@@ -42,7 +42,7 @@ interface GlobalSearchModalProps {
   onSelectPlayer: (playerName: string) => void;
   onSelectTeam: (team: DirectoryTeam) => void;
   onSelectLeague: (league: LeagueInfo) => void;
-  onSelectRuleLeague: (leagueId?: string) => void;
+  onSelectLeagueGuide: (leagueId?: string) => void;
 }
 
 const POPULAR_SEARCHES: readonly string[] = [
@@ -62,14 +62,14 @@ export function GlobalSearchModal({
   onSelectPlayer,
   onSelectTeam,
   onSelectLeague,
-  onSelectRuleLeague,
+  onSelectLeagueGuide,
 }: GlobalSearchModalProps) {
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
-  const rulesQuery = useQuery({
-    queryKey: ['league-rules'],
-    queryFn: () => fetchLeagueRules(),
+  const leaguesDirectoryQuery = useQuery({
+    queryKey: ['leagues-directory'],
+    queryFn: () => fetchLeaguesDirectory(),
     staleTime: 5 * 60_000,
   });
 
@@ -96,7 +96,7 @@ export function GlobalSearchModal({
 
   const results = useMemo(() => {
     const activeMatches = matches.filter((m) => m.status !== 'completed');
-    const ruleLeagues = rulesQuery.data?.leagues ?? [];
+    const ruleLeagues = leaguesDirectoryQuery.data?.leagues ?? [];
     if (!needle) {
       return {
         liveMatches: activeMatches,
@@ -166,7 +166,14 @@ export function GlobalSearchModal({
         rl.governingBody.toLowerCase().includes(needle) ||
         rl.drsRule.toLowerCase().includes(needle) ||
         rl.briefHistory.toLowerCase().includes(needle) ||
-        rl.keyRules.some((rule) => rule.toLowerCase().includes(needle))
+        rl.keyRules.some((rule) => rule.toLowerCase().includes(needle)) ||
+        (rl.previousSeasons ?? []).some(
+          (s) =>
+            String(s.seasonNumber).toLowerCase().includes(needle) ||
+            s.year.toLowerCase().includes(needle) ||
+            s.winner.toLowerCase().includes(needle) ||
+            s.runnerUp.toLowerCase().includes(needle)
+        )
     );
 
     return {
@@ -178,7 +185,7 @@ export function GlobalSearchModal({
       leagues,
       ruleEntries,
     };
-  }, [matches, needle, rulesQuery.data?.leagues]);
+  }, [matches, needle, leaguesDirectoryQuery.data?.leagues]);
 
   const totalCount =
     results.liveMatches.length +
@@ -554,44 +561,48 @@ export function GlobalSearchModal({
             <div>
               <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-neon-violet-bright uppercase">
                 <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>League Rules &amp; History</span>
+                <span>Leagues &amp; History</span>
               </p>
               <div className="flex flex-col gap-1.5">
-                {results.ruleEntries.slice(0, 5).map((rl) => (
-                  <button
-                    key={rl.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectRuleLeague(rl.id);
-                      onClose();
-                    }}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-violet/55 hover:bg-stadium-elevated/70"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-display text-sm font-bold text-white">
-                        {rl.name}
-                      </p>
-                      <p className="truncate text-[11px] text-slate-400">
-                        {rl.format} · Founded {rl.founded}
-                      </p>
-                    </div>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neon-violet-bright">
-                      <span>Rules</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </span>
-                  </button>
-                ))}
+                {results.ruleEntries.slice(0, 5).map((rl) => {
+                  const latest = rl.previousSeasons?.[0];
+                  return (
+                    <button
+                      key={rl.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectLeagueGuide(rl.id);
+                        onClose();
+                      }}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-violet/55 hover:bg-stadium-elevated/70"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-bold text-white">
+                          {rl.name}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-400">
+                          {rl.format} · Founded {rl.founded}
+                          {latest ? ` · ${latest.year}: ${latest.winner}` : ''}
+                        </p>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neon-violet-bright">
+                        <span>Leagues</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
 
                 <button
                   type="button"
                   onClick={() => {
-                    onSelectRuleLeague(undefined);
+                    onSelectLeagueGuide(undefined);
                     onClose();
                   }}
                   className="group flex items-center justify-between gap-3 rounded-xl border border-dashed border-neon-violet/45 bg-neon-violet/8 px-3.5 py-2.5 text-left text-xs font-semibold text-violet-100 transition-colors hover:border-neon-violet-bright/70 hover:bg-neon-violet/16"
                 >
                   <span className="truncate">
-                    Search Rules &amp; History for &ldquo;{trimmed}&rdquo;
+                    Search Leagues &amp; Previous Seasons for &ldquo;{trimmed}&rdquo;
                   </span>
                   <ArrowRight
                     className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright transition-transform group-hover:translate-x-0.5"

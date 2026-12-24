@@ -12,18 +12,19 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import {
   ApiError,
-  askRulesAi,
-  fetchLeagueRules,
+  askLeaguesAi,
+  fetchLeaguesDirectory,
   type LeagueRuleItem,
 } from '../../lib/api';
 import type { BallType } from '../../types/cricket';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 
-interface RulesPageProps {
+interface LeaguesPageProps {
   initialLeagueId?: string;
 }
 
@@ -88,9 +89,9 @@ const GENDER_LABEL: Record<LeagueRuleItem['gender'], string> = {
 };
 
 const GLOBAL_STARTER_PROMPTS: readonly string[] = [
+  'Who won IPL 2026 and who was the runner-up?',
   'Impact Player rule in IPL?',
   'No-toss rule in C.K. Nayudu Trophy?',
-  'ODI vs T20I powerplay rules?',
   'History of Ranji Trophy in 2 lines',
 ];
 
@@ -106,7 +107,13 @@ interface ChatEntry {
   pending?: boolean;
 }
 
-export function RulesPage({ initialLeagueId }: RulesPageProps) {
+function formatSeasonBadge(seasonNumber: number | string): string {
+  return typeof seasonNumber === 'number'
+    ? `Season ${seasonNumber}`
+    : seasonNumber;
+}
+
+export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<CategoryFilterId>('all');
   const [selectedLeagueId, setSelectedLeagueId] = useState<string | null>(
@@ -121,19 +128,19 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const entryCounterRef = useRef(0);
 
-  const rulesQuery = useQuery({
-    queryKey: ['league-rules'],
-    queryFn: () => fetchLeagueRules(),
+  const leaguesQuery = useQuery({
+    queryKey: ['leagues-directory'],
+    queryFn: () => fetchLeaguesDirectory(),
     staleTime: 5 * 60_000,
   });
 
   const categories = useMemo(
-    () => rulesQuery.data?.categories ?? [],
-    [rulesQuery.data?.categories]
+    () => leaguesQuery.data?.categories ?? [],
+    [leaguesQuery.data?.categories]
   );
   const leagues = useMemo(
-    () => rulesQuery.data?.leagues ?? [],
-    [rulesQuery.data?.leagues]
+    () => leaguesQuery.data?.leagues ?? [],
+    [leaguesQuery.data?.leagues]
   );
 
   const categoryLabelMap = useMemo(
@@ -162,6 +169,12 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
       }
       if (!needle) return true;
       const catLabel = (categoryLabelMap.get(lg.category) ?? '').toLowerCase();
+      const seasonText = (lg.previousSeasons ?? []).flatMap((s) => [
+        String(s.seasonNumber),
+        s.year,
+        s.winner,
+        s.runnerUp,
+      ]);
       const blob = [
         lg.name,
         lg.shortName,
@@ -174,6 +187,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
         lg.briefHistory,
         lg.notableFact,
         ...lg.keyRules,
+        ...seasonText,
       ]
         .join(' ')
         .toLowerCase();
@@ -216,7 +230,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
       entryId: string;
       question: string;
       leagueId?: string;
-    }) => askRulesAi(question, leagueId),
+    }) => askLeaguesAi(question, leagueId),
     onSuccess: (data, variables) => {
       setMessages((prev) =>
         prev.map((msg) =>
@@ -239,7 +253,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
           ? err.retryAfterSec
             ? `Rate limited — please wait ${err.retryAfterSec}s before asking again.`
             : err.error
-          : 'Could not reach the Rules AI assistant right now. Please try again.';
+          : 'Could not reach the Ask Leagues AI assistant right now. Please try again.';
       setMessages((prev) =>
         prev.map((msg) =>
           msg.id === variables.entryId
@@ -273,7 +287,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
             : undefined;
 
     entryCounterRef.current += 1;
-    const entryId = `rule-q-${entryCounterRef.current}`;
+    const entryId = `league-q-${entryCounterRef.current}`;
     setMessages((prev) => [
       ...prev,
       { id: entryId, question: cleaned, pending: true },
@@ -306,10 +320,10 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
   const starterPrompts = useMemo<readonly string[]>(() => {
     if (selectedLeague && !scopeAllLeagues) {
       return [
+        `Recent winners & runners-up of ${selectedLeague.shortName}?`,
         `Explain key rules of ${selectedLeague.shortName} briefly`,
-        `History of ${selectedLeague.shortName} in 2 lines`,
         `What is the DRS rule in ${selectedLeague.shortName}?`,
-        `How do points or qualification work in ${selectedLeague.shortName}?`,
+        `History of ${selectedLeague.shortName} in 2 lines`,
       ];
     }
     return GLOBAL_STARTER_PROMPTS;
@@ -322,7 +336,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
 
   return (
     <section
-      aria-label="Cricket league rules and AI assistant"
+      aria-label="Cricket leagues directory, rules and AI assistant"
       className="flex w-full flex-col gap-5 pb-8"
     >
       {/* Header + Search + Category Filters */}
@@ -333,12 +347,15 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
               <BookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
+              <p className="font-mono text-[10px] font-bold tracking-wider text-neon-sky-bright uppercase">
+                Complete Leagues Archive
+              </p>
               <h1 className="font-display text-lg font-extrabold text-white sm:text-xl">
-                Cricket League Rules &amp; History
+                Leagues Directory &amp; Rules
               </h1>
               <p className="text-xs text-slate-400">
-                Scannable guide from ICC internationals to BCCI youth &amp; state
-                T20 leagues
+                History, playing rules, DRS quotas &amp; past champions from ICC
+                to state T20 leagues
               </p>
             </div>
           </div>
@@ -358,8 +375,8 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
             type="search"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search any league, trophy, or format — e.g. Ranji, IPL, WPL, U19, ODI..."
-            aria-label="Search cricket leagues, trophies, or formats"
+            placeholder="Search any league, trophy, winner, or format..."
+            aria-label="Search cricket leagues, trophies, winners, or formats"
             className="h-11 w-full rounded-xl border border-stadium-border bg-stadium-deep/80 pr-10 pl-10 text-sm text-white placeholder-slate-400 transition-colors focus:border-neon-emerald-bright/60 focus:outline-none"
           />
           {searchQuery.length > 0 && (
@@ -400,10 +417,10 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
           })}
         </div>
 
-        {/* Mobile Panel Toggle (Browse vs Ask AI) */}
+        {/* Mobile Panel Toggle (Browse vs Ask Leagues AI) */}
         <div
           role="tablist"
-          aria-label="Rules workspace view"
+          aria-label="Leagues workspace view"
           className="grid grid-cols-2 gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/75 p-1 lg:hidden"
         >
           <button
@@ -432,14 +449,14 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Ask Rules AI</span>
+            <span>Ask Leagues AI</span>
           </button>
         </div>
       </div>
 
       {/* Two-Column Desktop Workspace */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        {/* Left Column: Selected League Brief Card + Grouped Directory */}
+        {/* Left Column: Selected League Detail Card + Grouped Directory */}
         <div
           className={`flex min-w-0 flex-col gap-4 lg:col-span-7 xl:col-span-8 ${
             mobilePanel === 'chat' ? 'hidden lg:flex' : 'flex'
@@ -554,27 +571,114 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                 {selectedLeague.notableFact}
               </p>
 
+              {/* Previous Seasons Winners & Runners-Up Table */}
+              {Array.isArray(selectedLeague.previousSeasons) &&
+                selectedLeague.previousSeasons.length > 0 && (
+                  <div className="mt-4 border-t border-stadium-border/75 pt-4">
+                    <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <h3 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-wider text-neon-gold uppercase">
+                        <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Previous Seasons</span>
+                      </h3>
+                      <span className="rounded-full border border-neon-amber/35 bg-neon-amber/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-neon-gold tabular-nums-strict">
+                        {selectedLeague.previousSeasons.length}{' '}
+                        {selectedLeague.previousSeasons.length === 1
+                          ? 'season'
+                          : 'seasons'}
+                      </span>
+                    </div>
+
+                    <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-stadium-border/80 bg-stadium-deep/65">
+                      <table className="w-full min-w-[440px] border-collapse text-left text-xs">
+                        <thead className="sticky top-0 z-10 border-b border-stadium-border bg-stadium-card/95 backdrop-blur-sm">
+                          <tr className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                            <th scope="col" className="px-3.5 py-2.5">
+                              Season
+                            </th>
+                            <th scope="col" className="px-3.5 py-2.5">
+                              Year
+                            </th>
+                            <th scope="col" className="px-3.5 py-2.5">
+                              Winner
+                            </th>
+                            <th scope="col" className="px-3.5 py-2.5">
+                              Runner-up
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stadium-border/55">
+                          {selectedLeague.previousSeasons.map((season, idx) => (
+                            <tr
+                              key={`${selectedLeague.id}-${season.seasonNumber}-${season.year}`}
+                              className={
+                                idx === 0
+                                  ? 'bg-neon-emerald/8 transition-colors hover:bg-neon-emerald/14'
+                                  : 'transition-colors hover:bg-stadium-elevated/45'
+                              }
+                            >
+                              <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                <span className="inline-flex rounded-md border border-stadium-border bg-stadium-card px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 tabular-nums-strict">
+                                  {formatSeasonBadge(season.seasonNumber)}
+                                </span>
+                              </td>
+                              <td className="px-3.5 py-2.5 font-mono text-[11px] font-medium whitespace-nowrap text-slate-300 tabular-nums-strict">
+                                {season.year}
+                              </td>
+                              <td className="px-3.5 py-2.5">
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-neon-emerald-bright">
+                                  <Trophy
+                                    className="h-3 w-3 shrink-0 text-neon-gold"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{season.winner}</span>
+                                </span>
+                              </td>
+                              <td className="px-3.5 py-2.5 text-slate-300">
+                                {season.runnerUp}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
               {/* Quick Ask AI Shortcut Buttons */}
               <div className="mt-4 border-t border-stadium-border/75 pt-3.5">
                 <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-neon-violet-bright uppercase">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Ask AI about {selectedLeague.shortName}</span>
+                  <span>Ask Leagues AI about {selectedLeague.shortName}</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    `Explain key rules of ${selectedLeague.name} briefly`,
-                    `How does points or qualification work in ${selectedLeague.name}?`,
-                    `What is the DRS rule in ${selectedLeague.name}?`,
-                  ].map((prompt) => (
+                    {
+                      label: 'Recent winners & runners-up?',
+                      prompt: `Who are the recent winners and runners-up of ${selectedLeague.name}?`,
+                    },
+                    {
+                      label: 'Explain key rules briefly',
+                      prompt: `Explain key rules of ${selectedLeague.name} briefly`,
+                    },
+                    {
+                      label: 'What is the DRS rule?',
+                      prompt: `What is the DRS rule in ${selectedLeague.name}?`,
+                    },
+                  ].map((item) => (
                     <button
-                      key={prompt}
+                      key={item.label}
                       type="button"
                       disabled={askMutation.isPending}
-                      onClick={() => submitQuestion(prompt, selectedLeague.id)}
+                      onClick={() =>
+                        submitQuestion(item.prompt, selectedLeague.id)
+                      }
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-neon-violet/45 bg-neon-violet/14 px-3 py-1.5 text-left text-xs font-semibold text-violet-100 transition-colors hover:border-neon-violet-bright/70 hover:bg-neon-violet/24 disabled:opacity-60"
                     >
-                      <span>{prompt.replace(selectedLeague.name, selectedLeague.shortName)}</span>
-                      <ArrowRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{item.label}</span>
+                      <ArrowRight
+                        className="h-3 w-3 shrink-0"
+                        aria-hidden="true"
+                      />
                     </button>
                   ))}
                 </div>
@@ -583,7 +687,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
           )}
 
           {/* Grouped Directory List */}
-          {rulesQuery.isPending && !rulesQuery.data ? (
+          {leaguesQuery.isPending && !leaguesQuery.data ? (
             <div className="flex flex-col gap-3">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div
@@ -592,7 +696,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                 />
               ))}
             </div>
-          ) : rulesQuery.isError && !rulesQuery.data ? (
+          ) : leaguesQuery.isError && !leaguesQuery.data ? (
             <div
               role="alert"
               className="glass-card flex flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
@@ -602,16 +706,16 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                 aria-hidden="true"
               />
               <h2 className="font-display text-base font-bold text-white">
-                Could not load league rules
+                Could not load leagues directory
               </h2>
               <p className="mt-1 max-w-sm text-xs text-rose-100/85">
-                {rulesQuery.error instanceof Error
-                  ? rulesQuery.error.message
+                {leaguesQuery.error instanceof Error
+                  ? leaguesQuery.error.message
                   : 'Please check your connection and try again.'}
               </p>
               <button
                 type="button"
-                onClick={() => void rulesQuery.refetch()}
+                onClick={() => void leaguesQuery.refetch()}
                 className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-neon-crimson/25 px-4 text-xs font-semibold text-white transition-colors hover:bg-neon-crimson/35"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -654,6 +758,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                   <div className="flex flex-col gap-2">
                     {items.map((league) => {
                       const isSelected = league.id === selectedLeagueId;
+                      const latestSeason = league.previousSeasons?.[0];
                       return (
                         <button
                           key={league.id}
@@ -677,9 +782,22 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                               <p className="truncate font-display text-sm font-bold text-white">
                                 {league.name}
                               </p>
-                              <p className="truncate text-[11px] text-slate-400">
-                                {league.format} · Founded {league.founded}
-                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+                                <span className="truncate">
+                                  {league.format} · Founded {league.founded}
+                                </span>
+                                {latestSeason && (
+                                  <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded-full border border-neon-amber/35 bg-neon-amber/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-gold">
+                                    <Trophy
+                                      className="h-2.5 w-2.5 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="truncate">
+                                      {latestSeason.year}: {latestSeason.winner}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
 
@@ -691,7 +809,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                             }`}
                           >
                             <span className="hidden sm:inline">
-                              {isSelected ? 'Viewing' : 'View Rules'}
+                              {isSelected ? 'Viewing' : 'View League'}
                             </span>
                             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </span>
@@ -705,9 +823,9 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
           )}
         </div>
 
-        {/* Right Column: Sticky AI Rules Assistant Chatbot */}
+        {/* Right Column: Sticky Ask Leagues AI Chatbot */}
         <aside
-          aria-label="Ask Rules AI assistant"
+          aria-label="Ask Leagues AI assistant"
           className={`glass-card flex h-[540px] flex-col overflow-hidden rounded-2xl border border-neon-violet/35 lg:sticky lg:top-20 lg:col-span-5 lg:h-[calc(100vh-6rem)] xl:col-span-4 ${
             mobilePanel === 'list' ? 'hidden lg:flex' : 'flex'
           }`}
@@ -721,10 +839,10 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                 </span>
                 <div>
                   <h2 className="font-display text-sm font-bold text-white">
-                    Ask Rules AI
+                    Ask Leagues AI
                   </h2>
                   <p className="text-[10px] text-slate-400">
-                    Instant answers on formats, DRS &amp; history
+                    Rules, DRS quotas, history &amp; past winners
                   </p>
                 </div>
               </div>
@@ -770,7 +888,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
             ref={chatScrollRef}
             role="log"
             aria-live="polite"
-            aria-label="Rules AI conversation"
+            aria-label="Leagues AI conversation"
             className="flex flex-1 flex-col gap-3 overflow-y-auto p-3.5 sm:p-4"
           >
             {messages.length === 0 ? (
@@ -784,8 +902,8 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                     Skip the reading — just ask
                   </p>
                   <p className="mt-1 text-xs text-slate-400">
-                    Ask about any ICC, BCCI, youth, women&apos;s, franchise, or
-                    state league rule.
+                    Ask about past winners, runners-up, rules, DRS, or history
+                    for any cricket league.
                   </p>
                 </div>
 
@@ -810,7 +928,7 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className="flex flex-col gap-2">
-                  <div className="self-end rounded-2xl rounded-br-sm border border-neon-sky/35 bg-neon-sky/16 px-3.5 py-2 text-xs font-medium text-white max-w-[90%]">
+                  <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm border border-neon-sky/35 bg-neon-sky/16 px-3.5 py-2 text-xs font-medium text-white">
                     {msg.question}
                   </div>
 
@@ -821,18 +939,18 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
                           className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-violet-bright"
                           aria-hidden="true"
                         />
-                        <span>Checking rules...</span>
+                        <span>Checking leagues archive...</span>
                       </span>
                     </div>
                   ) : msg.error ? (
                     <div
                       role="alert"
-                      className="self-start rounded-2xl rounded-bl-sm border border-neon-crimson/40 bg-neon-crimson/12 px-3.5 py-2.5 text-xs text-rose-100 max-w-[95%]"
+                      className="max-w-[95%] self-start rounded-2xl rounded-bl-sm border border-neon-crimson/40 bg-neon-crimson/12 px-3.5 py-2.5 text-xs text-rose-100"
                     >
                       {msg.error}
                     </div>
                   ) : (
-                    <div className="self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/80 p-3 text-xs leading-relaxed text-slate-100 max-w-[96%]">
+                    <div className="max-w-[96%] self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/80 p-3 text-xs leading-relaxed text-slate-100">
                       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
@@ -868,14 +986,14 @@ export function RulesPage({ initialLeagueId }: RulesPageProps) {
               maxLength={MAX_QUESTION_LEN}
               disabled={askMutation.isPending}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Ask anything about league rules or history..."
-              aria-label="Ask anything about league rules or history"
+              placeholder="Ask about league rules, history, or winners..."
+              aria-label="Ask about league rules, history, or winners"
               className="h-10 min-w-0 flex-1 rounded-xl border border-stadium-border bg-stadium-card px-3 text-xs text-white placeholder-slate-400 transition-colors focus:border-neon-violet-bright/65 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={askMutation.isPending || draft.trim().length < 2}
-              aria-label="Send rules question"
+              aria-label="Send league question"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:opacity-45"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
