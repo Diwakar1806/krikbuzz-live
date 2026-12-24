@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Award,
   CalendarClock,
-  CheckCircle2,
   MapPin,
   RefreshCw,
   ShieldCheck,
@@ -12,7 +11,6 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
-  COMPLETED_MATCHES,
   CURRENT_LEAGUES,
   UPCOMING_MATCHES,
   computeLiveWinProbability,
@@ -155,7 +153,32 @@ function getInitials(name: string): string {
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
+const COMPLETED_POTM_BY_ID: Record<string, PlayerOfMatchInfo> = {
+  'completed-kpl-1': {
+    name: 'Aarav Kulkarni',
+    teamShort: 'MM',
+    statLine: '78* (46) · 4 sixes',
+  },
+  'completed-wtc-1': {
+    name: 'Arjun Nair',
+    teamShort: 'IND',
+    statLine: '6/68 & 42* · Match Winner',
+  },
+  'completed-wpl-1': {
+    name: 'Ananya Deshpande',
+    teamShort: 'MMW',
+    statLine: '64* (41) · 8 fours',
+  },
+  'completed-odi-w-1': {
+    name: 'Kavya Rao',
+    teamShort: 'INDW',
+    statLine: '92 (88) · 2 catches',
+  },
+};
+
 function deriveBackendPotm(match: MatchSummary): PlayerOfMatchInfo {
+  const known = COMPLETED_POTM_BY_ID[match.id];
+  if (known) return known;
   const resultLower = (match.result || '').toLowerCase();
   const winnerTeam =
     match.teams.find((t) => resultLower.startsWith(t.name.toLowerCase())) ??
@@ -356,7 +379,7 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
 
   const primaryCounts = useMemo<Record<PrimaryHubTab, number>>(
     () => ({
-      completed: completedBackendMatches.length + COMPLETED_MATCHES.length,
+      completed: completedBackendMatches.length,
       live: liveBackendMatches.length,
       upcoming: UPCOMING_MATCHES.length,
       leagues: CURRENT_LEAGUES.length,
@@ -378,10 +401,6 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
       for (const m of completedBackendMatches) {
         tally.all += 1;
         tally[resolveCategory(m)] += 1;
-      }
-      for (const m of COMPLETED_MATCHES) {
-        tally.all += 1;
-        tally[m.category] += 1;
       }
       return tally;
     }
@@ -415,14 +434,6 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
             (m) => resolveCategory(m) === genderFilter
           ),
     [completedBackendMatches, genderFilter]
-  );
-
-  const filteredCompletedCurated = useMemo(
-    () =>
-      genderFilter === 'all'
-        ? COMPLETED_MATCHES
-        : COMPLETED_MATCHES.filter((m) => m.category === genderFilter),
-    [genderFilter]
   );
 
   const filteredUpcoming = useMemo(
@@ -607,7 +618,7 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
           </p>
 
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-neon-sky to-neon-emerald px-3 py-1.5 text-xs font-bold text-stadium-deep shadow-sm transition-transform group-hover:translate-x-0.5">
-            <span>{isCompleted ? 'View Scorecard' : 'Watch Live'}</span>
+            <span>{isCompleted ? 'View Full Match' : 'Watch Live'}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
@@ -776,111 +787,66 @@ export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
       )}
 
       {primaryTab === 'completed' && (
-        <div className="flex w-full flex-col gap-3.5">
-          {filteredCompletedBackend.map(renderBackendMatchCard)}
-
-          {filteredCompletedCurated.map((match) => {
-            const ballMeta = BALL_META[match.ballType];
-            const catMeta = CATEGORY_BADGE[match.category];
-
-            return (
-              <article
-                key={match.id}
-                className="glass-card flex w-full flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
+        <>
+          {matchesQuery.isPending && !matchesQuery.data ? (
+            <div className="flex w-full flex-col gap-3.5">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="glass-card h-44 w-full animate-shimmer rounded-2xl"
+                />
+              ))}
+            </div>
+          ) : matchesQuery.isError && !matchesQuery.data ? (
+            <div
+              role="alert"
+              className="glass-card flex w-full flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
+            >
+              <AlertCircle
+                className="mb-2.5 h-7 w-7 text-neon-crimson"
+                aria-hidden="true"
+              />
+              <h2 className="font-display text-base font-bold text-white">
+                Could not load completed matches
+              </h2>
+              <button
+                type="button"
+                onClick={() => void matchesQuery.refetch()}
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-neon-crimson/25 px-4 text-xs font-semibold text-white transition-colors hover:bg-neon-crimson/35"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-neon-gold/40 bg-neon-amber/15 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-gold">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      RESULT
-                    </span>
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${catMeta.className}`}
-                    >
-                      {catMeta.label}
-                    </span>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${ballMeta.badgeClass}`}
-                    >
-                      {match.format} · {ballMeta.label}
-                    </span>
-                    <span className="text-[11px] font-medium text-slate-400">
-                      {match.series} · {match.dateLabel}
-                    </span>
-                  </div>
-
-                  <CricketBallBadge
-                    size="sm"
-                    variant={match.ballType}
-                    spinning={false}
-                    title={`${match.format} · ${ballMeta.label}`}
-                  />
-                </div>
-
-                {/* 3-Zone Full-Width Completed Row: Teams | H2H Last 5 | Player of the Match */}
-                <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,1fr)_minmax(240px,0.95fr)] lg:items-stretch">
-                  <div className="flex flex-col justify-center gap-2">
-                    {match.teams.map((team) => (
-                      <div
-                        key={team.shortName}
-                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                          team.winner
-                            ? 'border-neon-emerald/40 bg-neon-emerald/8'
-                            : 'border-stadium-border/80 bg-stadium-deep/55'
-                        }`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
-                          >
-                            {team.shortName}
-                          </span>
-                          <p
-                            className={`truncate font-display text-sm font-bold ${
-                              team.winner ? 'text-white' : 'text-slate-300'
-                            }`}
-                          >
-                            {team.name}
-                          </p>
-                        </div>
-
-                        <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                          <p
-                            className={`text-sm font-bold ${
-                              team.winner ? 'text-white' : 'text-slate-300'
-                            }`}
-                          >
-                            {team.score}
-                          </p>
-                          <p className="text-[10px] text-slate-400">
-                            {team.overs}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <LastFiveResultsPanel
-                    teamAShort={match.teams[0].shortName}
-                    teamBShort={match.teams[1].shortName}
-                  />
-
-                  <PlayerOfMatchPanel potm={match.playerOfMatch} />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
-                  <p className="text-xs font-bold text-neon-emerald-bright">
-                    {match.result}
-                  </p>
-                  <p className="flex min-w-0 items-center gap-1 truncate text-[11px] text-slate-400">
-                    <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{match.venue}</span>
-                  </p>
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry
+              </button>
+            </div>
+          ) : filteredCompletedBackend.length === 0 ? (
+            <div className="glass-card flex w-full flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
+              <Trophy
+                className="mb-2.5 h-7 w-7 text-slate-500"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-slate-200">
+                No{' '}
+                {genderFilter === 'all'
+                  ? ''
+                  : `${genderFilter === 'women' ? "Women's" : "Men's"} `}
+                completed matches yet
+              </p>
+              {genderFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setGenderFilter('all')}
+                  className="mt-3 rounded-xl border border-neon-sky/40 bg-neon-sky/15 px-3.5 py-2 text-xs font-semibold text-neon-sky-bright hover:bg-neon-sky/25"
+                >
+                  Show all completed matches
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex w-full flex-col gap-3.5">
+              {filteredCompletedBackend.map(renderBackendMatchCard)}
+            </div>
+          )}
+        </>
       )}
 
       {primaryTab === 'upcoming' && (

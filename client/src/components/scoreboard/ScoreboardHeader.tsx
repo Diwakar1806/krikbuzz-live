@@ -111,7 +111,7 @@ export function ScoreboardHeader({
 
   const statusLabel =
     match.status === 'completed'
-      ? 'MATCH RESULT'
+      ? 'FINAL RESULT'
       : match.status === 'innings_break'
         ? 'INNINGS BREAK'
         : 'LIVE MATCH CENTER';

@@ -564,10 +564,12 @@ export default function App() {
         lastSeq={lastSeq}
       />
 
-      <AdminControlBar
-        matchId={route.matchId}
-        matchStatus={match?.status ?? null}
-      />
+      {!route.matchId.startsWith('completed-') && (
+        <AdminControlBar
+          matchId={route.matchId}
+          matchStatus={match?.status ?? null}
+        />
+      )}
     </>
   );
 

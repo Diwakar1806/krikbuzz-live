@@ -581,6 +581,67 @@ describe('utils/scorecard.js', () => {
       maxReviewsPerInnings: 0,
     });
   });
+
+  it('computeMatchSummary preserves status completed, ballType, category, result, and drs', () => {
+    const completedWithDrs = computeMatchSummary(
+      createFixtureMatch({
+        id: 'completed-wtc-1',
+        format: 'Test',
+        ballType: 'red',
+        category: 'men',
+        status: 'completed',
+        result: 'India won by 6 wickets',
+        drs: {
+          enabled: true,
+          maxReviewsPerInnings: 3,
+          battingRemaining: 3,
+          bowlingRemaining: 2,
+          reviews: [
+            {
+              reviewNumber: 1,
+              innings: 1,
+              over: 82,
+              ballInOver: 3,
+              overLabel: '81.3',
+              seq: 3,
+              batter: 'Ethan Ward',
+              bowler: 'Anirudh Patil',
+              takenByRole: 'batting',
+              takenByTeam: 'Australia',
+              takenByShort: 'AUS',
+              outcome: 'successful',
+              retained: true,
+              beforeStatement: 'Out — Caught Behind',
+              afterStatement: 'Overturned — Not Out',
+            },
+          ],
+        },
+      })
+    );
+    assert.equal(completedWithDrs.status, 'completed');
+    assert.equal(completedWithDrs.ballType, 'red');
+    assert.equal(completedWithDrs.category, 'men');
+    assert.equal(completedWithDrs.result, 'India won by 6 wickets');
+    assert.equal(completedWithDrs.drs.enabled, true);
+    assert.equal(completedWithDrs.drs.maxReviewsPerInnings, 3);
+    assert.equal(completedWithDrs.drs.reviews.length, 1);
+
+    const completedNoDrs = computeMatchSummary(
+      createFixtureMatch({
+        id: 'completed-odi-w-1',
+        format: 'ODI',
+        ballType: 'white',
+        category: 'women',
+        status: 'completed',
+        result: 'India W won by 32 runs',
+        drs: { enabled: false, maxReviewsPerInnings: 0 },
+      })
+    );
+    assert.equal(completedNoDrs.status, 'completed');
+    assert.equal(completedNoDrs.category, 'women');
+    assert.equal(completedNoDrs.drs.enabled, false);
+    assert.equal(completedNoDrs.drs.maxReviewsPerInnings, 0);
+  });
 });
 
 describe('utils/predictions.js', () => {

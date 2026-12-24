@@ -17,7 +17,6 @@ import {
   type DirectoryTeam,
 } from '../../data/cricketDirectoryData';
 import {
-  COMPLETED_MATCHES,
   CURRENT_LEAGUES,
   UPCOMING_MATCHES,
   type LeagueInfo,
@@ -80,9 +79,10 @@ export function GlobalSearchModal({
   const needle = trimmed.toLowerCase();
 
   const results = useMemo(() => {
+    const activeMatches = matches.filter((m) => m.status !== 'completed');
     if (!needle) {
       return {
-        liveMatches: matches,
+        liveMatches: activeMatches,
         completedMatches: [],
         upcomingMatches: [],
         players: [],
@@ -91,26 +91,21 @@ export function GlobalSearchModal({
       };
     }
 
-    const liveMatches = matches.filter(
-      (m) =>
-        m.title.toLowerCase().includes(needle) ||
-        m.format.toLowerCase().includes(needle) ||
-        (m.ballType ?? '').toLowerCase().includes(needle) ||
-        m.teams.some(
-          (t) =>
-            t.name.toLowerCase().includes(needle) ||
-            t.shortName.toLowerCase().includes(needle)
-        )
-    );
+    const matchPredicate = (m: MatchSummary) =>
+      m.title.toLowerCase().includes(needle) ||
+      m.format.toLowerCase().includes(needle) ||
+      (m.ballType ?? '').toLowerCase().includes(needle) ||
+      (m.result || '').toLowerCase().includes(needle) ||
+      m.teams.some(
+        (t) =>
+          t.name.toLowerCase().includes(needle) ||
+          t.shortName.toLowerCase().includes(needle)
+      );
 
-    const completedMatches = COMPLETED_MATCHES.filter(
-      (m) =>
-        m.title.toLowerCase().includes(needle) ||
-        m.series.toLowerCase().includes(needle) ||
-        m.format.toLowerCase().includes(needle) ||
-        m.ballType.toLowerCase().includes(needle) ||
-        m.result.toLowerCase().includes(needle)
-    );
+    const liveMatches = activeMatches.filter(matchPredicate);
+    const completedMatches = matches
+      .filter((m) => m.status === 'completed')
+      .filter(matchPredicate);
 
     const upcomingMatches = UPCOMING_MATCHES.filter(
       (m) =>
@@ -341,7 +336,7 @@ export function GlobalSearchModal({
                       key={match.id}
                       type="button"
                       onClick={() => {
-                        onNavigateRoute('home');
+                        onSelectMatch(match.id);
                         onClose();
                       }}
                       className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-gold/50 hover:bg-stadium-elevated/70"
@@ -355,11 +350,13 @@ export function GlobalSearchModal({
                             className="h-3 w-3 shrink-0 text-neon-gold"
                             aria-hidden="true"
                           />
-                          <span className="truncate">{match.result}</span>
+                          <span className="truncate">
+                            {match.result || `${match.format} · Completed`}
+                          </span>
                         </p>
                       </div>
                       <ArrowRight
-                        className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+                        className="h-4 w-4 shrink-0 text-neon-gold transition-transform group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </button>

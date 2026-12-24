@@ -19,6 +19,528 @@ const SECONDARY_MATCH_IDS = [
   'challenger-t20',
   'domestic-t20',
 ];
+const COMPLETED_MATCH_SPECS = [
+  {
+    id: 'completed-kpl-1',
+    title: 'Mumbai Mavericks vs Delhi Dynamos',
+    leagueName: 'Krikbuzz Premier League 2026',
+    format: 'T20',
+    ballType: 'white',
+    category: 'men',
+    oversPerInnings: 20,
+    tossText: 'Mumbai Mavericks won the toss and elected to bat',
+    target: 199,
+    result: 'Mumbai Mavericks won by 18 runs',
+    maxReviewsPerInnings: 2,
+    drsEnabled: true,
+    hoursAgo: 18,
+    teams: [
+      {
+        name: 'Mumbai Mavericks',
+        shortName: 'MM',
+        players: [...DEFAULT_TEAMS[0].players],
+      },
+      {
+        name: 'Delhi Dynamos',
+        shortName: 'DD',
+        players: [
+          'Reyansh Kapoor',
+          'Aditya Bansal',
+          'Shaurya Khanna',
+          'Kunal Grover',
+          'Naman Sethi',
+          'Rishit Arora',
+          'Yashwant Chauhan',
+          'Tushar Malik',
+          'Dhruv Tyagi',
+          'Mayank Saini',
+          'Gaurav Tomar',
+        ],
+      },
+    ],
+    inningsSpecs: [
+      {
+        battingTeamIndex: 0,
+        bowlingTeamIndex: 1,
+        startRuns: 166,
+        startWickets: 4,
+        startLegalBalls: 102,
+        startExtras: { wides: 3, noballs: 1 },
+        strikerIndex: 0,
+        nonStrikerIndex: 4,
+        nextBatterIndex: 5,
+        bowlerIndex: 9,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 6, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          {
+            runsOffBat: 0,
+            bowlerIdx: 10,
+            review: {
+              takenByRole: 'batting',
+              outcome: 'successful',
+              beforeStatement: 'Out — LBW',
+              afterStatement: 'Overturned — Not Out (Ball-tracking missing leg stump)',
+            },
+          },
+          { runsOffBat: 0, extraType: 'wide', extraRuns: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'caught', bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 8 },
+          { runsOffBat: 0, bowlerIdx: 8 },
+          { runsOffBat: 4, bowlerIdx: 8 },
+          { runsOffBat: 1, bowlerIdx: 8 },
+          { runsOffBat: 2, bowlerIdx: 8 },
+          { runsOffBat: 1, bowlerIdx: 8 },
+        ],
+      },
+      {
+        battingTeamIndex: 1,
+        bowlingTeamIndex: 0,
+        startRuns: 154,
+        startWickets: 6,
+        startLegalBalls: 102,
+        startExtras: { wides: 4, noballs: 0 },
+        strikerIndex: 4,
+        nonStrikerIndex: 6,
+        nextBatterIndex: 7,
+        bowlerIndex: 10,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          {
+            runsOffBat: 0,
+            bowlerIdx: 10,
+            review: {
+              takenByRole: 'bowling',
+              outcome: 'unsuccessful',
+              beforeStatement: 'Not Out — LBW appeal',
+              afterStatement: 'Decision Upheld — Not Out (Impact outside off stump)',
+            },
+          },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'lbw', bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'bowled', bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'completed-wtc-1',
+    title: 'Australia vs India',
+    leagueName: 'World Test Championship 2025–27',
+    format: 'Test',
+    ballType: 'red',
+    category: 'men',
+    oversPerInnings: 90,
+    tossText: 'Australia won the toss and elected to bat',
+    target: 275,
+    result: 'India won by 6 wickets',
+    maxReviewsPerInnings: 3,
+    drsEnabled: true,
+    hoursAgo: 42,
+    teams: [
+      {
+        name: 'Australia',
+        shortName: 'AUS',
+        players: [
+          'Liam Carter',
+          'Mitchell Reid',
+          'Noah Hayes',
+          'Oliver Brooks',
+          'Lucas Grant',
+          'Henry Collins',
+          'Samir Hughes',
+          'Daniel Cooper',
+          'Ethan Ward',
+          'Jack Turner',
+          'Nathan Price',
+        ],
+      },
+      {
+        name: 'India',
+        shortName: 'IND',
+        players: [
+          'Arjun Nair',
+          'Rohan Kulkarni',
+          'Karthik Menon',
+          'Vivaan Deshmukh',
+          'Devansh Rao',
+          'Siddharth Iyer',
+          'Pranav Joshi',
+          'Harsh Sharma',
+          'Nikhil Verma',
+          'Tushar Reddy',
+          'Anirudh Patil',
+        ],
+      },
+    ],
+    inningsSpecs: [
+      {
+        battingTeamIndex: 0,
+        bowlingTeamIndex: 1,
+        startRuns: 258,
+        startWickets: 8,
+        startLegalBalls: 486,
+        startExtras: { wides: 2, noballs: 1 },
+        strikerIndex: 8,
+        nonStrikerIndex: 9,
+        nextBatterIndex: 10,
+        bowlerIndex: 10,
+        deliveries: [
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          {
+            runsOffBat: 0,
+            bowlerIdx: 10,
+            review: {
+              takenByRole: 'batting',
+              outcome: 'successful',
+              beforeStatement: 'Out — Caught Behind',
+              afterStatement: 'Overturned — Not Out (UltraEdge flat line, no edge)',
+            },
+          },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'caught', bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'lbw', bowlerIdx: 10 },
+        ],
+      },
+      {
+        battingTeamIndex: 1,
+        bowlingTeamIndex: 0,
+        startRuns: 252,
+        startWickets: 3,
+        startLegalBalls: 462,
+        startExtras: { wides: 1, noballs: 0 },
+        strikerIndex: 0,
+        nonStrikerIndex: 4,
+        nextBatterIndex: 5,
+        bowlerIndex: 9,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          {
+            runsOffBat: 0,
+            isWicket: true,
+            dismissalType: 'lbw',
+            bowlerIdx: 9,
+            review: {
+              takenByRole: 'bowling',
+              outcome: 'successful',
+              beforeStatement: 'Not Out — LBW appeal',
+              afterStatement: 'Overturned — Out (Three reds on ball-tracking)',
+            },
+          },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          {
+            runsOffBat: 0,
+            bowlerIdx: 10,
+            review: {
+              takenByRole: 'bowling',
+              outcome: 'unsuccessful',
+              beforeStatement: 'Not Out — Caught Behind appeal',
+              afterStatement: 'Decision Upheld — Not Out (Clear gap between bat and ball)',
+            },
+          },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'completed-wpl-1',
+    title: 'Delhi Warriors W vs Mumbai Mavericks W',
+    leagueName: "Women's Premier League 2026",
+    format: 'T20',
+    ballType: 'white',
+    category: 'women',
+    oversPerInnings: 20,
+    tossText: 'Delhi Warriors W won the toss and elected to bat',
+    target: 155,
+    result: 'Mumbai Mavericks W won by 5 wickets',
+    maxReviewsPerInnings: 2,
+    drsEnabled: true,
+    hoursAgo: 22,
+    teams: [
+      {
+        name: 'Delhi Warriors W',
+        shortName: 'DDW',
+        players: [
+          'Nisha Sharma',
+          'Ritu Saxena',
+          'Palak Kapoor',
+          'Simran Bansal',
+          'Aisha Khanna',
+          'Mansi Grover',
+          'Kajal Arora',
+          'Neha Tyagi',
+          'Kritika Saini',
+          'Shreya Malik',
+          'Vani Tomar',
+        ],
+      },
+      {
+        name: 'Mumbai Mavericks W',
+        shortName: 'MMW',
+        players: [
+          'Ananya Deshpande',
+          'Meera Kulkarni',
+          'Ira Joshi',
+          'Kavya Sawant',
+          'Diya Mehta',
+          'Riya Nair',
+          'Nandini Iyer',
+          'Tanvi Patil',
+          'Sanya Malhotra',
+          'Aditi Rao',
+          'Ishita Verma',
+        ],
+      },
+    ],
+    inningsSpecs: [
+      {
+        battingTeamIndex: 0,
+        bowlingTeamIndex: 1,
+        startRuns: 127,
+        startWickets: 5,
+        startLegalBalls: 102,
+        startExtras: { wides: 3, noballs: 0 },
+        strikerIndex: 4,
+        nonStrikerIndex: 6,
+        nextBatterIndex: 7,
+        bowlerIndex: 10,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          {
+            runsOffBat: 0,
+            isWicket: true,
+            dismissalType: 'lbw',
+            bowlerIdx: 10,
+            review: {
+              takenByRole: 'bowling',
+              outcome: 'successful',
+              beforeStatement: 'Not Out — LBW appeal',
+              afterStatement: 'Overturned — Out (Three reds on ball-tracking)',
+            },
+          },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'caught', bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+        ],
+      },
+      {
+        battingTeamIndex: 1,
+        bowlingTeamIndex: 0,
+        startRuns: 128,
+        startWickets: 4,
+        startLegalBalls: 96,
+        startExtras: { wides: 2, noballs: 1 },
+        strikerIndex: 0,
+        nonStrikerIndex: 3,
+        nextBatterIndex: 5,
+        bowlerIndex: 9,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          {
+            runsOffBat: 0,
+            isWicket: true,
+            dismissalType: 'lbw',
+            bowlerIdx: 9,
+            review: {
+              takenByRole: 'batting',
+              outcome: 'unsuccessful',
+              beforeStatement: 'Out — LBW',
+              afterStatement: 'Decision Upheld — Out (Three reds on Hawk-Eye)',
+            },
+          },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 8 },
+          { runsOffBat: 1, bowlerIdx: 8 },
+          { runsOffBat: 2, bowlerIdx: 8 },
+          { runsOffBat: 4, bowlerIdx: 8 },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'completed-odi-w-1',
+    title: 'India W vs England W',
+    leagueName: "Women's International ODI Series",
+    format: 'ODI',
+    ballType: 'white',
+    category: 'women',
+    oversPerInnings: 50,
+    tossText: 'India W won the toss and elected to bat',
+    target: 287,
+    result: 'India W won by 32 runs',
+    maxReviewsPerInnings: 0,
+    drsEnabled: false,
+    hoursAgo: 68,
+    teams: [
+      {
+        name: 'India W',
+        shortName: 'INDW',
+        players: [
+          'Kavya Rao',
+          'Aarohi Deshpande',
+          'Meera Nair',
+          'Diya Kulkarni',
+          'Nandini Joshi',
+          'Ishita Menon',
+          'Riya Iyer',
+          'Tanvi Sawant',
+          'Aditi Verma',
+          'Sanya Sharma',
+          'Pooja Patil',
+        ],
+      },
+      {
+        name: 'England W',
+        shortName: 'ENGW',
+        players: [
+          'Clara Bennett',
+          'Hannah Wright',
+          'Grace Foster',
+          'Emily Clarke',
+          'Sophia Ward',
+          'Lucy Barnes',
+          'Sophie Taylor',
+          'Molly Hughes',
+          'Amelia Reed',
+          'Ella Cooper',
+          'Ruby Adams',
+        ],
+      },
+    ],
+    inningsSpecs: [
+      {
+        battingTeamIndex: 0,
+        bowlingTeamIndex: 1,
+        startRuns: 254,
+        startWickets: 5,
+        startLegalBalls: 282,
+        startExtras: { wides: 5, noballs: 1 },
+        strikerIndex: 0,
+        nonStrikerIndex: 5,
+        nextBatterIndex: 6,
+        bowlerIndex: 10,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'caught', bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+        ],
+      },
+      {
+        battingTeamIndex: 1,
+        bowlingTeamIndex: 0,
+        startRuns: 227,
+        startWickets: 7,
+        startLegalBalls: 282,
+        startExtras: { wides: 4, noballs: 0 },
+        strikerIndex: 6,
+        nonStrikerIndex: 8,
+        nextBatterIndex: 9,
+        bowlerIndex: 9,
+        deliveries: [
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 0, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'bowled', bowlerIdx: 10 },
+          { runsOffBat: 1, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 10 },
+          { runsOffBat: 0, bowlerIdx: 10 },
+          { runsOffBat: 2, bowlerIdx: 10 },
+          { runsOffBat: 4, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+          { runsOffBat: 0, isWicket: true, dismissalType: 'lbw', bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 2, bowlerIdx: 9 },
+          { runsOffBat: 1, bowlerIdx: 9 },
+        ],
+      },
+    ],
+  },
+];
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
@@ -565,6 +1087,243 @@ async function ensureSecondaryMatch(cfg) {
   return doc;
 }
 
+function buildCompletedMatchPayload(spec) {
+  const baseTimeMs = Date.now() - spec.hoursAgo * 60 * 60 * 1000;
+  let seq = 0;
+  let drsState = createDefaultDrs(spec.drsEnabled, spec.maxReviewsPerInnings);
+  const inningsDocs = [];
+  const ballDocs = [];
+  let lastTimestamp = new Date(baseTimeMs);
+
+  for (let innIdx = 0; innIdx < spec.inningsSpecs.length; innIdx += 1) {
+    const innSpec = spec.inningsSpecs[innIdx];
+    const inningsNumber = innIdx + 1;
+    const battingTeam = spec.teams[innSpec.battingTeamIndex];
+    const bowlingTeam = spec.teams[innSpec.bowlingTeamIndex];
+
+    // Reset per-innings DRS quota at the start of innings 2 while preserving innings 1 history
+    if (inningsNumber === 2 && drsState.enabled) {
+      drsState = {
+        ...drsState,
+        battingRemaining: drsState.maxReviewsPerInnings,
+        bowlingRemaining: drsState.maxReviewsPerInnings,
+      };
+    }
+
+    let runs = innSpec.startRuns;
+    let wickets = innSpec.startWickets;
+    let legalBalls = innSpec.startLegalBalls;
+    let wides = innSpec.startExtras.wides;
+    let noballs = innSpec.startExtras.noballs;
+    let strikerIndex = innSpec.strikerIndex;
+    let nonStrikerIndex = innSpec.nonStrikerIndex;
+    let nextBatterIndex = innSpec.nextBatterIndex;
+    let lastBowlerIndex = innSpec.bowlerIndex;
+
+    for (let i = 0; i < innSpec.deliveries.length; i += 1) {
+      const d = innSpec.deliveries[i];
+      const extraType = d.extraType || 'none';
+      const extraRuns = d.extraRuns || 0;
+      const runsOffBat = d.runsOffBat || 0;
+      const isLegal = extraType === 'none';
+      const isWicket = Boolean(d.isWicket);
+      const dismissalType = isWicket ? d.dismissalType || 'caught' : null;
+      const over = Math.floor(legalBalls / 6) + 1;
+      const bowlerIndex = d.bowlerIdx;
+      const batter = battingTeam.players[strikerIndex];
+      const nonStriker = battingTeam.players[nonStrikerIndex];
+      const bowler = bowlingTeam.players[bowlerIndex];
+
+      let ballInOver;
+      let overLabel;
+      if (isLegal) {
+        legalBalls += 1;
+        ballInOver = ((legalBalls - 1) % 6) + 1;
+        overLabel = formatOvers(legalBalls);
+      } else {
+        ballInOver = legalBalls % 6;
+        overLabel = `${formatOvers(legalBalls)} ${extraType === 'wide' ? 'wd' : 'nb'}`;
+      }
+
+      seq += 1;
+      const totalRuns = runsOffBat + extraRuns;
+      runs += totalRuns;
+      if (extraType === 'wide') wides += extraRuns;
+      if (extraType === 'noball') noballs += extraRuns;
+
+      let drsNote = '';
+      const ts = new Date(baseTimeMs + seq * 30000);
+      lastTimestamp = ts;
+
+      if (d.review && drsState.enabled) {
+        const reviewTeam = d.review.takenByRole === 'batting' ? battingTeam : bowlingTeam;
+        drsState = applyDrsOutcome(drsState, {
+          innings: inningsNumber,
+          over,
+          ballInOver,
+          overLabel,
+          seq,
+          batter,
+          bowler,
+          takenByRole: d.review.takenByRole,
+          takenByTeam: reviewTeam.name,
+          takenByShort: reviewTeam.shortName,
+          outcome: d.review.outcome,
+          beforeStatement: d.review.beforeStatement,
+          afterStatement: d.review.afterStatement,
+          createdAt: ts,
+        }).drs;
+        drsNote =
+          d.review.outcome === 'successful'
+            ? `DRS overturn! ${reviewTeam.shortName} review successful and retained.`
+            : `DRS upheld! ${reviewTeam.shortName} loses a review.`;
+      }
+
+      if (isWicket) {
+        wickets += 1;
+        if (wickets < 10 && nextBatterIndex < battingTeam.players.length) {
+          strikerIndex = nextBatterIndex;
+          nextBatterIndex += 1;
+        }
+      } else if (runsOffBat % 2 === 1) {
+        [strikerIndex, nonStrikerIndex] = [nonStrikerIndex, strikerIndex];
+      }
+
+      const overCompleted = isLegal && legalBalls % 6 === 0;
+      const isLastBallOfInnings = i === innSpec.deliveries.length - 1;
+      const inningsCompleted = isLastBallOfInnings;
+      const matchCompleted = isLastBallOfInnings && inningsNumber === 2;
+
+      const scoreAfter = {
+        runs,
+        wickets,
+        legalBalls,
+        overs: formatOvers(legalBalls),
+        runRate: calcRunRate(runs, legalBalls),
+      };
+
+      const description = isWicket
+        ? `WICKET (${dismissalType})${d.review ? ' · DRS' : ''}`
+        : extraType === 'wide'
+          ? 'WIDE'
+          : runsOffBat === 6
+            ? 'SIX'
+            : runsOffBat === 4
+              ? 'FOUR'
+              : runsOffBat === 0
+                ? d.review
+                  ? d.review.outcome === 'successful'
+                    ? 'DRS NOT OUT (overturned)'
+                    : 'dot ball · DRS upheld'
+                  : 'dot ball'
+                : `${runsOffBat} ${runsOffBat === 1 ? 'run' : 'runs'}`;
+
+      const ballDoc = {
+        matchId: spec.id,
+        cycle: 1,
+        seq,
+        innings: inningsNumber,
+        over,
+        ballInOver,
+        overLabel,
+        batter,
+        nonStriker,
+        bowler,
+        runsOffBat,
+        extraRuns,
+        extraType,
+        runs: totalRuns,
+        isLegal,
+        isWicket,
+        dismissalType,
+        description,
+        commentary: '',
+        commentarySource: 'fallback',
+        scoreAfter,
+        overCompleted,
+        inningsCompleted,
+        matchCompleted,
+        timestamp: ts,
+      };
+      const baseLine = buildFallbackCommentary(ballDoc);
+      ballDoc.commentary = drsNote ? `${drsNote} ${baseLine}` : baseLine;
+      ballDocs.push(ballDoc);
+
+      if (overCompleted) {
+        [strikerIndex, nonStrikerIndex] = [nonStrikerIndex, strikerIndex];
+        lastBowlerIndex = bowlerIndex;
+      }
+    }
+
+    inningsDocs.push({
+      battingTeamIndex: innSpec.battingTeamIndex,
+      bowlingTeamIndex: innSpec.bowlingTeamIndex,
+      runs,
+      wickets,
+      legalBalls,
+      extras: { wides, noballs },
+      strikerIndex,
+      nonStrikerIndex,
+      nextBatterIndex,
+      bowlerIndex: lastBowlerIndex,
+      lastBowlerIndex: -1,
+    });
+  }
+
+  return {
+    matchDoc: {
+      id: spec.id,
+      title: spec.title,
+      leagueName: spec.leagueName,
+      format: spec.format,
+      ballType: spec.ballType,
+      category: spec.category,
+      oversPerInnings: spec.oversPerInnings,
+      status: 'completed',
+      cycle: 1,
+      currentInnings: 2,
+      target: spec.target,
+      result: spec.result,
+      tossText: spec.tossText,
+      teams: spec.teams,
+      innings: inningsDocs,
+      drs: drsState,
+      lastSeq: seq,
+      lastBallAt: lastTimestamp,
+    },
+    ballDocs,
+  };
+}
+
+export async function seedCompletedMatches() {
+  for (const spec of COMPLETED_MATCH_SPECS) {
+    try {
+      const existing = await Match.findOne({ id: spec.id }).select('id').lean();
+      if (existing) {
+        const ballCount = await Ball.countDocuments({ matchId: spec.id });
+        if (ballCount === 0) {
+          const { ballDocs } = buildCompletedMatchPayload(spec);
+          await Ball.insertMany(ballDocs, { ordered: false });
+        }
+        continue;
+      }
+
+      const { matchDoc, ballDocs } = buildCompletedMatchPayload(spec);
+      try {
+        await Match.create(matchDoc);
+      } catch (err) {
+        if (err?.code !== 11000) throw err;
+      }
+      const ballCount = await Ball.countDocuments({ matchId: spec.id });
+      if (ballCount === 0) {
+        await Ball.insertMany(ballDocs, { ordered: false });
+      }
+    } catch (err) {
+      console.error(`Failed to seed completed match ${spec.id}:`, err.message);
+    }
+  }
+}
+
 export async function ensureDemoMatch() {
   let demoDoc = await Match.findOne({ id: DEMO_MATCH_ID });
   if (!demoDoc) {
@@ -609,6 +1368,8 @@ export async function ensureDemoMatch() {
     }
   }
 
+  await seedCompletedMatches();
+
   return demoDoc;
 }
 
@@ -629,6 +1390,11 @@ export async function bowlNextBall(
     const match = await Match.findOne({ id: matchId });
     if (!match) {
       return null;
+    }
+
+    // Archived completed matches never advance or reset in the simulator
+    if (matchId.startsWith('completed-')) {
+      return { reset: false, ball: null, match: computeMatchSummary(match) };
     }
 
     // Brief innings break between innings 1 & 2 on auto ticks; admin /simulate starts immediately

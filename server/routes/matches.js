@@ -14,6 +14,10 @@ const MATCH_ORDER = [
   'womens-t20',
   'challenger-t20',
   'domestic-t20',
+  'completed-kpl-1',
+  'completed-wtc-1',
+  'completed-wpl-1',
+  'completed-odi-w-1',
 ];
 
 function matchSortRank(id) {
