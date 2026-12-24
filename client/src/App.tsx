@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { PlayersPage } from './components/hub/PlayersPage';
+import { RulesPage } from './components/hub/RulesPage';
 import { SeriesPage } from './components/hub/SeriesPage';
 import { StatsPage } from './components/hub/StatsPage';
 import { TeamsPage } from './components/hub/TeamsPage';
@@ -65,6 +66,7 @@ const ROUTE_PATHS: Record<TopLevelRoute, string> = {
   teams: '/teams',
   series: '/series',
   stats: '/stats',
+  rules: '/rules',
 };
 
 const ROUTE_TITLES: Record<TopLevelRoute, string> = {
@@ -73,6 +75,7 @@ const ROUTE_TITLES: Record<TopLevelRoute, string> = {
   teams: 'Teams & Squads · Krikbuzz Live',
   series: 'Series & Leagues · Krikbuzz Live',
   stats: 'Stats Corner · Krikbuzz Live',
+  rules: 'League Rules & AI Guide · Krikbuzz Live',
 };
 
 function readTabFromHash(): AppTab {
@@ -88,6 +91,7 @@ function readAppRoute(): ParsedAppRoute {
   if (path === '/teams') return { kind: 'teams' };
   if (path === '/series') return { kind: 'series' };
   if (path === '/stats') return { kind: 'stats' };
+  if (path === '/rules') return { kind: 'rules' };
 
   const hit = MATCH_PATH_REGEX.exec(window.location.pathname);
   if (hit) {
@@ -126,6 +130,10 @@ export default function App() {
   );
   const [introKey, setIntroKey] = useState(0);
   const [playerSearchPrefill, setPlayerSearchPrefill] = useState('');
+  const [selectedRuleLeagueId, setSelectedRuleLeagueId] = useState<
+    string | undefined
+  >(undefined);
+  const [rulesNavToken, setRulesNavToken] = useState(0);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [searchLeague, setSearchLeague] = useState<LeagueInfo | null>(null);
 
@@ -219,6 +227,9 @@ export default function App() {
       if (nextRoute !== 'players') {
         setPlayerSearchPrefill('');
       }
+      if (nextRoute !== 'rules') {
+        setSelectedRuleLeagueId(undefined);
+      }
       setRoute({ kind: nextRoute });
       if (typeof window !== 'undefined') {
         const nextPath = ROUTE_PATHS[nextRoute];
@@ -278,6 +289,15 @@ export default function App() {
     (league: LeagueInfo) => {
       navigateRoute('series');
       setSearchLeague(league);
+    },
+    [navigateRoute]
+  );
+
+  const openRuleLeagueFromSearch = useCallback(
+    (leagueId?: string) => {
+      setSelectedRuleLeagueId(leagueId);
+      setRulesNavToken((current) => current + 1);
+      navigateRoute('rules');
     },
     [navigateRoute]
   );
@@ -532,6 +552,7 @@ export default function App() {
           onSelectPlayer={openPlayerFromSearch}
           onSelectTeam={() => navigateRoute('teams')}
           onSelectLeague={openLeagueFromSearch}
+          onSelectRuleLeague={openRuleLeagueFromSearch}
         />
       )}
       <LeaguePointsModal
@@ -586,6 +607,11 @@ export default function App() {
             <TeamsPage onSelectMatch={openMatch} />
           ) : route.kind === 'series' ? (
             <SeriesPage />
+          ) : route.kind === 'rules' ? (
+            <RulesPage
+              key={`rules-${rulesNavToken}`}
+              initialLeagueId={selectedRuleLeagueId}
+            />
           ) : (
             <StatsPage />
           )}

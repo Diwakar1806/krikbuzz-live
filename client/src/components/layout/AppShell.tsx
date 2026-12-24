@@ -59,6 +59,7 @@ const SITE_NAV_ITEMS: readonly { id: TopLevelRoute; label: string }[] = [
   { id: 'teams', label: 'Teams' },
   { id: 'series', label: 'Series' },
   { id: 'stats', label: 'Stats' },
+  { id: 'rules', label: 'Rules' },
 ];
 
 const ALL_TABS: NavItem[] = [

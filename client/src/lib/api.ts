@@ -338,3 +338,58 @@ export function askMatchQuestion(
     { method: 'POST', body: { question }, auth: false }
   );
 }
+
+// Cricket League Rules KB & AI Q&A contracts (server/routes/rules.js)
+export interface LeagueRuleCategory {
+  id: string;
+  label: string;
+}
+
+export interface LeagueRuleItem {
+  id: string;
+  name: string;
+  shortName: string;
+  category: string;
+  gender: 'men' | 'women' | 'both';
+  governingBody: string;
+  founded: string;
+  format: string;
+  ballType: 'red' | 'white' | 'pink';
+  drsRule: string;
+  briefHistory: string;
+  keyRules: string[];
+  notableFact: string;
+}
+
+export interface RulesResponse {
+  categories: LeagueRuleCategory[];
+  leagues: LeagueRuleItem[];
+}
+
+export interface RulesAskResponse {
+  answer: string;
+  source: 'groq' | 'local';
+  matchedLeagueId: string | null;
+  matchedLeagueName: string | null;
+}
+
+export function fetchLeagueRules(query?: string): Promise<RulesResponse> {
+  const trimmed = query?.trim();
+  const qs = trimmed ? `?q=${encodeURIComponent(trimmed)}` : '';
+  return request<RulesResponse>(`/api/rules${qs}`, { auth: false });
+}
+
+export function askRulesAi(
+  question: string,
+  leagueId?: string
+): Promise<RulesAskResponse> {
+  const body: { question: string; leagueId?: string } = { question };
+  if (leagueId && leagueId.trim()) {
+    body.leagueId = leagueId.trim();
+  }
+  return request<RulesAskResponse>('/api/rules/ask', {
+    method: 'POST',
+    body,
+    auth: false,
+  });
+}
