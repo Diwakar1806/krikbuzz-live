@@ -1,4 +1,12 @@
-import type { BallType, MatchCategory } from '../types/cricket';
+import type { BallType, MatchCategory, MatchSummary } from '../types/cricket';
+
+export type MatchOutcomeBadge = 'W' | 'L' | 'D' | 'NR';
+
+export interface PlayerOfMatchInfo {
+  name: string;
+  teamShort: string;
+  statLine: string;
+}
 
 export interface CuratedTeamScore {
   name: string;
@@ -19,6 +27,7 @@ export interface CompletedMatchCardData {
   dateLabel: string;
   result: string;
   teams: [CuratedTeamScore, CuratedTeamScore];
+  playerOfMatch: PlayerOfMatchInfo;
 }
 
 export interface UpcomingMatchCardData {
@@ -35,6 +44,7 @@ export interface UpcomingMatchCardData {
     { name: string; shortName: string },
     { name: string; shortName: string },
   ];
+  winProbability: [number, number];
 }
 
 export type FormResult = 'W' | 'L' | 'NR';
@@ -66,6 +76,81 @@ export interface LeagueInfo {
   standings: LeagueStanding[];
 }
 
+export const TEAM_LAST_FIVE_RESULTS: Record<string, readonly MatchOutcomeBadge[]> = {
+  MM: ['W', 'W', 'L', 'W', 'W'],
+  CC: ['W', 'L', 'W', 'W', 'L'],
+  DD: ['W', 'D', 'L', 'W', 'D'],
+  BB: ['L', 'W', 'D', 'NR', 'W'],
+  KK: ['W', 'W', 'D', 'L', 'W'],
+  HH: ['L', 'NR', 'W', 'D', 'L'],
+  MMW: ['W', 'W', 'L', 'W', 'W'],
+  BBW: ['W', 'NR', 'W', 'L', 'W'],
+  DDW: ['L', 'W', 'W', 'L', 'W'],
+  UPW: ['NR', 'L', 'W', 'L', 'W'],
+  IND: ['W', 'W', 'D', 'W', 'W'],
+  AUS: ['W', 'L', 'W', 'D', 'W'],
+  SA: ['W', 'D', 'L', 'NR', 'W'],
+  INDW: ['W', 'W', 'W', 'L', 'D'],
+  ENGW: ['W', 'L', 'L', 'NR', 'W'],
+  AUSW: ['W', 'W', 'L', 'W', 'D'],
+};
+
+export function getTeamLastFive(shortName: string): readonly MatchOutcomeBadge[] {
+  return (
+    TEAM_LAST_FIVE_RESULTS[shortName.toUpperCase()] ?? [
+      'W',
+      'L',
+      'W',
+      'D',
+      'NR',
+    ]
+  );
+}
+
+/** Deterministic live win probability [team0%, team1%] derived from match score & wickets. */
+export function computeLiveWinProbability(match: MatchSummary): [number, number] {
+  const activeIdx = Math.max(0, Math.min(1, match.currentInnings - 1));
+  const activeInn = match.innings[activeIdx];
+  const battingIndex =
+    match.teams.findIndex((t) => t.name === activeInn?.battingTeam) >= 0
+      ? match.teams.findIndex((t) => t.name === activeInn?.battingTeam)
+      : activeIdx;
+
+  let battingWin = 50;
+  if (activeInn) {
+    const maxBalls = Math.max(6, match.oversPerInnings * 6);
+    const ballsLeft = Math.max(0, maxBalls - activeInn.legalBalls);
+    const wicketsInHand = Math.max(0, 10 - activeInn.wickets);
+
+    if (match.currentInnings === 2 && match.target !== null && match.target > 0) {
+      const runsNeeded = match.target - activeInn.runs;
+      if (runsNeeded <= 0) {
+        battingWin = 95;
+      } else if (ballsLeft === 0 || wicketsInHand === 0) {
+        battingWin = 5;
+      } else {
+        const reqRate = runsNeeded / (ballsLeft / 6);
+        const parRate = 8.4;
+        const rateEdge = (parRate - reqRate) * 7.2;
+        const wicketEdge = (wicketsInHand - 5) * 6.5;
+        battingWin = 52 + rateEdge + wicketEdge;
+      }
+    } else {
+      const oversDone = activeInn.legalBalls / 6;
+      const runRateDiff =
+        oversDone >= 0.5 ? activeInn.runRate - 8.2 : 0;
+      const expectedWickets = (activeInn.legalBalls / maxBalls) * 6.5;
+      const wicketEdge = (expectedWickets - activeInn.wickets) * 5.8;
+      battingWin = 50 + runRateDiff * 4.5 + wicketEdge;
+    }
+  }
+
+  const clampedBatting = Math.round(Math.max(5, Math.min(95, battingWin)));
+  return battingIndex === 0
+    ? [clampedBatting, 100 - clampedBatting]
+    : [100 - clampedBatting, clampedBatting];
+}
+
 export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
   {
     id: 'comp-men-t20-1',
@@ -81,6 +166,11 @@ export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
       { name: 'Mumbai Mavericks', shortName: 'MM', score: '198/5', overs: '20.0 ov', winner: true },
       { name: 'Delhi Dynamos', shortName: 'DD', score: '180/8', overs: '20.0 ov' },
     ],
+    playerOfMatch: {
+      name: 'Aarav Kulkarni',
+      teamShort: 'MM',
+      statLine: '78* (46) · 4 sixes',
+    },
   },
   {
     id: 'comp-men-test-1',
@@ -96,6 +186,11 @@ export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
       { name: 'Australia', shortName: 'AUS', score: '274 & 212', overs: '148.2 ov' },
       { name: 'India', shortName: 'IND', score: '318 & 171/4', overs: '142.5 ov', winner: true },
     ],
+    playerOfMatch: {
+      name: 'Arjun Nair',
+      teamShort: 'IND',
+      statLine: '6/68 & 42* · Match Winner',
+    },
   },
   {
     id: 'comp-women-t20-1',
@@ -111,6 +206,11 @@ export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
       { name: 'Delhi Warriors W', shortName: 'DDW', score: '154/7', overs: '20.0 ov' },
       { name: 'Mumbai Mavericks W', shortName: 'MMW', score: '158/5', overs: '18.4 ov', winner: true },
     ],
+    playerOfMatch: {
+      name: 'Ananya Deshpande',
+      teamShort: 'MMW',
+      statLine: '64* (41) · 8 fours',
+    },
   },
   {
     id: 'comp-women-odi-1',
@@ -126,6 +226,11 @@ export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
       { name: 'India W', shortName: 'INDW', score: '286/6', overs: '50.0 ov', winner: true },
       { name: 'England W', shortName: 'ENGW', score: '254/9', overs: '50.0 ov' },
     ],
+    playerOfMatch: {
+      name: 'Kavya Rao',
+      teamShort: 'INDW',
+      statLine: '92 (88) · 2 catches',
+    },
   },
 ];
 
@@ -144,6 +249,7 @@ export const UPCOMING_MATCHES: readonly UpcomingMatchCardData[] = [
       { name: 'Chennai Chargers', shortName: 'CC' },
       { name: 'Kolkata Kings', shortName: 'KK' },
     ],
+    winProbability: [56, 44],
   },
   {
     id: 'up-men-dntest-1',
@@ -159,6 +265,7 @@ export const UPCOMING_MATCHES: readonly UpcomingMatchCardData[] = [
       { name: 'India', shortName: 'IND' },
       { name: 'South Africa', shortName: 'SA' },
     ],
+    winProbability: [62, 38],
   },
   {
     id: 'up-women-t20-1',
@@ -174,6 +281,7 @@ export const UPCOMING_MATCHES: readonly UpcomingMatchCardData[] = [
       { name: 'Bengaluru Blazers W', shortName: 'BBW' },
       { name: 'UP Warriors W', shortName: 'UPW' },
     ],
+    winProbability: [58, 42],
   },
   {
     id: 'up-women-test-1',
@@ -189,6 +297,7 @@ export const UPCOMING_MATCHES: readonly UpcomingMatchCardData[] = [
       { name: 'India W', shortName: 'INDW' },
       { name: 'Australia W', shortName: 'AUSW' },
     ],
+    winProbability: [47, 53],
   },
 ];
 

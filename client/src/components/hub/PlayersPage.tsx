@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Award, Search, UserRound, X } from 'lucide-react';
+import { Award, ExternalLink, Search, UserRound, X } from 'lucide-react';
 import {
   DIRECTORY_PLAYERS,
   type DirectoryPlayer,
@@ -133,7 +133,19 @@ function PlayerProfileModal({ player, onClose }: PlayerProfileModalProps) {
                 id={titleId}
                 className="mt-1 truncate font-display text-lg font-bold text-white sm:text-xl"
               >
-                {player.name}
+                <a
+                  href={`https://www.google.com/search?q=${encodeURIComponent(player.name)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Search ${player.name} on Google`}
+                  className="inline-flex max-w-full items-center gap-1.5 transition-colors hover:text-neon-sky-bright hover:underline"
+                >
+                  <span className="truncate">{player.name}</span>
+                  <ExternalLink
+                    className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                    aria-hidden="true"
+                  />
+                </a>
               </h2>
               <p className="text-xs text-slate-400">
                 {player.team} ({player.teamShort}) · {player.matches} matches

@@ -5,6 +5,7 @@ import {
   LogOut,
   MessageSquare,
   Radio,
+  Search,
   Shield,
   Sparkles,
   Trophy,
@@ -14,11 +15,17 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/useAuth';
 import type { AppTab, ConnectionState } from '../../types/cricket';
+import type { TopLevelRoute } from '../search/GlobalSearchModal';
 import { ConnectionPill } from '../ui/ConnectionPill';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 
+export type ShellActiveRoute = TopLevelRoute | 'match';
+
 interface AppShellProps {
   viewMode?: 'hub' | 'match';
+  activeRoute: ShellActiveRoute;
+  onNavigateRoute: (route: TopLevelRoute) => void;
+  onOpenGlobalSearch: () => void;
   onGoHome?: () => void;
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
@@ -45,6 +52,14 @@ interface NavItem {
   activeClass: string;
   iconActiveClass: string;
 }
+
+const SITE_NAV_ITEMS: readonly { id: TopLevelRoute; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'players', label: 'Players' },
+  { id: 'teams', label: 'Teams' },
+  { id: 'series', label: 'Series' },
+  { id: 'stats', label: 'Stats' },
+];
 
 const ALL_TABS: NavItem[] = [
   {
@@ -96,6 +111,9 @@ const ALL_TABS: NavItem[] = [
 
 export function AppShell({
   viewMode = 'match',
+  activeRoute,
+  onNavigateRoute,
+  onOpenGlobalSearch,
   onGoHome,
   activeTab,
   onTabChange,
@@ -156,19 +174,20 @@ export function AppShell({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-xl focus:bg-neon-sky focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-stadium-deep focus:shadow-lg"
       >
-        Skip to match content
+        Skip to content
       </a>
 
-      {/* Sticky Top Utility Bar */}
-      <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/85 backdrop-blur-md">
+      {/* CREX-Style Sticky Top Navbar */}
+      <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/88 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
-          {onGoHome ? (
+          {/* Left: Brand + Desktop Site Navigation + Global Search Pill */}
+          <div className="flex min-w-0 items-center gap-4 lg:gap-6">
             <button
               type="button"
-              onClick={onGoHome}
-              aria-label="Back to all live matches"
-              title="All Matches"
-              className="group flex min-w-0 items-center gap-2.5 rounded-xl pr-2 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright"
+              onClick={onGoHome ?? (() => onNavigateRoute('home'))}
+              aria-label="Krikbuzz Live home"
+              title="Home"
+              className="group flex shrink-0 items-center gap-2.5 rounded-xl pr-1 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright"
             >
               <CricketBallBadge
                 size="sm"
@@ -176,7 +195,7 @@ export function AppShell({
                 animated
                 title="Krikbuzz Live — Red, White & Pink Ball Cricket"
               />
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex items-center gap-2">
                 <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
                   Krikbuzz
                 </span>
@@ -185,26 +204,62 @@ export function AppShell({
                 </span>
               </div>
             </button>
-          ) : (
-            <div className="group flex min-w-0 items-center gap-2.5">
-              <CricketBallBadge
-                size="sm"
-                variant="tricolor"
-                animated
-                title="Krikbuzz Live — Red, White & Pink Ball Cricket"
-              />
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
-                  Krikbuzz
-                </span>
-                <span className="rounded-md bg-neon-emerald/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-emerald-bright ring-1 ring-neon-emerald/40">
-                  LIVE
-                </span>
-              </div>
-            </div>
-          )}
 
+            <nav
+              aria-label="Primary site navigation"
+              className="hidden items-center gap-1 md:flex lg:gap-1.5"
+            >
+              {SITE_NAV_ITEMS.map((item) => {
+                const isActive = activeRoute === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onNavigateRoute(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`relative inline-flex h-9 items-center rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
+                      isActive
+                        ? 'bg-white/8 font-bold text-white'
+                        : 'font-medium text-slate-300 hover:bg-white/5 hover:text-white'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-2.5 bottom-0 left-2.5 h-0.5 rounded-full bg-neon-emerald-bright"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={onOpenGlobalSearch}
+                aria-label="Search matches, players, teams, or series"
+                className="ml-2 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 bg-stadium-deep/60 px-4 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-stadium-elevated/80 hover:text-white"
+              >
+                <Search className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
+                <span>Search</span>
+                <kbd className="hidden rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-300 xl:inline">
+                  Ctrl K
+                </kbd>
+              </button>
+            </nav>
+          </div>
+
+          {/* Right: Mobile Search Icon, Match Utilities & Auth */}
           <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenGlobalSearch}
+              aria-label="Open global search"
+              className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-stadium-deep/65 text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-white md:hidden"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+
             {!isHub && (
               <>
                 <div className="sm:hidden">
@@ -255,7 +310,7 @@ export function AppShell({
                   >
                     {userInitial}
                   </span>
-                  <span className="hidden max-w-28 truncate text-xs font-medium text-slate-100 md:inline">
+                  <span className="hidden max-w-28 truncate text-xs font-medium text-slate-100 lg:inline">
                     {user.name}
                   </span>
                   <span
@@ -280,7 +335,7 @@ export function AppShell({
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/60 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/50 hover:text-white"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="hidden sm:inline">Sign Out</span>
+                  <span className="hidden xl:inline">Sign Out</span>
                 </button>
               </div>
             ) : (
@@ -295,6 +350,31 @@ export function AppShell({
             )}
           </div>
         </div>
+
+        {/* Mobile Secondary Horizontal Nav Strip */}
+        <nav
+          aria-label="Mobile site navigation"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-stadium-border/60 px-3 py-1.5 md:hidden"
+        >
+          {SITE_NAV_ITEMS.map((item) => {
+            const isActive = activeRoute === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onNavigateRoute(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`inline-flex min-h-[34px] shrink-0 items-center rounded-full border px-3.5 text-xs transition-colors ${
+                  isActive
+                    ? 'border-neon-emerald-bright/60 bg-neon-emerald/16 font-bold text-white'
+                    : 'border-transparent bg-stadium-deep/55 font-medium text-slate-300 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
       </header>
 
       {/* Offline Banner */}

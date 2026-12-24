@@ -1,8 +1,13 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { PlayersPage } from './components/hub/PlayersPage';
+import { SeriesPage } from './components/hub/SeriesPage';
+import { StatsPage } from './components/hub/StatsPage';
+import { TeamsPage } from './components/hub/TeamsPage';
 import { BattingIntroSplash } from './components/intro/BattingIntroSplash';
 import { AppShell } from './components/layout/AppShell';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
+import { LeaguePointsModal } from './components/matches/LeaguePointsModal';
 import { MatchListPage } from './components/matches/MatchListPage';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
@@ -10,9 +15,15 @@ import {
   type BannerEvent,
 } from './components/scoreboard/HighlightBanner';
 import { ScoreboardHeader } from './components/scoreboard/ScoreboardHeader';
+import {
+  GlobalSearchModal,
+  type TopLevelRoute,
+} from './components/search/GlobalSearchModal';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { TabSkeleton } from './components/ui/TabSkeleton';
 import { useAuth } from './context/useAuth';
+import type { LeagueInfo } from './data/cricketHubData';
+import { useMatchesQuery } from './hooks/useCricketQueries';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
 import { getDismissalShort } from './lib/format';
 import {
@@ -41,32 +52,68 @@ const VALID_TABS: readonly AppTab[] = [
 const MATCH_PATH_REGEX = /^\/match\/([^/]+)\/?$/;
 const MATCH_ID_SAFE_REGEX = /^[a-z0-9_-]{1,40}$/i;
 
+type ParsedAppRoute =
+  | { kind: TopLevelRoute }
+  | { kind: 'match'; matchId: string };
+
+const ROUTE_PATHS: Record<TopLevelRoute, string> = {
+  home: '/',
+  players: '/players',
+  teams: '/teams',
+  series: '/series',
+  stats: '/stats',
+};
+
+const ROUTE_TITLES: Record<TopLevelRoute, string> = {
+  home: 'Krikbuzz Live — Live Matches & Real-Time Cricket',
+  players: 'Players Directory · Krikbuzz Live',
+  teams: 'Teams & Squads · Krikbuzz Live',
+  series: 'Series & Leagues · Krikbuzz Live',
+  stats: 'Stats Corner · Krikbuzz Live',
+};
+
 function readTabFromHash(): AppTab {
   if (typeof window === 'undefined') return 'live';
   const raw = window.location.hash.replace(/^#/, '').trim().toLowerCase();
   return VALID_TABS.includes(raw as AppTab) ? (raw as AppTab) : 'live';
 }
 
-function readMatchIdFromPath(): string | null {
-  if (typeof window === 'undefined') return null;
+function readAppRoute(): ParsedAppRoute {
+  if (typeof window === 'undefined') return { kind: 'home' };
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/players') return { kind: 'players' };
+  if (path === '/teams') return { kind: 'teams' };
+  if (path === '/series') return { kind: 'series' };
+  if (path === '/stats') return { kind: 'stats' };
+
   const hit = MATCH_PATH_REGEX.exec(window.location.pathname);
-  if (!hit) return null;
-  try {
-    const decoded = decodeURIComponent(hit[1]);
-    return MATCH_ID_SAFE_REGEX.test(decoded) ? decoded : null;
-  } catch {
-    return null;
+  if (hit) {
+    try {
+      const decoded = decodeURIComponent(hit[1]);
+      if (MATCH_ID_SAFE_REGEX.test(decoded)) {
+        return { kind: 'match', matchId: decoded };
+      }
+    } catch {
+      return { kind: 'home' };
+    }
   }
+  return { kind: 'home' };
 }
 
 export default function App() {
   const { sessionNotice, clearSessionNotice } = useAuth();
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
-    readMatchIdFromPath()
+  const matchesQuery = useMatchesQuery();
+
+  const [route, setRoute] = useState<ParsedAppRoute>(() => readAppRoute());
+  // Play BattingIntroSplash strictly on initial website load of `/` (not on directory pages or /match/:id)
+  const [showIntro, setShowIntro] = useState<boolean>(
+    () => readAppRoute().kind === 'home'
   );
-  // Play the slow-motion batting six intro on initial load, refresh (any URL), and page changes
-  const [showIntro, setShowIntro] = useState(true);
   const [introKey, setIntroKey] = useState(0);
+  const [playerSearchPrefill, setPlayerSearchPrefill] = useState('');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [searchLeague, setSearchLeague] = useState<LeagueInfo | null>(null);
+
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -83,23 +130,14 @@ export default function App() {
   const burstTimerRef = useRef<number | null>(null);
   const matchRef = useRef<MatchSummary | null>(null);
   const isDesktopRef = useRef(isDesktop);
-  const selectedMatchIdRef = useRef<string | null>(selectedMatchId);
-  const activeTabRef = useRef<AppTab>(activeTab);
 
   useEffect(() => {
     isDesktopRef.current = isDesktop;
   }, [isDesktop]);
 
-  useEffect(() => {
-    selectedMatchIdRef.current = selectedMatchId;
-  }, [selectedMatchId]);
+  const selectedMatchId = route.kind === 'match' ? route.matchId : null;
 
-  useEffect(() => {
-    activeTabRef.current = activeTab;
-  }, [activeTab]);
-
-  const triggerIntro = useCallback(() => {
-    // Unlock AudioContext inside the navigation click gesture so browsers allow autoplay
+  const replayIntro = useCallback(() => {
     void unlockSixAudio();
     setIntroKey((current) => current + 1);
     setShowIntro(true);
@@ -115,6 +153,18 @@ export default function App() {
     return () => media.removeEventListener('change', sync);
   }, []);
 
+  // Spotlight keyboard shortcut: Ctrl+K / Cmd+K opens global search
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setGlobalSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
+
   const clearTimers = useCallback(() => {
     if (bannerTimerRef.current !== null) {
       window.clearTimeout(bannerTimerRef.current);
@@ -128,18 +178,11 @@ export default function App() {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  // Sync pathname (/ vs /match/:matchId) with browser back/forward navigation
+  // Sync pathname routing with browser back/forward navigation
   useEffect(() => {
     const handlePopState = () => {
-      const nextMatchId = readMatchIdFromPath();
+      setRoute(readAppRoute());
       const nextTab = readTabFromHash();
-      const resolvedTab: AppTab =
-        isDesktopRef.current && nextTab === 'chat' ? 'live' : nextTab;
-      const routeChanged =
-        nextMatchId !== selectedMatchIdRef.current ||
-        resolvedTab !== activeTabRef.current;
-
-      setSelectedMatchId(nextMatchId);
       if (isDesktopRef.current && nextTab === 'chat') {
         setChatRailOpen(true);
         setActiveTab('live');
@@ -148,13 +191,30 @@ export default function App() {
       }
       setBanner(null);
       setLatestBurst('none');
-      if (routeChanged) {
-        triggerIntro();
-      }
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [triggerIntro]);
+  }, []);
+
+  const navigateRoute = useCallback(
+    (nextRoute: TopLevelRoute) => {
+      clearTimers();
+      setBanner(null);
+      setLatestBurst('none');
+      if (nextRoute !== 'players') {
+        setPlayerSearchPrefill('');
+      }
+      setRoute({ kind: nextRoute });
+      if (typeof window !== 'undefined') {
+        const nextPath = ROUTE_PATHS[nextRoute];
+        if (window.location.pathname !== nextPath || window.location.hash) {
+          window.history.pushState(null, '', nextPath);
+        }
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [clearTimers]
+  );
 
   const openMatch = useCallback(
     (matchId: string) => {
@@ -162,76 +222,65 @@ export default function App() {
       setBanner(null);
       setLatestBurst('none');
       setActiveTab('live');
-      setSelectedMatchId(matchId);
+      setRoute({ kind: 'match', matchId });
       if (typeof window !== 'undefined') {
         const nextUrl = `/match/${encodeURIComponent(matchId)}#live`;
         window.history.pushState(null, '', nextUrl);
         window.scrollTo({ top: 0 });
       }
-      triggerIntro();
     },
-    [clearTimers, triggerIntro]
+    [clearTimers]
   );
 
   const goHome = useCallback(() => {
-    const wasInMatch = selectedMatchIdRef.current !== null;
-    clearTimers();
-    setBanner(null);
-    setLatestBurst('none');
-    setSelectedMatchId(null);
-    if (typeof window !== 'undefined') {
-      if (window.location.pathname !== '/' || window.location.hash) {
-        window.history.pushState(null, '', '/');
-      }
-      window.scrollTo({ top: 0 });
-    }
-    if (wasInMatch) {
-      triggerIntro();
-    }
-  }, [clearTimers, triggerIntro]);
+    navigateRoute('home');
+  }, [navigateRoute]);
+
+  const openPlayerFromSearch = useCallback(
+    (playerName: string) => {
+      setPlayerSearchPrefill(playerName);
+      navigateRoute('players');
+    },
+    [navigateRoute]
+  );
+
+  const openLeagueFromSearch = useCallback(
+    (league: LeagueInfo) => {
+      navigateRoute('series');
+      setSearchLeague(league);
+    },
+    [navigateRoute]
+  );
 
   // Sync active tab with URL hash so direct links (#scorecard, #predict, #chat, etc.) work cleanly
   useEffect(() => {
     const handleHashChange = () => {
       const next = readTabFromHash();
-      const resolvedTab: AppTab =
-        isDesktopRef.current && next === 'chat' ? 'live' : next;
-      const changed = resolvedTab !== activeTabRef.current;
       if (isDesktopRef.current && next === 'chat') {
         setChatRailOpen(true);
         setActiveTab('live');
       } else {
         setActiveTab(next);
       }
-      if (changed) {
-        triggerIntro();
-      }
     };
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [triggerIntro]);
+  }, []);
 
-  const handleTabChange = useCallback(
-    (nextTab: AppTab) => {
-      if (isDesktopRef.current && nextTab === 'chat') {
-        setChatRailOpen(true);
-        setActiveTab((current) => (current === 'chat' ? 'live' : current));
-        return;
+  const handleTabChange = useCallback((nextTab: AppTab) => {
+    if (isDesktopRef.current && nextTab === 'chat') {
+      setChatRailOpen(true);
+      setActiveTab((current) => (current === 'chat' ? 'live' : current));
+      return;
+    }
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined') {
+      const nextHash = `#${nextTab}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', nextHash);
       }
-      const changed = nextTab !== activeTabRef.current;
-      setActiveTab(nextTab);
-      if (typeof window !== 'undefined') {
-        const nextHash = `#${nextTab}`;
-        if (window.location.hash !== nextHash) {
-          window.history.replaceState(null, '', nextHash);
-        }
-      }
-      if (changed) {
-        triggerIntro();
-      }
-    },
-    [triggerIntro]
-  );
+    }
+  }, []);
 
   const showBanner = useCallback((nextBanner: BannerEvent, durationMs: number) => {
     if (bannerTimerRef.current !== null) {
@@ -389,6 +438,7 @@ export default function App() {
     [showBanner, triggerBurst]
   );
 
+  // Idle WebSocket guarantee: pass null whenever user is outside /match/:matchId
   const {
     connectionState,
     match,
@@ -403,12 +453,12 @@ export default function App() {
     onMatchReset: handleMatchReset,
   });
 
-  // Keep latest match summary in a ref for callback access and sync document title
+  // Sync document title across directory routes and live match center
   useEffect(() => {
     matchRef.current = match;
     if (typeof document === 'undefined') return;
-    if (!selectedMatchId) {
-      document.title = 'Krikbuzz Live — Live Matches & Real-Time Cricket';
+    if (route.kind !== 'match') {
+      document.title = ROUTE_TITLES[route.kind];
       return;
     }
     const activeInn = match
@@ -419,21 +469,46 @@ export default function App() {
     } else {
       document.title = 'Krikbuzz Live — Real-Time Cricket Match Center';
     }
-  }, [match, selectedMatchId]);
+  }, [match, route.kind]);
 
   const effectiveTab: AppTab =
     isDesktop && activeTab === 'chat' ? 'live' : activeTab;
 
-  const introOverlay = showIntro ? (
-    <BattingIntroSplash key={introKey} onComplete={() => setShowIntro(false)} />
-  ) : null;
+  const overlays = (
+    <>
+      {showIntro && (
+        <BattingIntroSplash
+          key={introKey}
+          onComplete={() => setShowIntro(false)}
+        />
+      )}
+      {globalSearchOpen && (
+        <GlobalSearchModal
+          matches={matchesQuery.data ?? []}
+          onClose={() => setGlobalSearchOpen(false)}
+          onSelectMatch={openMatch}
+          onSelectPlayer={openPlayerFromSearch}
+          onSelectTeam={() => navigateRoute('teams')}
+          onSelectLeague={openLeagueFromSearch}
+          onNavigateRoute={navigateRoute}
+        />
+      )}
+      <LeaguePointsModal
+        league={searchLeague}
+        onClose={() => setSearchLeague(null)}
+      />
+    </>
+  );
 
-  if (!selectedMatchId) {
+  if (route.kind !== 'match') {
     return (
       <>
-        {introOverlay}
+        {overlays}
         <AppShell
           viewMode="hub"
+          activeRoute={route.kind}
+          onNavigateRoute={navigateRoute}
+          onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
           onGoHome={goHome}
           activeTab={effectiveTab}
           onTabChange={handleTabChange}
@@ -448,10 +523,20 @@ export default function App() {
           chatRailOpen={false}
           onOpenChatRail={() => {}}
         >
-          <MatchListPage
-            onSelectMatch={openMatch}
-            onReplayIntro={triggerIntro}
-          />
+          {route.kind === 'home' ? (
+            <MatchListPage
+              onSelectMatch={openMatch}
+              onReplayIntro={replayIntro}
+            />
+          ) : route.kind === 'players' ? (
+            <PlayersPage initialQuery={playerSearchPrefill} />
+          ) : route.kind === 'teams' ? (
+            <TeamsPage onSelectMatch={openMatch} />
+          ) : route.kind === 'series' ? (
+            <SeriesPage />
+          ) : (
+            <StatsPage />
+          )}
         </AppShell>
       </>
     );
@@ -480,7 +565,7 @@ export default function App() {
       />
 
       <AdminControlBar
-        matchId={selectedMatchId}
+        matchId={route.matchId}
         matchStatus={match?.status ?? null}
       />
     </>
@@ -489,10 +574,10 @@ export default function App() {
   // Mount ChatSection inside the sticky right rail ONLY on desktop when open
   const rightRail =
     isDesktop && chatRailOpen ? (
-      <ErrorBoundary variant="tab" resetKey={`chat-rail-${selectedMatchId}`}>
+      <ErrorBoundary variant="tab" resetKey={`chat-rail-${route.matchId}`}>
         <Suspense fallback={<TabSkeleton tab="chat" />}>
           <LazyChatSection
-            matchId={selectedMatchId}
+            matchId={route.matchId}
             match={match}
             layout="rail"
             onCloseRail={() => setChatRailOpen(false)}
@@ -503,9 +588,12 @@ export default function App() {
 
   return (
     <>
-      {introOverlay}
+      {overlays}
       <AppShell
         viewMode="match"
+        activeRoute="match"
+        onNavigateRoute={navigateRoute}
+        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onGoHome={goHome}
         activeTab={effectiveTab}
         onTabChange={handleTabChange}
@@ -524,7 +612,7 @@ export default function App() {
       >
         {effectiveTab === 'live' ? (
           <LiveFeedSection
-            matchId={selectedMatchId}
+            matchId={route.matchId}
             match={match}
             balls={balls}
             lastSeq={lastSeq}
@@ -533,30 +621,30 @@ export default function App() {
         ) : (
           <ErrorBoundary
             variant="tab"
-            resetKey={`${selectedMatchId}-${effectiveTab}`}
+            resetKey={`${route.matchId}-${effectiveTab}`}
             onReturnToLive={() => handleTabChange('live')}
           >
             <Suspense fallback={<TabSkeleton tab={effectiveTab} />}>
               {effectiveTab === 'scorecard' ? (
                 <LazyScorecardSection
-                  matchId={selectedMatchId}
+                  matchId={route.matchId}
                   match={match}
                   balls={balls}
                 />
               ) : effectiveTab === 'predict' ? (
                 <LazyPredictSection
-                  matchId={selectedMatchId}
+                  matchId={route.matchId}
                   match={match}
                   balls={balls}
                 />
               ) : effectiveTab === 'chat' ? (
                 <LazyChatSection
-                  matchId={selectedMatchId}
+                  matchId={route.matchId}
                   match={match}
                   layout="page"
                 />
               ) : (
-                <LazyAskSection matchId={selectedMatchId} match={match} />
+                <LazyAskSection matchId={route.matchId} match={match} />
               )}
             </Suspense>
           </ErrorBoundary>

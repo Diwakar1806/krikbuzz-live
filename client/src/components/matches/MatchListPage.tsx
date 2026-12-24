@@ -2,19 +2,24 @@ import { useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   CalendarClock,
   CheckCircle2,
   MapPin,
-  Play,
   RefreshCw,
   ShieldCheck,
+  TrendingUp,
   Trophy,
 } from 'lucide-react';
 import {
   COMPLETED_MATCHES,
   CURRENT_LEAGUES,
   UPCOMING_MATCHES,
+  computeLiveWinProbability,
+  getTeamLastFive,
   type LeagueInfo,
+  type MatchOutcomeBadge,
+  type PlayerOfMatchInfo,
 } from '../../data/cricketHubData';
 import { useMatchesQuery } from '../../hooks/useCricketQueries';
 import type {
@@ -23,9 +28,7 @@ import type {
   MatchCategory,
   MatchSummary,
 } from '../../types/cricket';
-import { AuroraBackdrop } from '../ui/AuroraBackdrop';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
-import { ShinyText } from '../ui/ShinyText';
 import { LeaguePointsModal } from './LeaguePointsModal';
 
 interface MatchListPageProps {
@@ -146,10 +149,192 @@ function teamGradient(shortName: string): string {
   );
 }
 
-export function MatchListPage({
-  onSelectMatch,
-  onReplayIntro,
-}: MatchListPageProps) {
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
+function deriveBackendPotm(match: MatchSummary): PlayerOfMatchInfo {
+  const resultLower = (match.result || '').toLowerCase();
+  const winnerTeam =
+    match.teams.find((t) => resultLower.startsWith(t.name.toLowerCase())) ??
+    match.teams[0];
+  return {
+    name: winnerTeam?.players?.[0] || winnerTeam?.name || 'Star Performer',
+    teamShort: winnerTeam?.shortName || 'POTM',
+    statLine: match.result || 'Match-winning performance',
+  };
+}
+
+const RESULT_BADGE_STYLE: Record<
+  MatchOutcomeBadge,
+  { className: string; text: string; label: string }
+> = {
+  W: {
+    className: 'border-emerald-500/55 bg-emerald-500/20 text-emerald-300',
+    text: 'W',
+    label: 'Win',
+  },
+  L: {
+    className: 'border-rose-500/55 bg-rose-500/20 text-rose-300',
+    text: 'L',
+    label: 'Loss',
+  },
+  D: {
+    className: 'border-slate-500/55 bg-slate-500/25 text-slate-200',
+    text: 'D',
+    label: 'Draw',
+  },
+  NR: {
+    className: 'border-slate-500/55 bg-slate-600/35 text-transparent',
+    text: '',
+    label: 'No Result',
+  },
+};
+
+function LastFiveResultsPanel({
+  teamAShort,
+  teamBShort,
+}: {
+  teamAShort: string;
+  teamBShort: string;
+}) {
+  const rows: readonly { shortName: string; results: readonly MatchOutcomeBadge[] }[] = [
+    { shortName: teamAShort, results: getTeamLastFive(teamAShort) },
+    { shortName: teamBShort, results: getTeamLastFive(teamBShort) },
+  ];
+
+  return (
+    <div className="flex flex-col justify-between gap-2 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          Last 5 Matches
+        </span>
+        <span className="font-mono text-[9px] text-slate-500">
+          W · L · D · NR
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        {rows.map((row) => (
+          <div
+            key={row.shortName}
+            className="flex items-center justify-between gap-2.5"
+          >
+            <span className="w-10 shrink-0 font-mono text-[11px] font-bold text-slate-200">
+              {row.shortName}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {row.results.map((outcome, idx) => {
+                const meta = RESULT_BADGE_STYLE[outcome];
+                return (
+                  <span
+                    key={`${row.shortName}-${idx}`}
+                    title={meta.label}
+                    aria-label={`${row.shortName} ${meta.label}`}
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-md border font-mono text-[10px] font-bold ${meta.className}`}
+                  >
+                    {meta.text}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WinProbabilityPanel({
+  teamAShort,
+  teamBShort,
+  pctA,
+  pctB,
+  label,
+}: {
+  teamAShort: string;
+  teamBShort: string;
+  pctA: number;
+  pctB: number;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col justify-between gap-2 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+          <TrendingUp
+            className="h-3 w-3 text-neon-emerald-bright"
+            aria-hidden="true"
+          />
+          <span>Win Probability</span>
+        </span>
+        <span className="rounded bg-stadium-elevated px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-300 uppercase">
+          {label}
+        </span>
+      </div>
+
+      <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums-strict">
+        <span className="text-sm font-bold text-neon-sky-bright">
+          {teamAShort} {pctA}%
+        </span>
+        <span className="text-sm font-bold text-neon-emerald-bright">
+          {teamBShort} {pctB}%
+        </span>
+      </div>
+
+      <div
+        role="img"
+        aria-label={`${teamAShort} ${pctA}% versus ${teamBShort} ${pctB}% win probability`}
+        className="flex h-2.5 w-full overflow-hidden rounded-full bg-stadium-elevated"
+      >
+        <div
+          className="h-full bg-gradient-to-r from-neon-sky to-blue-500 transition-all duration-500"
+          style={{ width: `${pctA}%` }}
+        />
+        <div
+          className="h-full bg-gradient-to-r from-emerald-500 to-neon-emerald-bright transition-all duration-500"
+          style={{ width: `${pctB}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PlayerOfMatchPanel({ potm }: { potm: PlayerOfMatchInfo }) {
+  return (
+    <div className="flex flex-col justify-between gap-2 rounded-xl border border-neon-gold/40 bg-gradient-to-br from-neon-amber/12 via-stadium-deep/65 to-neon-emerald/10 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-neon-gold uppercase">
+          <Award className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Player of the Match</span>
+        </span>
+      </div>
+
+      <div className="flex items-center gap-2.5">
+        <span
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-xs font-bold text-white shadow-sm ${teamGradient(potm.teamShort)}`}
+        >
+          {getInitials(potm.name)}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-display text-sm font-bold text-white">
+            {potm.name}{' '}
+            <span className="font-mono text-[10px] font-semibold text-neon-gold">
+              ({potm.teamShort})
+            </span>
+          </p>
+          <p className="truncate text-[11px] font-medium text-emerald-200/90">
+            {potm.statLine}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MatchListPage({ onSelectMatch }: MatchListPageProps) {
   const matchesQuery = useMatchesQuery({ refetchInterval: 10_000 });
   const [primaryTab, setPrimaryTab] = useState<PrimaryHubTab>('live');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('all');
@@ -262,22 +447,22 @@ export function MatchListPage({
     const category = resolveCategory(match);
     const catMeta = CATEGORY_BADGE[category];
     const activeInn = match.innings[Math.max(0, match.currentInnings - 1)];
+    const [pctA, pctB] = computeLiveWinProbability(match);
+    const isCompleted = match.status === 'completed';
 
-    const statusLabel =
-      match.status === 'completed'
-        ? 'COMPLETED'
-        : match.status === 'innings_break'
-          ? 'INNINGS BREAK'
-          : 'LIVE';
-    const statusClass =
-      match.status === 'completed'
-        ? 'border-neon-gold/40 bg-neon-amber/15 text-neon-gold'
-        : match.status === 'innings_break'
-          ? 'border-neon-violet/40 bg-neon-violet/15 text-neon-violet-bright'
-          : 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright';
+    const statusLabel = isCompleted
+      ? 'COMPLETED'
+      : match.status === 'innings_break'
+        ? 'INNINGS BREAK'
+        : 'LIVE';
+    const statusClass = isCompleted
+      ? 'border-neon-gold/40 bg-neon-amber/15 text-neon-gold'
+      : match.status === 'innings_break'
+        ? 'border-neon-violet/40 bg-neon-violet/15 text-neon-violet-bright'
+        : 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright';
 
     const footerText =
-      match.status === 'completed' && match.result
+      isCompleted && match.result
         ? match.result
         : match.status === 'innings_break' && match.target !== null
           ? `Target set: ${match.target} runs`
@@ -288,7 +473,7 @@ export function MatchListPage({
         key={match.id}
         type="button"
         onClick={() => onSelectMatch(match.id)}
-        className={`glass-card group flex flex-col justify-between gap-4 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 hover:shadow-[0_14px_40px_rgba(2,6,23,0.6)] sm:p-5 ${ballMeta.hoverBorderClass}`}
+        className={`glass-card group flex w-full flex-col gap-3.5 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 hover:shadow-[0_14px_40px_rgba(2,6,23,0.6)] sm:p-5 ${ballMeta.hoverBorderClass}`}
       >
         <div className="flex w-full items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -325,69 +510,89 @@ export function MatchListPage({
           />
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {match.teams.slice(0, 2).map((team) => {
-            const teamInn = findTeamInnings(match.innings, team.name);
-            const isBattingNow =
-              match.status === 'live' && activeInn?.battingTeam === team.name;
-            const hasStarted = Boolean(
-              teamInn &&
-                (teamInn.legalBalls > 0 ||
-                  teamInn.runs > 0 ||
-                  teamInn.wickets > 0 ||
-                  isBattingNow)
-            );
+        {/* 3-Zone Full-Width Broadcast Layout: Teams | H2H Last 5 | Win % or POTM */}
+        <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,1fr)_minmax(240px,0.95fr)] lg:items-stretch">
+          <div className="flex flex-col justify-center gap-2">
+            {match.teams.slice(0, 2).map((team) => {
+              const teamInn = findTeamInnings(match.innings, team.name);
+              const isBattingNow =
+                match.status === 'live' && activeInn?.battingTeam === team.name;
+              const hasStarted = Boolean(
+                teamInn &&
+                  (teamInn.legalBalls > 0 ||
+                    teamInn.runs > 0 ||
+                    teamInn.wickets > 0 ||
+                    isBattingNow)
+              );
 
-            return (
-              <div
-                key={team.shortName}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                  isBattingNow
-                    ? 'border-neon-emerald/35 bg-neon-emerald/8'
-                    : 'border-stadium-border/80 bg-stadium-deep/55'
-                }`}
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
-                  >
-                    {team.shortName}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-bold text-white">
-                      {team.name}
-                    </p>
-                    {isBattingNow && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neon-emerald-bright">
-                        <span
-                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-emerald-bright"
-                          aria-hidden="true"
-                        />
-                        Batting
-                      </span>
+              return (
+                <div
+                  key={team.shortName}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                    isBattingNow
+                      ? 'border-neon-emerald/35 bg-neon-emerald/8'
+                      : 'border-stadium-border/80 bg-stadium-deep/55'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
+                    >
+                      {team.shortName}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-white">
+                        {team.name}
+                      </p>
+                      {isBattingNow && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neon-emerald-bright">
+                          <span
+                            className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-emerald-bright"
+                            aria-hidden="true"
+                          />
+                          Batting
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 text-right font-mono tabular-nums-strict">
+                    {hasStarted && teamInn ? (
+                      <>
+                        <p className="text-sm font-bold text-white">
+                          {teamInn.runs}/{teamInn.wickets}
+                        </p>
+                        <p className="text-[10px] text-slate-400">
+                          {teamInn.overs} ov
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-xs font-medium text-slate-500">
+                        Yet to bat
+                      </p>
                     )}
                   </div>
                 </div>
+              );
+            })}
+          </div>
 
-                <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                  {hasStarted && teamInn ? (
-                    <>
-                      <p className="text-sm font-bold text-white">
-                        {teamInn.runs}/{teamInn.wickets}
-                      </p>
-                      <p className="text-[10px] text-slate-400">
-                        {teamInn.overs} ov
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-xs font-medium text-slate-500">
-                      Yet to bat
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+          <LastFiveResultsPanel
+            teamAShort={match.teams[0]?.shortName || 'T1'}
+            teamBShort={match.teams[1]?.shortName || 'T2'}
+          />
+
+          {isCompleted ? (
+            <PlayerOfMatchPanel potm={deriveBackendPotm(match)} />
+          ) : (
+            <WinProbabilityPanel
+              teamAShort={match.teams[0]?.shortName || 'T1'}
+              teamBShort={match.teams[1]?.shortName || 'T2'}
+              pctA={pctA}
+              pctB={pctB}
+              label="Live"
+            />
+          )}
         </div>
 
         <div className="flex w-full items-center justify-between gap-3 border-t border-stadium-border/70 pt-3">
@@ -402,9 +607,7 @@ export function MatchListPage({
           </p>
 
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-gradient-to-r from-neon-sky to-neon-emerald px-3 py-1.5 text-xs font-bold text-stadium-deep shadow-sm transition-transform group-hover:translate-x-0.5">
-            <span>
-              {match.status === 'completed' ? 'View Scorecard' : 'Watch Live'}
-            </span>
+            <span>{isCompleted ? 'View Scorecard' : 'Watch Live'}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         </div>
@@ -413,61 +616,11 @@ export function MatchListPage({
   };
 
   return (
-    <section aria-label="Cricket matches hub" className="flex flex-col gap-5">
-      {/* Hero Banner */}
-      <div className="glass-card relative overflow-hidden rounded-2xl p-5 sm:p-7">
-        <AuroraBackdrop intensity="subtle" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
-              <span
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-emerald-bright"
-                aria-hidden="true"
-              />
-              <ShinyText text="LIVE MATCH CENTER" tone="emerald" />
-            </span>
-            <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Matches & Leagues Hub
-            </h1>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Track live Men&apos;s and Women&apos;s fixtures, finished results,
-              upcoming schedules, and current league points tables in one place.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {onReplayIntro && (
-              <button
-                type="button"
-                onClick={onReplayIntro}
-                aria-label="Replay batting six intro animation"
-                title="Replay Shot"
-                className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-neon-amber/35 bg-neon-amber/10 px-3.5 text-xs font-semibold text-neon-gold transition-colors hover:border-neon-gold/60 hover:bg-neon-amber/18 hover:text-amber-100"
-              >
-                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                <span>Replay Shot</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void matchesQuery.refetch()}
-              aria-label="Refresh match list"
-              title="Refresh matches"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  matchesQuery.isFetching
-                    ? 'animate-spin text-neon-sky-bright'
-                    : ''
-                }`}
-                aria-hidden="true"
-              />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </div>
-      </div>
+    <section
+      aria-label="Cricket matches hub"
+      className="flex w-full flex-col gap-5"
+    >
+      <h1 className="sr-only">Matches &amp; Leagues Hub</h1>
 
       {/* 2-Tier Navigation Bar: Primary Status Tabs + Secondary Gender Filter */}
       <div className="flex flex-col gap-3">
@@ -553,22 +706,22 @@ export function MatchListPage({
         </div>
       </div>
 
-      {/* Tab Content — strictly vertical top-to-bottom stack */}
+      {/* Tab Content — full-width vertical broadcast rows */}
       {primaryTab === 'live' && (
         <>
           {matchesQuery.isPending && !matchesQuery.data ? (
-            <div className="flex max-w-4xl flex-col gap-3.5">
+            <div className="flex w-full flex-col gap-3.5">
               {Array.from({ length: 4 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="glass-card h-44 animate-shimmer rounded-2xl"
+                  className="glass-card h-44 w-full animate-shimmer rounded-2xl"
                 />
               ))}
             </div>
           ) : matchesQuery.isError && !matchesQuery.data ? (
             <div
               role="alert"
-              className="glass-card flex max-w-4xl flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
+              className="glass-card flex w-full flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
             >
               <AlertCircle
                 className="mb-2.5 h-7 w-7 text-neon-crimson"
@@ -592,13 +745,16 @@ export function MatchListPage({
               </button>
             </div>
           ) : filteredLive.length === 0 ? (
-            <div className="glass-card flex max-w-4xl flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
+            <div className="glass-card flex w-full flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
               <Trophy
                 className="mb-2.5 h-7 w-7 text-slate-500"
                 aria-hidden="true"
               />
               <p className="text-sm font-semibold text-slate-200">
-                No {genderFilter === 'all' ? '' : `${genderFilter === 'women' ? "Women's" : "Men's"} `}
+                No{' '}
+                {genderFilter === 'all'
+                  ? ''
+                  : `${genderFilter === 'women' ? "Women's" : "Men's"} `}
                 live matches right now
               </p>
               {genderFilter !== 'all' && (
@@ -612,7 +768,7 @@ export function MatchListPage({
               )}
             </div>
           ) : (
-            <div className="flex max-w-4xl flex-col gap-3.5">
+            <div className="flex w-full flex-col gap-3.5">
               {filteredLive.map(renderBackendMatchCard)}
             </div>
           )}
@@ -620,7 +776,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'completed' && (
-        <div className="flex max-w-4xl flex-col gap-3.5">
+        <div className="flex w-full flex-col gap-3.5">
           {filteredCompletedBackend.map(renderBackendMatchCard)}
 
           {filteredCompletedCurated.map((match) => {
@@ -630,7 +786,7 @@ export function MatchListPage({
             return (
               <article
                 key={match.id}
-                className="glass-card flex flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
+                className="glass-card flex w-full flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -661,45 +817,55 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  {match.teams.map((team) => (
-                    <div
-                      key={team.shortName}
-                      className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
-                        team.winner
-                          ? 'border-neon-emerald/40 bg-neon-emerald/8'
-                          : 'border-stadium-border/80 bg-stadium-deep/55'
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
-                        >
-                          {team.shortName}
-                        </span>
-                        <p
-                          className={`truncate font-display text-sm font-bold ${
-                            team.winner ? 'text-white' : 'text-slate-300'
-                          }`}
-                        >
-                          {team.name}
-                        </p>
-                      </div>
+                {/* 3-Zone Full-Width Completed Row: Teams | H2H Last 5 | Player of the Match */}
+                <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,1fr)_minmax(240px,0.95fr)] lg:items-stretch">
+                  <div className="flex flex-col justify-center gap-2">
+                    {match.teams.map((team) => (
+                      <div
+                        key={team.shortName}
+                        className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${
+                          team.winner
+                            ? 'border-neon-emerald/40 bg-neon-emerald/8'
+                            : 'border-stadium-border/80 bg-stadium-deep/55'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(team.shortName)}`}
+                          >
+                            {team.shortName}
+                          </span>
+                          <p
+                            className={`truncate font-display text-sm font-bold ${
+                              team.winner ? 'text-white' : 'text-slate-300'
+                            }`}
+                          >
+                            {team.name}
+                          </p>
+                        </div>
 
-                      <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                        <p
-                          className={`text-sm font-bold ${
-                            team.winner ? 'text-white' : 'text-slate-300'
-                          }`}
-                        >
-                          {team.score}
-                        </p>
-                        <p className="text-[10px] text-slate-400">
-                          {team.overs}
-                        </p>
+                        <div className="shrink-0 text-right font-mono tabular-nums-strict">
+                          <p
+                            className={`text-sm font-bold ${
+                              team.winner ? 'text-white' : 'text-slate-300'
+                            }`}
+                          >
+                            {team.score}
+                          </p>
+                          <p className="text-[10px] text-slate-400">
+                            {team.overs}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+
+                  <LastFiveResultsPanel
+                    teamAShort={match.teams[0].shortName}
+                    teamBShort={match.teams[1].shortName}
+                  />
+
+                  <PlayerOfMatchPanel potm={match.playerOfMatch} />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
@@ -718,7 +884,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'upcoming' && (
-        <div className="flex max-w-4xl flex-col gap-3.5">
+        <div className="flex w-full flex-col gap-3.5">
           {filteredUpcoming.map((match) => {
             const ballMeta = BALL_META[match.ballType];
             const catMeta = CATEGORY_BADGE[match.category];
@@ -726,7 +892,7 @@ export function MatchListPage({
             return (
               <article
                 key={match.id}
-                className="glass-card flex flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
+                className="glass-card flex w-full flex-col gap-3.5 rounded-2xl p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -757,32 +923,48 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-stadium-border/80 bg-stadium-deep/55 px-3.5 py-3.5">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <span
-                      className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[0].shortName)}`}
-                    >
-                      {match.teams[0].shortName}
+                {/* 3-Zone Full-Width Upcoming Row: Teams | H2H Last 5 | Pre-Match Win % */}
+                <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(250px,1fr)_minmax(240px,0.95fr)] lg:items-stretch">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-stadium-border/80 bg-stadium-deep/55 px-3.5 py-3.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <span
+                        className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[0].shortName)}`}
+                      >
+                        {match.teams[0].shortName}
+                      </span>
+                      <span className="truncate font-display text-sm font-bold text-white sm:text-base">
+                        {match.teams[0].name}
+                      </span>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-[11px] font-bold tracking-widest text-slate-500 uppercase">
+                      VS
                     </span>
-                    <span className="truncate font-display text-sm font-bold text-white sm:text-base">
-                      {match.teams[0].name}
-                    </span>
+
+                    <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+                      <span className="truncate text-right font-display text-sm font-bold text-white sm:text-base">
+                        {match.teams[1].name}
+                      </span>
+                      <span
+                        className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[1].shortName)}`}
+                      >
+                        {match.teams[1].shortName}
+                      </span>
+                    </div>
                   </div>
 
-                  <span className="shrink-0 font-mono text-[11px] font-bold tracking-widest text-slate-500 uppercase">
-                    VS
-                  </span>
+                  <LastFiveResultsPanel
+                    teamAShort={match.teams[0].shortName}
+                    teamBShort={match.teams[1].shortName}
+                  />
 
-                  <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
-                    <span className="truncate text-right font-display text-sm font-bold text-white sm:text-base">
-                      {match.teams[1].name}
-                    </span>
-                    <span
-                      className={`inline-flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[11px] font-bold text-white shadow-sm ${teamGradient(match.teams[1].shortName)}`}
-                    >
-                      {match.teams[1].shortName}
-                    </span>
-                  </div>
+                  <WinProbabilityPanel
+                    teamAShort={match.teams[0].shortName}
+                    teamBShort={match.teams[1].shortName}
+                    pctA={match.winProbability[0]}
+                    pctB={match.winProbability[1]}
+                    label="Pre-Match"
+                  />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stadium-border/70 pt-3">
@@ -801,7 +983,7 @@ export function MatchListPage({
       )}
 
       {primaryTab === 'leagues' && (
-        <div className="flex max-w-4xl flex-col gap-3.5">
+        <div className="flex w-full flex-col gap-3.5">
           {filteredLeagues.map((league) => {
             const ballMeta = BALL_META[league.ballType];
             const catMeta = CATEGORY_BADGE[league.category];
@@ -836,8 +1018,8 @@ export function MatchListPage({
                   />
                 </div>
 
-                <div className="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div className="min-w-0 md:max-w-[44%]">
+                <div className="grid w-full grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:items-center">
+                  <div className="min-w-0">
                     <h2 className="font-display text-base font-bold leading-snug text-white sm:text-lg">
                       {league.name}
                     </h2>
