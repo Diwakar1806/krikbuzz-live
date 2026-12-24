@@ -23,6 +23,8 @@ import {
   containsExternalPlayerMention,
 } from '../utils/matchStats.js';
 import { moderateMessage } from '../services/moderation.js';
+import { LEAGUE_RULE_CATEGORIES, LEAGUE_RULES } from '../data/leagueRules.js';
+import { buildRulesFallbackAnswer } from '../routes/rules.js';
 
 function createFixtureMatch(overrides = {}) {
   return {
@@ -897,5 +899,55 @@ describe('services/moderation.js (Layer 1 offline)', () => {
       assert.equal(verdict.allowed, false, `should block: ${JSON.stringify(text)}`);
       assert.ok(verdict.reason.length > 0);
     }
+  });
+});
+
+describe('data/leagueRules.js & routes/rules.js (offline)', () => {
+  it('includes all key categories and requested tournaments', () => {
+    assert.ok(LEAGUE_RULE_CATEGORIES.length >= 12);
+    assert.equal(LEAGUE_RULES.length, 32);
+
+    const names = new Set(LEAGUE_RULES.map((lg) => lg.name));
+    const requiredNames = [
+      'One Day International (ODI)',
+      'Ranji Trophy',
+      'Col. C.K. Nayudu Trophy',
+      'Vijay Merchant Trophy',
+      'Vizzy Trophy',
+      "Women's U15 One Day Trophy",
+      'Indian Premier League (IPL)',
+      "Women's Premier League (WPL)",
+    ];
+    for (const reqName of requiredNames) {
+      assert.equal(names.has(reqName), true, `missing required league: ${reqName}`);
+    }
+
+    const categoryIds = new Set(LEAGUE_RULE_CATEGORIES.map((c) => c.id));
+    for (const lg of LEAGUE_RULES) {
+      assert.equal(categoryIds.has(lg.category), true, `invalid category for ${lg.id}`);
+      assert.ok(['men', 'women', 'both'].includes(lg.gender));
+      assert.ok(['red', 'white', 'pink'].includes(lg.ballType));
+      assert.ok(lg.keyRules.length >= 4 && lg.keyRules.length <= 5, `keyRules count for ${lg.id}`);
+    }
+  });
+
+  it('buildRulesFallbackAnswer answers IPL Impact Player, C.K. Nayudu toss, and refuses off-topic prompts', () => {
+    const iplAnswer = buildRulesFallbackAnswer('What is the Impact Player rule in IPL?');
+    assert.match(iplAnswer, /Indian Premier League \(IPL\)/i);
+    assert.match(iplAnswer, /Impact Player/i);
+    assert.match(iplAnswer, /5 named substitutes/i);
+
+    const ckLeague = LEAGUE_RULES.find((lg) => lg.id === 'ck-nayudu-trophy');
+    assert.ok(ckLeague);
+    const ckAnswerByQuery = buildRulesFallbackAnswer('How does toss work in C.K. Nayudu Trophy?');
+    assert.match(ckAnswerByQuery, /C\.K\. Nayudu/i);
+    assert.match(ckAnswerByQuery, /no toss|visiting team/i);
+
+    const ckAnswerSelected = buildRulesFallbackAnswer('How does toss work?', ckLeague);
+    assert.match(ckAnswerSelected, /no toss|visiting team/i);
+
+    const offTopic = buildRulesFallbackAnswer('What is the recipe for pasta?');
+    assert.match(offTopic, /only help with cricket rules/i);
+    assert.doesNotMatch(offTopic, /boil|sauce|garlic/i);
   });
 });
