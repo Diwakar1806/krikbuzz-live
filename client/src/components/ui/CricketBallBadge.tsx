@@ -6,14 +6,16 @@ export type CricketBallVariant = BallType | 'tricolor';
 interface CricketBallBadgeProps {
   size?: 'sm' | 'md' | 'lg';
   spinning?: boolean;
+  animated?: boolean;
   burst?: 'none' | 'four' | 'six' | 'wicket';
   variant?: CricketBallVariant;
   title?: string;
   ariaLabel?: string;
+  className?: string;
 }
 
 const SIZE_MAP: Record<'sm' | 'md' | 'lg', { box: string; svg: string }> = {
-  sm: { box: 'h-9 w-9', svg: 'h-6 w-6' },
+  sm: { box: 'h-9 w-9', svg: 'h-7 w-7' },
   md: { box: 'h-12 w-12', svg: 'h-8 w-8' },
   lg: { box: 'h-16 w-16', svg: 'h-11 w-11' },
 };
@@ -69,22 +71,31 @@ const LEATHER_PALETTE: Record<
 export function CricketBallBadge({
   size = 'md',
   spinning = true,
+  animated = false,
   burst = 'none',
   variant = 'white',
   title,
   ariaLabel,
+  className = '',
 }: CricketBallBadgeProps) {
   // Sanitize useId() so multiple ball badges on one page never collide on SVG <defs> IDs
   const uid = useId().replace(/:/g, '');
   const sphereGradId = `${uid}-sphere`;
+  const redGradId = `${uid}-red`;
+  const pinkGradId = `${uid}-pink`;
+  const whiteGradId = `${uid}-white`;
+  const glossGradId = `${uid}-gloss`;
   const shadeGradId = `${uid}-shade`;
   const clipId = `${uid}-clip`;
   const dimensions = SIZE_MAP[size];
   const isAccessible = Boolean(ariaLabel);
+  const useLogoRing = variant === 'tricolor' && animated && burst === 'none';
 
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-stadium-elevated/90 transition-shadow duration-300 ${dimensions.box} ${HALO_CLASS[burst]}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-stadium-deep/90 transition-shadow duration-300 ${dimensions.box} ${
+        useLogoRing ? 'kb-logo-ring border border-white/10' : HALO_CLASS[burst]
+      } ${className}`}
       title={title}
       role={isAccessible ? 'img' : undefined}
       aria-label={isAccessible ? ariaLabel : undefined}
@@ -103,7 +114,11 @@ export function CricketBallBadge({
       )}
       <svg
         viewBox="0 0 64 64"
-        className={`relative ${dimensions.svg} ${spinning ? 'animate-seam-spin' : ''}`}
+        className={`relative ${dimensions.svg} ${
+          variant !== 'tricolor' && (animated || spinning)
+            ? 'animate-seam-spin'
+            : ''
+        }`}
       >
         {variant === 'tricolor' ? (
           <>
@@ -111,37 +126,161 @@ export function CricketBallBadge({
               <clipPath id={clipId}>
                 <circle cx="32" cy="32" r="27" />
               </clipPath>
-              <radialGradient id={shadeGradId} cx="30%" cy="26%" r="76%">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
-                <stop offset="52%" stopColor="#ffffff" stopOpacity="0" />
-                <stop offset="100%" stopColor="#020617" stopOpacity="0.48" />
+              <linearGradient id={redGradId} x1="10%" y1="5%" x2="85%" y2="95%">
+                <stop offset="0%" stopColor="#ef4444" />
+                <stop offset="55%" stopColor="#dc2626" />
+                <stop offset="100%" stopColor="#991b1b" />
+              </linearGradient>
+              <linearGradient id={pinkGradId} x1="0%" y1="80%" x2="100%" y2="20%">
+                <stop offset="0%" stopColor="#be185d" />
+                <stop offset="48%" stopColor="#ff2e88" />
+                <stop offset="100%" stopColor="#fb7185" />
+              </linearGradient>
+              <linearGradient id={whiteGradId} x1="20%" y1="20%" x2="90%" y2="95%">
+                <stop offset="0%" stopColor="#ffffff" />
+                <stop offset="60%" stopColor="#e2e8f0" />
+                <stop offset="100%" stopColor="#cbd5e1" />
+              </linearGradient>
+              <radialGradient id={glossGradId} cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.62" />
+                <stop offset="55%" stopColor="#ffffff" stopOpacity="0.16" />
+                <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+              </radialGradient>
+              <radialGradient id={shadeGradId} cx="34%" cy="28%" r="74%">
+                <stop offset="0%" stopColor="#020617" stopOpacity="0" />
+                <stop offset="62%" stopColor="#020617" stopOpacity="0" />
+                <stop offset="86%" stopColor="#020617" stopOpacity="0.28" />
+                <stop offset="100%" stopColor="#020617" stopOpacity="0.62" />
               </radialGradient>
             </defs>
+
             <g clipPath={`url(#${clipId})`}>
-              {/* Balanced 1/3 each at center: Red (Test), White (ODI/T20), Pink (Day-Night Test) */}
-              <polygon points="0,0 27,0 21,64 0,64" fill="#dc2626" />
-              <polygon points="26,0 44,0 38,64 20,64" fill="#f8fafc" />
-              <polygon points="43,0 64,0 64,64 37,64" fill="#ec4899" />
-              <path
-                d="M26 0 L20 64 M44 0 L38 64"
-                fill="none"
-                stroke="#1e293b"
-                strokeWidth="3"
-                strokeDasharray="4.5 3"
-                strokeLinecap="round"
-              />
-              <circle cx="32" cy="32" r="27" fill={`url(#${shadeGradId})`} />
+              {/* Rotating leather group fills exact 0..64 bounds so fill-box rotates cleanly around (32, 32) */}
+              <g className={animated ? 'kb-ball-spin' : undefined}>
+                {/* 1. Top-left glossy crimson dome */}
+                <rect x="0" y="0" width="64" height="64" fill={`url(#${redGradId})`} />
+
+                {/* 2. Bottom-right pearl-white section */}
+                <path
+                  d="M 0 57 Q 28 41 64 23 L 64 64 L 0 64 Z"
+                  fill={`url(#${whiteGradId})`}
+                />
+
+                {/* 3. Sweeping middle floodlight-pink diagonal band */}
+                <path
+                  d="M 0 43 Q 26 26 64 9 L 64 25 Q 28 41 0 57 Z"
+                  fill={`url(#${pinkGradId})`}
+                />
+
+                {/* Crisp thin white/blush separator lines & tapered upper highlight */}
+                <path
+                  d="M 0 43 Q 26 26 64 9"
+                  fill="none"
+                  stroke="#fff1f2"
+                  strokeWidth="1.25"
+                  opacity="0.92"
+                />
+                <path
+                  d="M 16 30.5 Q 32 20 46 13.8 Q 33 22 18 32 Z"
+                  fill="#ffe4e6"
+                  opacity="0.92"
+                />
+                <path
+                  d="M 0 57 Q 28 41 64 23.5"
+                  fill="none"
+                  stroke="#fce7f3"
+                  strokeWidth="1.2"
+                  opacity="0.92"
+                />
+
+                {/* Prominent curved right-third crimson raised seam + 4 cream-gold stitch rows */}
+                <path
+                  d="M 33.2 0 Q 59.2 32 33.2 64"
+                  fill="none"
+                  stroke="#450a0a"
+                  strokeWidth="9.5"
+                  opacity="0.45"
+                />
+                <path
+                  d="M 34 0 Q 60 32 34 64"
+                  fill="none"
+                  stroke="#b91c1c"
+                  strokeWidth="8"
+                />
+                <path
+                  d="M 34 0 Q 60 32 34 64"
+                  fill="none"
+                  stroke="#ef4444"
+                  strokeWidth="5.2"
+                  opacity="0.28"
+                />
+                <path
+                  d="M 34 0 Q 60 32 34 64"
+                  fill="none"
+                  stroke="#7f1d1d"
+                  strokeWidth="1.15"
+                  opacity="0.72"
+                />
+                <path
+                  d="M 30.9 0 Q 56.9 32 30.9 64"
+                  fill="none"
+                  stroke="#fde68a"
+                  strokeWidth="1.05"
+                  strokeDasharray="2.2 1.8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 32.55 0 Q 58.55 32 32.55 64"
+                  fill="none"
+                  stroke="#fef3c7"
+                  strokeWidth="1.2"
+                  strokeDasharray="2.4 1.7"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 35.45 0 Q 61.45 32 35.45 64"
+                  fill="none"
+                  stroke="#fef3c7"
+                  strokeWidth="1.2"
+                  strokeDasharray="2.4 1.7"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M 37.1 0 Q 63.1 32 37.1 64"
+                  fill="none"
+                  stroke="#fde68a"
+                  strokeWidth="1.05"
+                  strokeDasharray="2.2 1.8"
+                  strokeLinecap="round"
+                />
+              </g>
+
+              {/* Stationary 3D lighting layer keeps sphere grounded during spin */}
+              <g>
+                <g className={animated ? 'kb-ball-sheen' : undefined}>
+                  <ellipse
+                    cx="22"
+                    cy="18"
+                    rx="14"
+                    ry="9.5"
+                    transform="rotate(-28 22 18)"
+                    fill={`url(#${glossGradId})`}
+                  />
+                </g>
+                <circle cx="32" cy="32" r="27" fill={`url(#${shadeGradId})`} />
+              </g>
             </g>
+
+            {/* Crisp rim keeps white bottom-right edge sharp on dark backgrounds */}
             <circle
               cx="32"
               cy="32"
               r="27"
               fill="none"
               stroke="#e2e8f0"
-              strokeWidth="1.2"
-              opacity="0.4"
+              strokeWidth="1"
+              opacity="0.42"
             />
-            <circle cx="22" cy="19" r="5" fill="#ffffff" opacity="0.26" />
           </>
         ) : (
           (() => {

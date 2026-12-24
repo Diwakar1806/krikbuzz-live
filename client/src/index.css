@@ -202,6 +202,41 @@
   }
 }
 
+@keyframes kb-ball-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes kb-ball-sheen {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(1.5px, 1px, 0) scale(1.06);
+  }
+}
+
+@keyframes kb-logo-ring {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(45, 212, 191, 0.45),
+      0 0 16px rgba(14, 165, 233, 0.28);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgba(244, 63, 94, 0.55),
+      0 0 20px rgba(236, 72, 153, 0.36);
+  }
+}
+
 .animate-seam-spin {
   animation: seam-spin 9s linear infinite;
 }
@@ -242,6 +277,26 @@
   animation: shiny-sheen 3.6s linear infinite;
 }
 
+.kb-ball-spin {
+  animation: kb-ball-spin 9s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.group:hover .kb-ball-spin {
+  animation-duration: 2.4s;
+}
+
+.kb-ball-sheen {
+  animation: kb-ball-sheen 4.5s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.kb-logo-ring {
+  animation: kb-logo-ring 6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html,
   body,
@@ -256,7 +311,10 @@
   .animate-shimmer,
   .animate-aurora-a,
   .animate-aurora-b,
-  .animate-shiny-sheen {
+  .animate-shiny-sheen,
+  .kb-ball-spin,
+  .kb-ball-sheen,
+  .kb-logo-ring {
     animation: none !important;
   }
 }
