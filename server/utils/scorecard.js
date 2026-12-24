@@ -109,6 +109,38 @@ export function serializeBall(ballDoc) {
   };
 }
 
+const VALID_BALL_TYPES = new Set(['red', 'white', 'pink']);
+
+/**
+ * Resolve cricket ball color ('red' | 'white' | 'pink') from an explicit match.ballType
+ * override or match.format / isDayNight metadata so legacy MongoDB docs work cleanly.
+ */
+export function resolveMatchBallType(match) {
+  if (typeof match?.ballType === 'string') {
+    const explicit = match.ballType.trim().toLowerCase();
+    if (VALID_BALL_TYPES.has(explicit)) {
+      return explicit;
+    }
+  }
+
+  const format = typeof match?.format === 'string' ? match.format.toLowerCase() : '';
+  if (format.includes('pink')) {
+    return 'pink';
+  }
+
+  const isDayNight =
+    match?.isDayNight === true ||
+    format.includes('day-night') ||
+    format.includes('day/night') ||
+    /\bd\/n\b/.test(format);
+
+  if (format.includes('test')) {
+    return isDayNight ? 'pink' : 'red';
+  }
+
+  return 'white';
+}
+
 /**
  * Build a clean API/WebSocket summary view of a Match document.
  */
@@ -164,6 +196,7 @@ export function computeMatchSummary(matchDoc) {
     id: matchDoc.id,
     title: matchDoc.title,
     format: matchDoc.format,
+    ballType: resolveMatchBallType(matchDoc),
     oversPerInnings: matchDoc.oversPerInnings,
     status: matchDoc.status,
     cycle: matchDoc.cycle,

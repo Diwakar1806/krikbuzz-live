@@ -144,7 +144,11 @@ export function AppShell({
       <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/85 backdrop-blur-md">
         <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:px-5 lg:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <CricketBallBadge size="sm" spinning={connectionState === 'live'} />
+            <CricketBallBadge
+              size="sm"
+              spinning={connectionState === 'live'}
+              variant="tricolor"
+            />
             <div className="flex min-w-0 items-center gap-2">
               <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
                 Krikbuzz

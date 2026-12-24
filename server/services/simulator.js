@@ -227,6 +227,7 @@ export async function ensureDemoMatch() {
       id: DEMO_MATCH_ID,
       title: 'Mumbai Mavericks vs Chennai Chargers',
       format: 'T20',
+      ballType: 'white',
       oversPerInnings: 20,
       status: 'live',
       cycle: 1,

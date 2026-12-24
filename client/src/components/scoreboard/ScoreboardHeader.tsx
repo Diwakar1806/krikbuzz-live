@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CircleDot, Flame, ShieldCheck, Target, Trophy } from 'lucide-react';
 import { formatRunRate, getTeamAccent } from '../../lib/format';
-import type { InningsSummary, MatchSummary } from '../../types/cricket';
+import type { BallType, InningsSummary, MatchSummary } from '../../types/cricket';
 import { AuroraBackdrop } from '../ui/AuroraBackdrop';
 import { CountUp } from '../ui/CountUp';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
@@ -20,6 +20,32 @@ function findTeamInnings(
 ): InningsSummary | null {
   return innings.find((inn) => inn.battingTeam === teamName) ?? null;
 }
+
+function deriveBallType(match: MatchSummary): BallType {
+  if (
+    match.ballType === 'red' ||
+    match.ballType === 'white' ||
+    match.ballType === 'pink'
+  ) {
+    return match.ballType;
+  }
+  const fmt = match.format.toLowerCase();
+  if (fmt.includes('pink')) return 'pink';
+  if (fmt.includes('test')) {
+    return fmt.includes('day-night') ||
+      fmt.includes('day/night') ||
+      /\bd\/n\b/.test(fmt)
+      ? 'pink'
+      : 'red';
+  }
+  return 'white';
+}
+
+const BALL_TYPE_LABEL: Record<BallType, string> = {
+  white: 'White Ball',
+  red: 'Red Ball',
+  pink: 'Pink Ball',
+};
 
 export function ScoreboardHeader({
   match,
@@ -117,6 +143,8 @@ export function ScoreboardHeader({
   const strikerLabel = match.striker ? `${match.striker}*` : 'Between overs';
   const nonStrikerLabel = match.nonStriker || 'Setting crease';
   const bowlerLabel = match.bowler || 'Between overs';
+  const ballType = deriveBallType(match);
+  const ballTitle = `${BALL_TYPE_LABEL[ballType]} · ${match.format}`;
 
   return (
     <section
@@ -282,6 +310,9 @@ export function ScoreboardHeader({
                 size="md"
                 spinning={match.status === 'live'}
                 burst={latestBurst}
+                variant={ballType}
+                title={ballTitle}
+                ariaLabel={ballTitle}
               />
             </div>
           </div>

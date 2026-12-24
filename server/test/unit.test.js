@@ -4,6 +4,7 @@ import {
   formatOvers,
   calcRunRate,
   computeInningsScore,
+  resolveMatchBallType,
 } from '../utils/scorecard.js';
 import {
   BUCKETS,
@@ -348,6 +349,17 @@ describe('utils/scorecard.js', () => {
       runRate: 24,
       extras: { wides: 1, noballs: 1, total: 2 },
     });
+  });
+
+  it('resolveMatchBallType handles explicit overrides and format/day-night derivation', () => {
+    assert.equal(resolveMatchBallType({ format: 'T20', ballType: 'pink' }), 'pink');
+    assert.equal(resolveMatchBallType({ format: 'T20', ballType: 'red' }), 'red');
+    assert.equal(resolveMatchBallType({ format: 'T20' }), 'white');
+    assert.equal(resolveMatchBallType({ format: 'ODI' }), 'white');
+    assert.equal(resolveMatchBallType({ format: 'Test' }), 'red');
+    assert.equal(resolveMatchBallType({ format: 'Day-Night Test' }), 'pink');
+    assert.equal(resolveMatchBallType({ format: 'Test', isDayNight: true }), 'pink');
+    assert.equal(resolveMatchBallType({}), 'white');
   });
 });
 
