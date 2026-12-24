@@ -444,6 +444,13 @@ export function getClientCount(matchId) {
   return count;
 }
 
+/**
+ * Alias returning active open WebSocket viewers in a match room (used by multi-match simulator).
+ */
+export function getRoomSize(matchId) {
+  return getClientCount(matchId);
+}
+
 export function shutdownWsHub() {
   clearHeartbeat();
   rooms.clear();

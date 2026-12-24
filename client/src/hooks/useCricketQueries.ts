@@ -40,10 +40,13 @@ export function useHealthQuery() {
   });
 }
 
-export function useMatchesQuery() {
+export function useMatchesQuery(options?: {
+  refetchInterval?: number | false;
+}) {
   return useQuery({
     queryKey: queryKeys.matches,
     queryFn: async () => (await fetchMatches()).matches,
+    refetchInterval: options?.refetchInterval ?? false,
   });
 }
 

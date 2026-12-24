@@ -18,6 +18,8 @@ import { ConnectionPill } from '../ui/ConnectionPill';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 
 interface AppShellProps {
+  viewMode?: 'hub' | 'match';
+  onGoHome?: () => void;
   activeTab: AppTab;
   onTabChange: (tab: AppTab) => void;
   onPrefetchTab?: (tab: AppTab) => void;
@@ -30,7 +32,7 @@ interface AppShellProps {
   isDesktop: boolean;
   chatRailOpen: boolean;
   onOpenChatRail: () => void;
-  topContent: ReactNode;
+  topContent?: ReactNode;
   rightRail?: ReactNode;
   children: ReactNode;
 }
@@ -93,6 +95,8 @@ const ALL_TABS: NavItem[] = [
 ];
 
 export function AppShell({
+  viewMode = 'match',
+  onGoHome,
   activeTab,
   onTabChange,
   onPrefetchTab,
@@ -112,6 +116,7 @@ export function AppShell({
   const { user, isAuthenticated, isAdmin, isBootstrapping, openAuthModal, logout } =
     useAuth();
   const tabRefs = useRef<Partial<Record<AppTab, HTMLButtonElement | null>>>({});
+  const isHub = viewMode === 'hub';
 
   // Desktop docks Live Chat in the right rail, keeping the horizontal bar focused on 4 match tabs
   const visibleTabs = isDesktop
@@ -157,53 +162,82 @@ export function AppShell({
       {/* Sticky Top Utility Bar */}
       <header className="sticky top-0 z-40 border-b border-stadium-border/80 bg-stadium-base/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-5">
-          <div className="group flex min-w-0 items-center gap-2.5">
-            <CricketBallBadge
-              size="sm"
-              variant="tricolor"
-              animated
-              title="Krikbuzz Live — Red, White & Pink Ball Cricket"
-            />
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
-                Krikbuzz
-              </span>
-              <span className="rounded-md bg-neon-emerald/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-emerald-bright ring-1 ring-neon-emerald/40">
-                LIVE
-              </span>
+          {onGoHome ? (
+            <button
+              type="button"
+              onClick={onGoHome}
+              aria-label="Back to all live matches"
+              title="All Matches"
+              className="group flex min-w-0 items-center gap-2.5 rounded-xl pr-2 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright"
+            >
+              <CricketBallBadge
+                size="sm"
+                variant="tricolor"
+                animated
+                title="Krikbuzz Live — Red, White & Pink Ball Cricket"
+              />
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+                  Krikbuzz
+                </span>
+                <span className="rounded-md bg-neon-emerald/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-emerald-bright ring-1 ring-neon-emerald/40">
+                  LIVE
+                </span>
+              </div>
+            </button>
+          ) : (
+            <div className="group flex min-w-0 items-center gap-2.5">
+              <CricketBallBadge
+                size="sm"
+                variant="tricolor"
+                animated
+                title="Krikbuzz Live — Red, White & Pink Ball Cricket"
+              />
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+                  Krikbuzz
+                </span>
+                <span className="rounded-md bg-neon-emerald/15 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-neon-emerald-bright ring-1 ring-neon-emerald/40">
+                  LIVE
+                </span>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="sm:hidden">
-              <ConnectionPill
-                state={connectionState}
-                replayedCount={replayedCount}
-                reconnectAttempt={reconnectAttempt}
-                onReconnect={onReconnect}
-                compact
-              />
-            </div>
-            <div className="hidden sm:block">
-              <ConnectionPill
-                state={connectionState}
-                replayedCount={replayedCount}
-                reconnectAttempt={reconnectAttempt}
-                onReconnect={onReconnect}
-              />
-            </div>
+            {!isHub && (
+              <>
+                <div className="sm:hidden">
+                  <ConnectionPill
+                    state={connectionState}
+                    replayedCount={replayedCount}
+                    reconnectAttempt={reconnectAttempt}
+                    onReconnect={onReconnect}
+                    compact
+                  />
+                </div>
+                <div className="hidden sm:block">
+                  <ConnectionPill
+                    state={connectionState}
+                    replayedCount={replayedCount}
+                    reconnectAttempt={reconnectAttempt}
+                    onReconnect={onReconnect}
+                  />
+                </div>
 
-            {!chatRailOpen && (
-              <button
-                type="button"
-                onClick={onOpenChatRail}
-                onMouseEnter={() => onPrefetchTab?.('chat')}
-                onFocus={() => onPrefetchTab?.('chat')}
-                className="hidden h-8 items-center gap-1.5 rounded-lg border border-neon-emerald/40 bg-neon-emerald/12 px-3 text-xs font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/22 lg:inline-flex"
-              >
-                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Show Chat</span>
-              </button>
+                {!chatRailOpen && (
+                  <button
+                    type="button"
+                    onClick={onOpenChatRail}
+                    onMouseEnter={() => onPrefetchTab?.('chat')}
+                    onFocus={() => onPrefetchTab?.('chat')}
+                    className="hidden h-8 items-center gap-1.5 rounded-lg border border-neon-emerald/40 bg-neon-emerald/12 px-3 text-xs font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/22 lg:inline-flex"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Show Chat</span>
+                  </button>
+                )}
+              </>
             )}
 
             {isBootstrapping ? (
@@ -264,7 +298,7 @@ export function AppShell({
       </header>
 
       {/* Offline Banner */}
-      {connectionState === 'offline' && (
+      {!isHub && connectionState === 'offline' && (
         <div
           role="status"
           aria-live="polite"
@@ -322,80 +356,90 @@ export function AppShell({
         </div>
       )}
 
-      {/* Wide Two-Column Workspace: Match Center + YouTube Live–Style Right Chat Rail */}
-      <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 px-3 py-4 sm:px-5 lg:gap-5">
+      {isHub ? (
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex min-w-0 flex-1 flex-col gap-4 pb-6 focus:outline-none"
+          className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 lg:py-7 focus:outline-none"
         >
-          {topContent}
-
-          {/* Horizontal Segmented Pill Navigation Bar directly below the Scoreboard */}
-          <div
-            role="tablist"
-            aria-label="Match center sections"
-            onKeyDown={handleTabListKeyDown}
-            className="glass-card no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
-          >
-            {visibleTabs.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  ref={(el) => {
-                    tabRefs.current[item.id] = el;
-                  }}
-                  id={`tab-${item.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`tabpanel-${item.id}`}
-                  tabIndex={isActive ? 0 : -1}
-                  onClick={() => onTabChange(item.id)}
-                  onMouseEnter={() => onPrefetchTab?.(item.id)}
-                  onFocus={() => onPrefetchTab?.(item.id)}
-                  className={`inline-flex min-h-[42px] shrink-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright sm:px-3.5 sm:text-sm ${
-                    isActive
-                      ? item.activeClass
-                      : 'border-transparent text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
-                  }`}
-                >
-                  <Icon
-                    className={`h-4 w-4 shrink-0 ${
-                      isActive ? item.iconActiveClass : 'text-slate-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>{item.label}</span>
-                  <span className="hidden text-[11px] font-normal text-slate-400 xl:inline">
-                    {item.subLabel}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div
-            id={`tabpanel-${currentTab}`}
-            role="tabpanel"
-            aria-labelledby={`tab-${currentTab}`}
-            className="min-w-0"
-          >
-            {children}
-          </div>
+          {children}
         </main>
-
-        {rightRail && (
-          <aside
-            aria-label="Live chat rail"
-            className="sticky top-[4.75rem] hidden h-[calc(100vh-5.75rem)] w-[360px] shrink-0 lg:flex xl:w-[390px]"
+      ) : (
+        /* Wide Two-Column Workspace: Match Center + YouTube Live–Style Right Chat Rail */
+        <div className="mx-auto flex w-full max-w-[1600px] items-start gap-4 px-3 py-4 sm:px-5 lg:gap-5">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex min-w-0 flex-1 flex-col gap-4 pb-6 focus:outline-none"
           >
-            <div className="h-full min-h-0 w-full">{rightRail}</div>
-          </aside>
-        )}
-      </div>
+            {topContent}
+
+            {/* Horizontal Segmented Pill Navigation Bar directly below the Scoreboard */}
+            <div
+              role="tablist"
+              aria-label="Match center sections"
+              onKeyDown={handleTabListKeyDown}
+              className="glass-card no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+            >
+              {visibleTabs.map((item) => {
+                const Icon = item.icon;
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      tabRefs.current[item.id] = el;
+                    }}
+                    id={`tab-${item.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-controls={`tabpanel-${item.id}`}
+                    tabIndex={isActive ? 0 : -1}
+                    onClick={() => onTabChange(item.id)}
+                    onMouseEnter={() => onPrefetchTab?.(item.id)}
+                    onFocus={() => onPrefetchTab?.(item.id)}
+                    className={`inline-flex min-h-[42px] shrink-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright sm:px-3.5 sm:text-sm ${
+                      isActive
+                        ? item.activeClass
+                        : 'border-transparent text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${
+                        isActive ? item.iconActiveClass : 'text-slate-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                    <span className="hidden text-[11px] font-normal text-slate-400 xl:inline">
+                      {item.subLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              id={`tabpanel-${currentTab}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${currentTab}`}
+              className="min-w-0"
+            >
+              {children}
+            </div>
+          </main>
+
+          {rightRail && (
+            <aside
+              aria-label="Live chat rail"
+              className="sticky top-[4.75rem] hidden h-[calc(100vh-5.75rem)] w-[360px] shrink-0 lg:flex xl:w-[390px]"
+            >
+              <div className="h-full min-h-0 w-full">{rightRail}</div>
+            </aside>
+          )}
+        </div>
+      )}
     </div>
   );
 }

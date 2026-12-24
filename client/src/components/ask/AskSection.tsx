@@ -42,9 +42,17 @@ export function AskSection({ matchId, match }: AskSectionProps) {
   const askMutation = useAskMatchMutation(matchId);
   const { secondsLeft, isCoolingDown, startCooldown } = useCooldownTimer();
 
+  const [trackedMatchId, setTrackedMatchId] = useState(matchId);
   const [entries, setEntries] = useState<AskEntry[]>([]);
   const [question, setQuestion] = useState('');
   const threadRef = useRef<HTMLDivElement | null>(null);
+
+  // Reset Q&A history cleanly when switching between matches
+  if (trackedMatchId !== matchId) {
+    setTrackedMatchId(matchId);
+    setEntries([]);
+    setQuestion('');
+  }
 
   const activeInnings = match
     ? match.innings[Math.max(0, match.currentInnings - 1)]

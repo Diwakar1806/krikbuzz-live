@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { AppShell } from './components/layout/AppShell';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
+import { MatchListPage } from './components/matches/MatchListPage';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
   HighlightBanner,
@@ -11,7 +13,6 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { TabSkeleton } from './components/ui/TabSkeleton';
 import { useAuth } from './context/useAuth';
 import { useMatchSocket, type LiveBall } from './hooks/useMatchSocket';
-import { DEFAULT_MATCH_ID } from './lib/env';
 import { getDismissalShort } from './lib/format';
 import {
   LazyAskSection,
@@ -35,14 +36,32 @@ const VALID_TABS: readonly AppTab[] = [
   'ask',
 ];
 
+const MATCH_PATH_REGEX = /^\/match\/([^/]+)\/?$/;
+const MATCH_ID_SAFE_REGEX = /^[a-z0-9_-]{1,40}$/i;
+
 function readTabFromHash(): AppTab {
   if (typeof window === 'undefined') return 'live';
   const raw = window.location.hash.replace(/^#/, '').trim().toLowerCase();
   return VALID_TABS.includes(raw as AppTab) ? (raw as AppTab) : 'live';
 }
 
+function readMatchIdFromPath(): string | null {
+  if (typeof window === 'undefined') return null;
+  const hit = MATCH_PATH_REGEX.exec(window.location.pathname);
+  if (!hit) return null;
+  try {
+    const decoded = decodeURIComponent(hit[1]);
+    return MATCH_ID_SAFE_REGEX.test(decoded) ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function App() {
   const { sessionNotice, clearSessionNotice } = useAuth();
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(() =>
+    readMatchIdFromPath()
+  );
   const [activeTab, setActiveTab] = useState<AppTab>(() => readTabFromHash());
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' && window.matchMedia
@@ -86,6 +105,53 @@ export default function App() {
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
+
+  // Sync pathname (/ vs /match/:matchId) with browser back/forward navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      setSelectedMatchId(readMatchIdFromPath());
+      const next = readTabFromHash();
+      if (isDesktopRef.current && next === 'chat') {
+        setChatRailOpen(true);
+        setActiveTab('live');
+      } else {
+        setActiveTab(next);
+      }
+      setBanner(null);
+      setLatestBurst('none');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const openMatch = useCallback(
+    (matchId: string) => {
+      clearTimers();
+      setBanner(null);
+      setLatestBurst('none');
+      setActiveTab('live');
+      setSelectedMatchId(matchId);
+      if (typeof window !== 'undefined') {
+        const nextUrl = `/match/${encodeURIComponent(matchId)}#live`;
+        window.history.pushState(null, '', nextUrl);
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [clearTimers]
+  );
+
+  const goHome = useCallback(() => {
+    clearTimers();
+    setBanner(null);
+    setLatestBurst('none');
+    setSelectedMatchId(null);
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== '/' || window.location.hash) {
+        window.history.pushState(null, '', '/');
+      }
+      window.scrollTo({ top: 0 });
+    }
+  }, [clearTimers]);
 
   // Sync active tab with URL hash so direct links (#scorecard, #predict, #chat, etc.) work cleanly
   useEffect(() => {
@@ -281,7 +347,7 @@ export default function App() {
     replayedCount,
     reconnectAttempt,
     manualReconnect,
-  } = useMatchSocket(DEFAULT_MATCH_ID, {
+  } = useMatchSocket(selectedMatchId, {
     onLiveBall: handleLiveBall,
     onOverScored: handleOverScored,
     onMatchReset: handleMatchReset,
@@ -291,6 +357,10 @@ export default function App() {
   useEffect(() => {
     matchRef.current = match;
     if (typeof document === 'undefined') return;
+    if (!selectedMatchId) {
+      document.title = 'Krikbuzz Live — Live Matches & Real-Time Cricket';
+      return;
+    }
     const activeInn = match
       ? match.innings[Math.max(0, match.currentInnings - 1)]
       : null;
@@ -299,13 +369,47 @@ export default function App() {
     } else {
       document.title = 'Krikbuzz Live — Real-Time Cricket Match Center';
     }
-  }, [match]);
+  }, [match, selectedMatchId]);
 
   const effectiveTab: AppTab =
     isDesktop && activeTab === 'chat' ? 'live' : activeTab;
 
+  if (!selectedMatchId) {
+    return (
+      <AppShell
+        viewMode="hub"
+        onGoHome={goHome}
+        activeTab={effectiveTab}
+        onTabChange={handleTabChange}
+        onPrefetchTab={preloadTab}
+        connectionState={connectionState}
+        replayedCount={replayedCount}
+        reconnectAttempt={reconnectAttempt}
+        onReconnect={manualReconnect}
+        sessionNotice={sessionNotice}
+        onDismissSessionNotice={clearSessionNotice}
+        isDesktop={isDesktop}
+        chatRailOpen={false}
+        onOpenChatRail={() => {}}
+      >
+        <MatchListPage onSelectMatch={openMatch} />
+      </AppShell>
+    );
+  }
+
   const topContent = (
     <>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={goHome}
+          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-card/75 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>All Matches</span>
+        </button>
+      </div>
+
       <HighlightBanner banner={banner} onDismiss={dismissBanner} />
 
       <ScoreboardHeader
@@ -316,7 +420,7 @@ export default function App() {
       />
 
       <AdminControlBar
-        matchId={DEFAULT_MATCH_ID}
+        matchId={selectedMatchId}
         matchStatus={match?.status ?? null}
       />
     </>
@@ -325,10 +429,10 @@ export default function App() {
   // Mount ChatSection inside the sticky right rail ONLY on desktop when open
   const rightRail =
     isDesktop && chatRailOpen ? (
-      <ErrorBoundary variant="tab" resetKey="chat-rail">
+      <ErrorBoundary variant="tab" resetKey={`chat-rail-${selectedMatchId}`}>
         <Suspense fallback={<TabSkeleton tab="chat" />}>
           <LazyChatSection
-            matchId={DEFAULT_MATCH_ID}
+            matchId={selectedMatchId}
             match={match}
             layout="rail"
             onCloseRail={() => setChatRailOpen(false)}
@@ -339,6 +443,8 @@ export default function App() {
 
   return (
     <AppShell
+      viewMode="match"
+      onGoHome={goHome}
       activeTab={effectiveTab}
       onTabChange={handleTabChange}
       onPrefetchTab={preloadTab}
@@ -356,7 +462,7 @@ export default function App() {
     >
       {effectiveTab === 'live' ? (
         <LiveFeedSection
-          matchId={DEFAULT_MATCH_ID}
+          matchId={selectedMatchId}
           match={match}
           balls={balls}
           lastSeq={lastSeq}
@@ -365,30 +471,30 @@ export default function App() {
       ) : (
         <ErrorBoundary
           variant="tab"
-          resetKey={effectiveTab}
+          resetKey={`${selectedMatchId}-${effectiveTab}`}
           onReturnToLive={() => handleTabChange('live')}
         >
           <Suspense fallback={<TabSkeleton tab={effectiveTab} />}>
             {effectiveTab === 'scorecard' ? (
               <LazyScorecardSection
-                matchId={DEFAULT_MATCH_ID}
+                matchId={selectedMatchId}
                 match={match}
                 balls={balls}
               />
             ) : effectiveTab === 'predict' ? (
               <LazyPredictSection
-                matchId={DEFAULT_MATCH_ID}
+                matchId={selectedMatchId}
                 match={match}
                 balls={balls}
               />
             ) : effectiveTab === 'chat' ? (
               <LazyChatSection
-                matchId={DEFAULT_MATCH_ID}
+                matchId={selectedMatchId}
                 match={match}
                 layout="page"
               />
             ) : (
-              <LazyAskSection matchId={DEFAULT_MATCH_ID} match={match} />
+              <LazyAskSection matchId={selectedMatchId} match={match} />
             )}
           </Suspense>
         </ErrorBoundary>

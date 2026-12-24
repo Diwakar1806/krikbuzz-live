@@ -44,7 +44,10 @@ function getCursorKey(matchId: string): string {
   return `krikbuzz_last_seq_${matchId}`;
 }
 
-function getStoredLastSeq(matchId: string): number {
+function getStoredLastSeq(matchId: string | null): number {
+  if (!matchId) {
+    return 0;
+  }
   try {
     const raw = window.localStorage.getItem(getCursorKey(matchId));
     if (!raw || !/^\d+$/.test(raw)) {
@@ -140,7 +143,7 @@ function appendChatMessage(
 }
 
 export function useMatchSocket(
-  matchId: string,
+  matchId: string | null,
   options: UseMatchSocketOptions = {}
 ): UseMatchSocketResult {
   const [trackedMatchId, setTrackedMatchId] = useState(matchId);
@@ -194,6 +197,9 @@ export function useMatchSocket(
 
   const persistCursor = useCallback(
     (nextSeq: number) => {
+      if (!matchId) {
+        return;
+      }
       lastSeqRef.current = nextSeq;
       setStoredLastSeq(matchId, nextSeq);
       setLastSeq(nextSeq);
@@ -204,7 +210,7 @@ export function useMatchSocket(
   // Hydrate recent deliveries relative to lastSeq (avoids old-cycle `since=0&limit=30` trap)
   const hydrateRecentBalls = useCallback(
     async (targetSeq: number, targetCycle: number | null) => {
-      if (hasHydratedRef.current || targetSeq <= 0) {
+      if (!matchId || hasHydratedRef.current || targetSeq <= 0) {
         return;
       }
 
@@ -263,9 +269,25 @@ export function useMatchSocket(
   );
 
   useEffect(() => {
+    const pendingCommentary = pendingCommentaryRef.current;
+    if (!matchId) {
+      disposedRef.current = true;
+      lastSeqRef.current = 0;
+      ballsRef.current = [];
+      seenSeqsRef.current.clear();
+      pendingCommentary.clear();
+      activeCycleRef.current = null;
+      hasHydratedRef.current = false;
+      replayCountRef.current = 0;
+      reconnectAttemptRef.current = 0;
+      connectRef.current = () => {};
+      clearReconnectTimer();
+      hydrationAbortRef.current?.abort();
+      return;
+    }
+
     disposedRef.current = false;
     const storedSeq = getStoredLastSeq(matchId);
-    const pendingCommentary = pendingCommentaryRef.current;
     lastSeqRef.current = storedSeq;
     ballsRef.current = [];
     seenSeqsRef.current.clear();
@@ -645,11 +667,14 @@ export function useMatchSocket(
   }, [matchId, clearReconnectTimer, hydrateRecentBalls, persistCursor]);
 
   const manualReconnect = useCallback(() => {
+    if (!matchId) {
+      return;
+    }
     reconnectAttemptRef.current = 0;
     setReconnectAttempt(0);
     clearReconnectTimer();
     connectRef.current();
-  }, [clearReconnectTimer]);
+  }, [matchId, clearReconnectTimer]);
 
   return {
     connectionState,

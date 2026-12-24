@@ -6,9 +6,11 @@ import {
   serializeBall,
   computeMatchSummary,
 } from '../utils/scorecard.js';
-import { broadcastBall, broadcastEvent } from './wsHub.js';
+import { buildFallbackCommentary } from '../utils/commentary.js';
+import { broadcastBall, broadcastEvent, getRoomSize } from './wsHub.js';
 
 const DEMO_MATCH_ID = 'demo';
+const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink'];
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
@@ -48,6 +50,99 @@ const DEFAULT_TEAMS = [
       'Ashwin Balasubramanian',
       'Tarun Murugan',
       'Santhosh Kumar',
+    ],
+  },
+];
+
+const EXTRA_MATCH_CONFIGS = [
+  {
+    id: 'test-red',
+    title: 'Delhi Dynamos vs Bengaluru Blazers',
+    format: 'Test',
+    ballType: 'red',
+    oversPerInnings: 20,
+    tossText: 'Delhi Dynamos won the toss and elected to bat',
+    openingBalls: 5,
+    teams: [
+      {
+        name: 'Delhi Dynamos',
+        shortName: 'DD',
+        players: [
+          'Reyansh Kapoor',
+          'Aditya Bansal',
+          'Shaurya Khanna',
+          'Kunal Grover',
+          'Naman Sethi',
+          'Rishit Arora',
+          'Yashwant Chauhan',
+          'Tushar Malik',
+          'Dhruv Tyagi',
+          'Mayank Saini',
+          'Gaurav Tomar',
+        ],
+      },
+      {
+        name: 'Bengaluru Blazers',
+        shortName: 'BB',
+        players: [
+          'Prateek Gowda',
+          'Rohan Hegde',
+          'Nikhil Shetty',
+          'Sagar Bhat',
+          'Darshan Gowda',
+          'Chetan Kulkarni',
+          'Vinay Rao',
+          'Pavan Kumar',
+          'Shreyas Pai',
+          'Abhishek Nayak',
+          'Harish Kamath',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'dn-test-pink',
+    title: 'Kolkata Kings vs Hyderabad Hawks',
+    format: 'Day-Night Test',
+    ballType: 'pink',
+    oversPerInnings: 20,
+    tossText: 'Kolkata Kings won the toss and elected to bat under lights',
+    openingBalls: 4,
+    teams: [
+      {
+        name: 'Kolkata Kings',
+        shortName: 'KK',
+        players: [
+          'Sourav Banerjee',
+          'Ankit Chatterjee',
+          'Ritam Mukherjee',
+          'Subham Ghosh',
+          'Debjit Sen',
+          'Arijit Bose',
+          'Koushik Roy',
+          'Pritam Das',
+          'Niladri Dutta',
+          'Tanmoy Sarkar',
+          'Suman Mondal',
+        ],
+      },
+      {
+        name: 'Hyderabad Hawks',
+        shortName: 'HH',
+        players: [
+          'Sai Krishna',
+          'Vamsi Reddy',
+          'Naveen Naidu',
+          'Akash Varma',
+          'Harsha Rao',
+          'Teja Chowdary',
+          'Sandeep Raju',
+          'Mahesh Babu',
+          'Kiran Prasad',
+          'Venkat Yadav',
+          'Pramod Sharma',
+        ],
+      },
     ],
   },
 ];
@@ -216,36 +311,88 @@ export function onOverCompleted(handler) {
   }
 }
 
-export async function ensureDemoMatch() {
-  const existing = await Match.findOne({ id: DEMO_MATCH_ID });
-  if (existing) {
-    return existing;
+async function ensureSecondaryMatch(cfg) {
+  let doc = await Match.findOne({ id: cfg.id });
+  let newlySeeded = false;
+
+  if (!doc) {
+    try {
+      doc = await Match.create({
+        id: cfg.id,
+        title: cfg.title,
+        format: cfg.format,
+        ballType: cfg.ballType,
+        oversPerInnings: cfg.oversPerInnings,
+        status: 'live',
+        cycle: 1,
+        currentInnings: 1,
+        target: null,
+        result: '',
+        tossText: cfg.tossText,
+        teams: cfg.teams,
+        innings: createInitialInnings(0),
+        lastSeq: 0,
+        lastBallAt: null,
+      });
+      newlySeeded = true;
+    } catch (err) {
+      if (err?.code === 11000) {
+        doc = await Match.findOne({ id: cfg.id });
+      } else {
+        throw err;
+      }
+    }
   }
 
-  try {
-    return await Match.create({
-      id: DEMO_MATCH_ID,
-      title: 'Mumbai Mavericks vs Chennai Chargers',
-      format: 'T20',
-      ballType: 'white',
-      oversPerInnings: 20,
-      status: 'live',
-      cycle: 1,
-      currentInnings: 1,
-      target: null,
-      result: '',
-      tossText: 'Mumbai Mavericks won the toss and elected to bat',
-      teams: DEFAULT_TEAMS,
-      innings: createInitialInnings(0),
-      lastSeq: 0,
-      lastBallAt: null,
-    });
-  } catch (err) {
-    if (err?.code === 11000) {
-      return Match.findOne({ id: DEMO_MATCH_ID });
+  // Seed opening balls once using deterministic fallback commentary (zero Groq calls)
+  if (newlySeeded && doc && doc.lastSeq === 0 && cfg.openingBalls > 0) {
+    for (let i = 0; i < cfg.openingBalls; i += 1) {
+      await bowlNextBall(cfg.id, { skipListeners: true });
     }
-    throw err;
   }
+
+  return doc;
+}
+
+export async function ensureDemoMatch() {
+  let demoDoc = await Match.findOne({ id: DEMO_MATCH_ID });
+  if (!demoDoc) {
+    try {
+      demoDoc = await Match.create({
+        id: DEMO_MATCH_ID,
+        title: 'Mumbai Mavericks vs Chennai Chargers',
+        format: 'T20',
+        ballType: 'white',
+        oversPerInnings: 20,
+        status: 'live',
+        cycle: 1,
+        currentInnings: 1,
+        target: null,
+        result: '',
+        tossText: 'Mumbai Mavericks won the toss and elected to bat',
+        teams: DEFAULT_TEAMS,
+        innings: createInitialInnings(0),
+        lastSeq: 0,
+        lastBallAt: null,
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        demoDoc = await Match.findOne({ id: DEMO_MATCH_ID });
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  for (const cfg of EXTRA_MATCH_CONFIGS) {
+    try {
+      await ensureSecondaryMatch(cfg);
+    } catch (err) {
+      console.error(`Failed to seed match ${cfg.id}:`, err.message);
+    }
+  }
+
+  return demoDoc;
 }
 
 export async function getMatchSummary(matchId) {
@@ -257,7 +404,10 @@ export async function getMatchSummary(matchId) {
  * Bowl one simulated ball (or reset a completed match into its next cycle).
  * Protected by a per-match mutex to prevent duplicate seq numbers or lost updates.
  */
-export async function bowlNextBall(matchId = DEMO_MATCH_ID, { fromTimer = false } = {}) {
+export async function bowlNextBall(
+  matchId = DEMO_MATCH_ID,
+  { fromTimer = false, skipListeners = false } = {}
+) {
   return withLock(matchId, async () => {
     const match = await Match.findOne({ id: matchId });
     if (!match) {
@@ -414,35 +564,41 @@ export async function bowlNextBall(matchId = DEMO_MATCH_ID, { fromTimer = false 
     // Persist Ball FIRST, then updated Match state.
     // Reconcile lastSeq if a previous partial write left a duplicate seq behind, and retry
     // match.save() once on transient failure so the simulator cannot stall permanently on E11000.
+    const ballPayload = {
+      matchId,
+      cycle: match.cycle,
+      seq,
+      innings: inningsNumber,
+      over,
+      ballInOver,
+      overLabel,
+      batter,
+      nonStriker,
+      bowler,
+      runsOffBat: outcome.runsOffBat,
+      extraRuns: outcome.extraRuns,
+      extraType: outcome.extraType,
+      runs: totalRuns,
+      isLegal: outcome.isLegal,
+      isWicket: outcome.isWicket,
+      dismissalType: outcome.dismissalType,
+      description: outcome.description,
+      commentary: '',
+      commentarySource: null,
+      scoreAfter,
+      overCompleted,
+      inningsCompleted,
+      matchCompleted,
+      timestamp: now,
+    };
+    if (skipListeners) {
+      ballPayload.commentary = buildFallbackCommentary(ballPayload);
+      ballPayload.commentarySource = 'fallback';
+    }
+
     let ballDoc;
     try {
-      ballDoc = await Ball.create({
-        matchId,
-        cycle: match.cycle,
-        seq,
-        innings: inningsNumber,
-        over,
-        ballInOver,
-        overLabel,
-        batter,
-        nonStriker,
-        bowler,
-        runsOffBat: outcome.runsOffBat,
-        extraRuns: outcome.extraRuns,
-        extraType: outcome.extraType,
-        runs: totalRuns,
-        isLegal: outcome.isLegal,
-        isWicket: outcome.isWicket,
-        dismissalType: outcome.dismissalType,
-        description: outcome.description,
-        commentary: '',
-        commentarySource: null,
-        scoreAfter,
-        overCompleted,
-        inningsCompleted,
-        matchCompleted,
-        timestamp: now,
-      });
+      ballDoc = await Ball.create(ballPayload);
     } catch (err) {
       if (err?.code === 11000) {
         const latestBall = await Ball.findOne({ matchId })
@@ -476,20 +632,22 @@ export async function bowlNextBall(matchId = DEMO_MATCH_ID, { fromTimer = false 
     const serializedBall = serializeBall(ballDoc);
     const summary = computeMatchSummary(match);
 
-    broadcastBall(matchId, serializedBall, summary);
+    if (!skipListeners) {
+      broadcastBall(matchId, serializedBall, summary);
 
-    // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed.
-    // Include inningsCompleted / matchCompleted so partial mid-over endings still settle.
-    notifyListeners(ballListeners, { matchId, ball: serializedBall, match: summary });
-    if (overCompleted || inningsCompleted || matchCompleted) {
-      notifyListeners(overListeners, {
-        matchId,
-        cycle: match.cycle,
-        innings: inningsNumber,
-        over,
-        ball: serializedBall,
-        match: summary,
-      });
+      // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed.
+      // Include inningsCompleted / matchCompleted so partial mid-over endings still settle.
+      notifyListeners(ballListeners, { matchId, ball: serializedBall, match: summary });
+      if (overCompleted || inningsCompleted || matchCompleted) {
+        notifyListeners(overListeners, {
+          matchId,
+          cycle: match.cycle,
+          innings: inningsNumber,
+          over,
+          ball: serializedBall,
+          match: summary,
+        });
+      }
     }
 
     return { reset: false, ball: serializedBall, match: summary };
@@ -507,9 +665,18 @@ export function startSimulator() {
     }
     tickInFlight = true;
     try {
-      await bowlNextBall(DEMO_MATCH_ID, { fromTimer: true });
-    } catch (err) {
-      console.error('Simulator tick error:', err.message);
+      // Always tick the primary `demo` match; tick secondary matches only with active viewers
+      const activeIds = [
+        DEMO_MATCH_ID,
+        ...SECONDARY_MATCH_IDS.filter((id) => getRoomSize(id) > 0),
+      ];
+      for (const id of activeIds) {
+        try {
+          await bowlNextBall(id, { fromTimer: true });
+        } catch (err) {
+          console.error(`Simulator tick error (${id}):`, err.message);
+        }
+      }
     } finally {
       tickInFlight = false;
     }

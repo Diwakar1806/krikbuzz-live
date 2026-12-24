@@ -7,10 +7,20 @@ import { bowlNextBall } from '../services/simulator.js';
 
 const router = Router();
 const MAX_LIMIT = 1000;
+const MATCH_ORDER = ['demo', 'test-red', 'dn-test-pink'];
+
+function matchSortRank(id) {
+  const idx = MATCH_ORDER.indexOf(id);
+  return idx === -1 ? MATCH_ORDER.length : idx;
+}
 
 router.get('/', async (req, res) => {
   try {
-    const matches = await Match.find().sort({ id: 1 }).lean();
+    const matches = await Match.find().lean();
+    matches.sort(
+      (a, b) =>
+        matchSortRank(a.id) - matchSortRank(b.id) || a.id.localeCompare(b.id)
+    );
     return res.status(200).json({ matches: matches.map(computeMatchSummary) });
   } catch (err) {
     console.error('GET /api/matches error:', err);
