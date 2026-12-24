@@ -197,6 +197,7 @@ export function computeMatchSummary(matchDoc) {
     title: matchDoc.title,
     format: matchDoc.format,
     ballType: resolveMatchBallType(matchDoc),
+    category: matchDoc.category === 'women' ? 'women' : 'men',
     oversPerInnings: matchDoc.oversPerInnings,
     status: matchDoc.status,
     cycle: matchDoc.cycle,

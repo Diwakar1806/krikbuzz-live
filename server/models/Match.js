@@ -35,6 +35,7 @@ const matchSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     format: { type: String, default: 'T20' },
     ballType: { type: String, enum: ['red', 'white', 'pink'] },
+    category: { type: String, enum: ['men', 'women'], default: 'men' },
     oversPerInnings: { type: Number, default: 20 },
     status: {
       type: String,

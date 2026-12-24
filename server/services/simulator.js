@@ -10,7 +10,7 @@ import { buildFallbackCommentary } from '../utils/commentary.js';
 import { broadcastBall, broadcastEvent, getRoomSize } from './wsHub.js';
 
 const DEMO_MATCH_ID = 'demo';
-const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink'];
+const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink', 'womens-t20'];
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
@@ -105,6 +105,7 @@ const EXTRA_MATCH_CONFIGS = [
     title: 'Kolkata Kings vs Hyderabad Hawks',
     format: 'Day-Night Test',
     ballType: 'pink',
+    category: 'men',
     oversPerInnings: 20,
     tossText: 'Kolkata Kings won the toss and elected to bat under lights',
     openingBalls: 4,
@@ -141,6 +142,52 @@ const EXTRA_MATCH_CONFIGS = [
           'Kiran Prasad',
           'Venkat Yadav',
           'Pramod Sharma',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'womens-t20',
+    title: 'Mumbai Mavericks W vs Bengaluru Blazers W',
+    format: 'T20',
+    ballType: 'white',
+    category: 'women',
+    oversPerInnings: 20,
+    tossText: 'Mumbai Mavericks W won the toss and elected to bat',
+    openingBalls: 4,
+    teams: [
+      {
+        name: 'Mumbai Mavericks W',
+        shortName: 'MMW',
+        players: [
+          'Ananya Deshpande',
+          'Meera Kulkarni',
+          'Ira Joshi',
+          'Kavya Sawant',
+          'Diya Mehta',
+          'Riya Nair',
+          'Nandini Iyer',
+          'Tanvi Patil',
+          'Sanya Malhotra',
+          'Aditi Rao',
+          'Ishita Verma',
+        ],
+      },
+      {
+        name: 'Bengaluru Blazers W',
+        shortName: 'BBW',
+        players: [
+          'Saanvi Gowda',
+          'Aarohi Hegde',
+          'Navya Shetty',
+          'Priya Bhat',
+          'Shruti Kulkarni',
+          'Keerthi Rao',
+          'Rakshitha Kumar',
+          'Divya Pai',
+          'Bhavna Nayak',
+          'Sneha Kamath',
+          'Pooja Reddy',
         ],
       },
     ],
@@ -322,6 +369,7 @@ async function ensureSecondaryMatch(cfg) {
         title: cfg.title,
         format: cfg.format,
         ballType: cfg.ballType,
+        category: cfg.category === 'women' ? 'women' : 'men',
         oversPerInnings: cfg.oversPerInnings,
         status: 'live',
         cycle: 1,
@@ -363,6 +411,7 @@ export async function ensureDemoMatch() {
         title: 'Mumbai Mavericks vs Chennai Chargers',
         format: 'T20',
         ballType: 'white',
+        category: 'men',
         oversPerInnings: 20,
         status: 'live',
         cycle: 1,

@@ -31,6 +31,7 @@ export interface LoginPayload {
 // Match & score contracts (server/utils/scorecard.js)
 export type MatchStatus = 'live' | 'innings_break' | 'completed';
 export type BallType = 'red' | 'white' | 'pink';
+export type MatchCategory = 'men' | 'women';
 
 export interface TeamInfo {
   name: string;
@@ -61,6 +62,7 @@ export interface MatchSummary {
   title: string;
   format: string;
   ballType?: BallType;
+  category?: MatchCategory;
   oversPerInnings: number;
   status: MatchStatus;
   cycle: number;

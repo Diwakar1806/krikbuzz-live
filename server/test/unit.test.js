@@ -5,6 +5,7 @@ import {
   calcRunRate,
   computeInningsScore,
   resolveMatchBallType,
+  computeMatchSummary,
 } from '../utils/scorecard.js';
 import {
   BUCKETS,
@@ -360,6 +361,19 @@ describe('utils/scorecard.js', () => {
     assert.equal(resolveMatchBallType({ format: 'Day-Night Test' }), 'pink');
     assert.equal(resolveMatchBallType({ format: 'Test', isDayNight: true }), 'pink');
     assert.equal(resolveMatchBallType({}), 'white');
+  });
+
+  it('computeMatchSummary defaults category to men and preserves women', () => {
+    const legacySummary = computeMatchSummary(createFixtureMatch());
+    assert.equal(legacySummary.category, 'men');
+
+    const invalidSummary = computeMatchSummary(createFixtureMatch({ category: 'mixed' }));
+    assert.equal(invalidSummary.category, 'men');
+
+    const womenSummary = computeMatchSummary(
+      createFixtureMatch({ id: 'womens-t20', category: 'women' })
+    );
+    assert.equal(womenSummary.category, 'women');
   });
 });
 
