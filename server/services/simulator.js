@@ -5,12 +5,14 @@ import {
   calcRunRate,
   serializeBall,
   computeMatchSummary,
+  resolveMatchDrs,
+  applyDrsOutcome,
 } from '../utils/scorecard.js';
 import { buildFallbackCommentary } from '../utils/commentary.js';
 import { broadcastBall, broadcastEvent, getRoomSize } from './wsHub.js';
 
 const DEMO_MATCH_ID = 'demo';
-const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink', 'womens-t20'];
+const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink', 'womens-t20', 'domestic-t20'];
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
@@ -192,7 +194,73 @@ const EXTRA_MATCH_CONFIGS = [
       },
     ],
   },
+  {
+    id: 'domestic-t20',
+    title: 'Jaipur Jaguars vs Lucknow Lions',
+    format: 'T20',
+    ballType: 'white',
+    category: 'men',
+    drsEnabled: false,
+    oversPerInnings: 20,
+    tossText: 'Jaipur Jaguars won the toss and elected to bat',
+    openingBalls: 4,
+    teams: [
+      {
+        name: 'Jaipur Jaguars',
+        shortName: 'JJ',
+        players: [
+          'Samarth Rathore',
+          'Raghav Shekhawat',
+          'Lakshya Gehlot',
+          'Yuvraj Chouhan',
+          'Anshul Mathur',
+          'Siddhant Joshi',
+          'Ritik Sharma',
+          'Vikas Solanki',
+          'Nitin Bhati',
+          'Prashant Yadav',
+          'Keshav Meena',
+        ],
+      },
+      {
+        name: 'Lucknow Lions',
+        shortName: 'LL',
+        players: [
+          'Aman Srivastava',
+          'Utkarsh Mishra',
+          'Pranav Tiwari',
+          'Harshit Shukla',
+          'Arpit Verma',
+          'Shubham Pandey',
+          'Mayank Tripathi',
+          'Rohit Awasthi',
+          'Aryan Dixit',
+          'Saurabh Dubey',
+          'Vivek Singh',
+        ],
+      },
+    ],
+  },
 ];
+
+function createDefaultDrs(enabled = true) {
+  if (!enabled) {
+    return {
+      enabled: false,
+      maxReviewsPerInnings: 0,
+      battingRemaining: 0,
+      bowlingRemaining: 0,
+      reviews: [],
+    };
+  }
+  return {
+    enabled: true,
+    maxReviewsPerInnings: 2,
+    battingRemaining: 2,
+    bowlingRemaining: 2,
+    reviews: [],
+  };
+}
 
 // Per-match promise mutex so timer ticks and admin simulate calls never interleave
 const locks = new Map();
@@ -379,6 +447,7 @@ async function ensureSecondaryMatch(cfg) {
         tossText: cfg.tossText,
         teams: cfg.teams,
         innings: createInitialInnings(0),
+        drs: createDefaultDrs(cfg.drsEnabled !== false),
         lastSeq: 0,
         lastBallAt: null,
       });
@@ -421,6 +490,7 @@ export async function ensureDemoMatch() {
         tossText: 'Mumbai Mavericks won the toss and elected to bat',
         teams: DEFAULT_TEAMS,
         innings: createInitialInnings(0),
+        drs: createDefaultDrs(true),
         lastSeq: 0,
         lastBallAt: null,
       });
@@ -479,6 +549,10 @@ export async function bowlNextBall(
       match.status = 'live';
     }
 
+    // Normalize DRS subdocument for legacy MongoDB docs created before DRS existed
+    let drsState = resolveMatchDrs(match);
+    let drsChanged = !match.drs;
+
     // Cycle reset: keep lastSeq untouched so existing client replay cursors remain valid
     if (match.status === 'completed') {
       inningsBreakTicks.delete(matchId);
@@ -491,7 +565,9 @@ export async function bowlNextBall(
       const battingTeamName = match.teams[nextBattingIndex]?.name || 'Home';
       match.tossText = `${battingTeamName} won the toss and elected to bat`;
       match.innings = createInitialInnings(nextBattingIndex);
+      match.drs = createDefaultDrs(drsState.enabled);
       match.markModified('innings');
+      match.markModified('drs');
       await match.save();
 
       const summary = computeMatchSummary(match);
@@ -534,6 +610,106 @@ export async function bowlNextBall(
       overLabel = `${formatOvers(inn.legalBalls)} ${suffix}`;
     }
 
+    match.lastSeq += 1;
+    const seq = match.lastSeq;
+    const now = new Date();
+    match.lastBallAt = now;
+
+    // Evaluate DRS BEFORE mutating batter/bowler/innings totals so scorecard stays 100% consistent
+    let drsNote = '';
+    if (drsState.enabled && outcome.isWicket && drsState.battingRemaining > 0 && Math.random() < 0.35) {
+      const appealType = Math.random() < 0.5 ? 'lbw' : 'caught';
+      const isSuccessful = Math.random() < 0.45;
+      const beforeStatement =
+        appealType === 'lbw' ? 'Out — LBW' : 'Out — Caught Behind';
+      const afterStatement = isSuccessful
+        ? appealType === 'lbw'
+          ? 'Overturned — Not Out (Ball-tracking missing leg stump)'
+          : 'Overturned — Not Out (UltraEdge flat line, no edge)'
+        : appealType === 'lbw'
+          ? 'Decision Upheld — Out (Three reds on Hawk-Eye)'
+          : 'Decision Upheld — Out (Clear spike on UltraEdge)';
+
+      if (isSuccessful) {
+        outcome.isWicket = false;
+        outcome.dismissalType = null;
+        outcome.runsOffBat = 0;
+        outcome.description = 'DRS NOT OUT (overturned)';
+        drsNote = `DRS overturn! ${battingTeam.shortName} review successful and retained.`;
+      } else {
+        outcome.dismissalType = appealType;
+        outcome.description = `WICKET (${appealType}) · DRS upheld`;
+        drsNote = `DRS upheld! ${battingTeam.shortName} loses a review.`;
+      }
+
+      drsState = applyDrsOutcome(drsState, {
+        innings: inningsNumber,
+        over,
+        ballInOver,
+        overLabel,
+        seq,
+        batter,
+        bowler,
+        takenByRole: 'batting',
+        takenByTeam: battingTeam.name,
+        takenByShort: battingTeam.shortName,
+        outcome: isSuccessful ? 'successful' : 'unsuccessful',
+        beforeStatement,
+        afterStatement,
+        createdAt: now,
+      }).drs;
+      drsChanged = true;
+    } else if (
+      drsState.enabled &&
+      !outcome.isWicket &&
+      outcome.isLegal &&
+      outcome.extraType === 'none' &&
+      outcome.runsOffBat === 0 &&
+      drsState.bowlingRemaining > 0 &&
+      Math.random() < 0.1
+    ) {
+      const appealType = Math.random() < 0.5 ? 'lbw' : 'caught';
+      const isSuccessful = Math.random() < 0.4;
+      const beforeStatement =
+        appealType === 'lbw' ? 'Not Out — LBW appeal' : 'Not Out — Caught Behind appeal';
+      const afterStatement = isSuccessful
+        ? appealType === 'lbw'
+          ? 'Overturned — Out (Three reds on ball-tracking)'
+          : 'Overturned — Out (UltraEdge spike on glove)'
+        : appealType === 'lbw'
+          ? 'Decision Upheld — Not Out (Impact outside off stump)'
+          : 'Decision Upheld — Not Out (Daylight between bat and ball)';
+
+      if (isSuccessful) {
+        outcome.isWicket = true;
+        outcome.dismissalType = appealType;
+        outcome.runsOffBat = 0;
+        outcome.description = `WICKET (${appealType}) · DRS overturn`;
+        drsNote = `DRS overturn! ${bowlingTeam.shortName} review successful and retained.`;
+      } else {
+        outcome.description = 'dot ball · DRS upheld';
+        drsNote = `DRS upheld! ${bowlingTeam.shortName} loses a review.`;
+      }
+
+      drsState = applyDrsOutcome(drsState, {
+        innings: inningsNumber,
+        over,
+        ballInOver,
+        overLabel,
+        seq,
+        batter,
+        bowler,
+        takenByRole: 'bowling',
+        takenByTeam: bowlingTeam.name,
+        takenByShort: bowlingTeam.shortName,
+        outcome: isSuccessful ? 'successful' : 'unsuccessful',
+        beforeStatement,
+        afterStatement,
+        createdAt: now,
+      }).drs;
+      drsChanged = true;
+    }
+
     const totalRuns = outcome.runsOffBat + outcome.extraRuns;
     inn.runs += totalRuns;
     if (outcome.extraType === 'wide') {
@@ -541,11 +717,6 @@ export async function bowlNextBall(
     } else if (outcome.extraType === 'noball') {
       inn.extras.noballs += outcome.extraRuns;
     }
-
-    match.lastSeq += 1;
-    const seq = match.lastSeq;
-    const now = new Date();
-    match.lastBallAt = now;
 
     if (outcome.isWicket) {
       inn.wickets += 1;
@@ -584,6 +755,15 @@ export async function bowlNextBall(
         match.currentInnings = 2;
         match.status = 'innings_break';
         inningsBreakTicks.set(matchId, INNINGS_BREAK_TICKS);
+        // Reset per-innings DRS quotas while preserving Innings 1 review history
+        if (drsState.enabled) {
+          drsState = {
+            ...drsState,
+            battingRemaining: drsState.maxReviewsPerInnings,
+            bowlingRemaining: drsState.maxReviewsPerInnings,
+          };
+          drsChanged = true;
+        }
       }
     } else if (
       inn.runs >= match.target ||
@@ -641,7 +821,8 @@ export async function bowlNextBall(
       timestamp: now,
     };
     if (skipListeners) {
-      ballPayload.commentary = buildFallbackCommentary(ballPayload);
+      const baseCommentary = buildFallbackCommentary(ballPayload);
+      ballPayload.commentary = drsNote ? `${drsNote} ${baseCommentary}` : baseCommentary;
       ballPayload.commentarySource = 'fallback';
     }
 
@@ -667,6 +848,10 @@ export async function bowlNextBall(
       throw err;
     }
 
+    if (drsChanged) {
+      match.drs = drsState;
+      match.markModified('drs');
+    }
     match.markModified('innings');
     try {
       await match.save();

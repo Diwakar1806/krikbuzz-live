@@ -29,6 +29,39 @@ const inningsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const reviewEventSchema = new mongoose.Schema(
+  {
+    reviewNumber: { type: Number, required: true },
+    innings: { type: Number, enum: [1, 2], required: true },
+    over: { type: Number, required: true },
+    ballInOver: { type: Number, required: true },
+    overLabel: { type: String, required: true },
+    seq: { type: Number, required: true },
+    batter: { type: String, required: true },
+    bowler: { type: String, required: true },
+    takenByRole: { type: String, enum: ['batting', 'bowling'], required: true },
+    takenByTeam: { type: String, required: true },
+    takenByShort: { type: String, required: true },
+    outcome: { type: String, enum: ['successful', 'unsuccessful'], required: true },
+    retained: { type: Boolean, required: true },
+    beforeStatement: { type: String, required: true },
+    afterStatement: { type: String, required: true },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
+const drsSchema = new mongoose.Schema(
+  {
+    enabled: { type: Boolean, default: true },
+    maxReviewsPerInnings: { type: Number, default: 2 },
+    battingRemaining: { type: Number, default: 2 },
+    bowlingRemaining: { type: Number, default: 2 },
+    reviews: { type: [reviewEventSchema], default: [] },
+  },
+  { _id: false }
+);
+
 const matchSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
@@ -50,6 +83,16 @@ const matchSchema = new mongoose.Schema(
     tossText: { type: String, default: '' },
     teams: { type: [teamSchema], required: true, default: [] },
     innings: { type: [inningsSchema], required: true, default: [] },
+    drs: {
+      type: drsSchema,
+      default: () => ({
+        enabled: true,
+        maxReviewsPerInnings: 2,
+        battingRemaining: 2,
+        bowlingRemaining: 2,
+        reviews: [],
+      }),
+    },
     // Strictly increasing integer per matchId across all cycles for replay cursors
     lastSeq: { type: Number, default: 0 },
     lastBallAt: { type: Date, default: null },

@@ -6,6 +6,8 @@ import {
   computeInningsScore,
   resolveMatchBallType,
   computeMatchSummary,
+  resolveMatchDrs,
+  applyDrsOutcome,
 } from '../utils/scorecard.js';
 import {
   BUCKETS,
@@ -374,6 +376,138 @@ describe('utils/scorecard.js', () => {
       createFixtureMatch({ id: 'womens-t20', category: 'women' })
     );
     assert.equal(womenSummary.category, 'women');
+  });
+
+  it('resolveMatchDrs and applyDrsOutcome enforce authentic retain-vs-lose cricket DRS rules', () => {
+    // Legacy doc without drs defaults cleanly to enabled with 2 reviews per side
+    const legacy = resolveMatchDrs({});
+    assert.deepEqual(legacy, {
+      enabled: true,
+      maxReviewsPerInnings: 2,
+      battingRemaining: 2,
+      bowlingRemaining: 2,
+      reviews: [],
+    });
+
+    // Non-DRS match serializes disabled with 0 reviews and never records reviews
+    const disabled = resolveMatchDrs({ drs: { enabled: false } });
+    assert.deepEqual(disabled, {
+      enabled: false,
+      maxReviewsPerInnings: 0,
+      battingRemaining: 0,
+      bowlingRemaining: 0,
+      reviews: [],
+    });
+    const ignored = applyDrsOutcome(disabled, {
+      innings: 1,
+      over: 1,
+      ballInOver: 1,
+      overLabel: '0.1',
+      seq: 1,
+      batter: 'Aarav Sharma',
+      bowler: 'Santhosh Kumar',
+      takenByRole: 'batting',
+      takenByTeam: 'Mumbai Mavericks',
+      takenByShort: 'MM',
+      outcome: 'unsuccessful',
+      beforeStatement: 'Out — LBW',
+      afterStatement: 'Decision Upheld — Out',
+    });
+    assert.equal(ignored.review, null);
+    assert.equal(ignored.drs.enabled, false);
+
+    // Successful batting review retains count (2 -> 2, retained: true)
+    const r1 = applyDrsOutcome(legacy, {
+      innings: 1,
+      over: 2,
+      ballInOver: 4,
+      overLabel: '1.4',
+      seq: 10,
+      batter: 'Aarav Sharma',
+      bowler: 'Santhosh Kumar',
+      takenByRole: 'batting',
+      takenByTeam: 'Mumbai Mavericks',
+      takenByShort: 'MM',
+      outcome: 'successful',
+      beforeStatement: 'Out — LBW',
+      afterStatement: 'Overturned — Not Out (Ball-tracking missing leg stump)',
+    });
+    assert.equal(r1.review.reviewNumber, 1);
+    assert.equal(r1.review.retained, true);
+    assert.equal(r1.drs.battingRemaining, 2);
+    assert.equal(r1.drs.bowlingRemaining, 2);
+
+    // Unsuccessful batting review loses 1 (2 -> 1, retained: false)
+    const r2 = applyDrsOutcome(r1.drs, {
+      innings: 1,
+      over: 3,
+      ballInOver: 2,
+      overLabel: '2.2',
+      seq: 14,
+      batter: 'Kabir Deshmukh',
+      bowler: 'Santhosh Kumar',
+      takenByRole: 'batting',
+      takenByTeam: 'Mumbai Mavericks',
+      takenByShort: 'MM',
+      outcome: 'unsuccessful',
+      beforeStatement: 'Out — Caught Behind',
+      afterStatement: 'Decision Upheld — Out (Clear spike on UltraEdge)',
+    });
+    assert.equal(r2.review.reviewNumber, 2);
+    assert.equal(r2.review.retained, false);
+    assert.equal(r2.drs.battingRemaining, 1);
+    assert.equal(r2.drs.bowlingRemaining, 2);
+
+    // Successful bowling review retains count (2 -> 2, retained: true)
+    const r3 = applyDrsOutcome(r2.drs, {
+      innings: 1,
+      over: 4,
+      ballInOver: 1,
+      overLabel: '3.1',
+      seq: 19,
+      batter: 'Rohan Mehta',
+      bowler: 'Vikram Iyer',
+      takenByRole: 'bowling',
+      takenByTeam: 'Chennai Chargers',
+      takenByShort: 'CC',
+      outcome: 'successful',
+      beforeStatement: 'Not Out — LBW appeal',
+      afterStatement: 'Overturned — Out (Three reds on ball-tracking)',
+    });
+    assert.equal(r3.review.reviewNumber, 3);
+    assert.equal(r3.review.retained, true);
+    assert.equal(r3.drs.bowlingRemaining, 2);
+
+    // Unsuccessful bowling reviews decrement 2 -> 1 -> 0 and never go below 0
+    const baseBowlFail = {
+      innings: 1,
+      over: 5,
+      ballInOver: 1,
+      overLabel: '4.1',
+      seq: 25,
+      batter: 'Rohan Mehta',
+      bowler: 'Vikram Iyer',
+      takenByRole: 'bowling',
+      takenByTeam: 'Chennai Chargers',
+      takenByShort: 'CC',
+      outcome: 'unsuccessful',
+      beforeStatement: 'Not Out — LBW appeal',
+      afterStatement: 'Decision Upheld — Not Out (Impact outside off stump)',
+    };
+    const r4 = applyDrsOutcome(r3.drs, baseBowlFail);
+    assert.equal(r4.review.retained, false);
+    assert.equal(r4.drs.bowlingRemaining, 1);
+    const r5 = applyDrsOutcome(r4.drs, { ...baseBowlFail, seq: 26 });
+    assert.equal(r5.drs.bowlingRemaining, 0);
+    const r6 = applyDrsOutcome(r5.drs, { ...baseBowlFail, seq: 27 });
+    assert.equal(r6.drs.bowlingRemaining, 0);
+    assert.equal(r6.drs.reviews.length, 6);
+
+    // computeMatchSummary exposes drs payload cleanly
+    const summaryWithDrs = computeMatchSummary(createFixtureMatch({ drs: r2.drs }));
+    assert.equal(summaryWithDrs.drs.enabled, true);
+    assert.equal(summaryWithDrs.drs.battingRemaining, 1);
+    assert.equal(summaryWithDrs.drs.reviews.length, 2);
   });
 });
 

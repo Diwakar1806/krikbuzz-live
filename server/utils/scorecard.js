@@ -110,6 +110,135 @@ export function serializeBall(ballDoc) {
 }
 
 const VALID_BALL_TYPES = new Set(['red', 'white', 'pink']);
+const DEFAULT_DRS_MAX_REVIEWS = 2;
+
+function serializeDrsReview(review) {
+  const createdAt =
+    review.createdAt instanceof Date
+      ? review.createdAt.toISOString()
+      : review.createdAt
+        ? new Date(review.createdAt).toISOString()
+        : new Date().toISOString();
+
+  return {
+    reviewNumber: review.reviewNumber,
+    innings: review.innings,
+    over: review.over,
+    ballInOver: review.ballInOver,
+    overLabel: review.overLabel,
+    seq: review.seq,
+    batter: review.batter,
+    bowler: review.bowler,
+    takenByRole: review.takenByRole,
+    takenByTeam: review.takenByTeam,
+    takenByShort: review.takenByShort,
+    outcome: review.outcome,
+    retained: Boolean(review.retained),
+    beforeStatement: review.beforeStatement,
+    afterStatement: review.afterStatement,
+    createdAt,
+  };
+}
+
+/**
+ * Normalize DRS state for both new and legacy Match documents.
+ * Defaults existing docs without a `drs` subdocument to 2 reviews per side per innings.
+ */
+export function resolveMatchDrs(match) {
+  const raw = match?.drs;
+  if (raw?.enabled === false) {
+    return {
+      enabled: false,
+      maxReviewsPerInnings: 0,
+      battingRemaining: 0,
+      bowlingRemaining: 0,
+      reviews: [],
+    };
+  }
+
+  const maxReviews =
+    typeof raw?.maxReviewsPerInnings === 'number' &&
+    Number.isFinite(raw.maxReviewsPerInnings) &&
+    raw.maxReviewsPerInnings > 0
+      ? Math.floor(raw.maxReviewsPerInnings)
+      : DEFAULT_DRS_MAX_REVIEWS;
+
+  const clampRemaining = (val) => {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      return maxReviews;
+    }
+    return Math.max(0, Math.min(maxReviews, Math.floor(val)));
+  };
+
+  const reviews = Array.isArray(raw?.reviews)
+    ? raw.reviews.map(serializeDrsReview)
+    : [];
+
+  return {
+    enabled: true,
+    maxReviewsPerInnings: maxReviews,
+    battingRemaining: clampRemaining(raw?.battingRemaining),
+    bowlingRemaining: clampRemaining(raw?.bowlingRemaining),
+    reviews,
+  };
+}
+
+/**
+ * Pure cricket DRS rule engine:
+ * - Successful (decision overturned): retained = true, remaining count unchanged.
+ * - Unsuccessful (umpire call upheld): retained = false, remaining count - 1 (min 0).
+ */
+export function applyDrsOutcome(drsState, reviewInput) {
+  const current = resolveMatchDrs({ drs: drsState });
+  if (!current.enabled) {
+    return { drs: current, review: null };
+  }
+
+  const isSuccessful = reviewInput.outcome === 'successful';
+  const retained = isSuccessful;
+  const takenByRole = reviewInput.takenByRole === 'bowling' ? 'bowling' : 'batting';
+
+  let battingRemaining = current.battingRemaining;
+  let bowlingRemaining = current.bowlingRemaining;
+
+  if (!isSuccessful) {
+    if (takenByRole === 'batting') {
+      battingRemaining = Math.max(0, battingRemaining - 1);
+    } else {
+      bowlingRemaining = Math.max(0, bowlingRemaining - 1);
+    }
+  }
+
+  const review = serializeDrsReview({
+    reviewNumber: current.reviews.length + 1,
+    innings: reviewInput.innings,
+    over: reviewInput.over,
+    ballInOver: reviewInput.ballInOver,
+    overLabel: reviewInput.overLabel,
+    seq: reviewInput.seq,
+    batter: reviewInput.batter,
+    bowler: reviewInput.bowler,
+    takenByRole,
+    takenByTeam: reviewInput.takenByTeam,
+    takenByShort: reviewInput.takenByShort,
+    outcome: isSuccessful ? 'successful' : 'unsuccessful',
+    retained,
+    beforeStatement: reviewInput.beforeStatement,
+    afterStatement: reviewInput.afterStatement,
+    createdAt: reviewInput.createdAt ?? new Date(),
+  });
+
+  return {
+    drs: {
+      enabled: true,
+      maxReviewsPerInnings: current.maxReviewsPerInnings,
+      battingRemaining,
+      bowlingRemaining,
+      reviews: [...current.reviews, review],
+    },
+    review,
+  };
+}
 
 /**
  * Resolve cricket ball color ('red' | 'white' | 'pink') from an explicit match.ballType
@@ -212,5 +341,6 @@ export function computeMatchSummary(matchDoc) {
     nonStriker: activeInn ? battingPlayers[activeInn.nonStrikerIndex] || '' : '',
     bowler: activeInn ? bowlingPlayers[activeInn.bowlerIndex] || '' : '',
     innings,
+    drs: resolveMatchDrs(matchDoc),
   };
 }
