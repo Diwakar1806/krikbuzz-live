@@ -101,7 +101,9 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
     };
   }, [match, balls]);
 
-  const drsEnabled = match?.drs?.enabled === true;
+  const hasDrs = Boolean(
+    match?.drs?.enabled && match.drs.maxReviewsPerInnings > 0
+  );
   const activeInnSummary =
     match?.innings[Math.max(0, (match?.currentInnings ?? 1) - 1)] ?? null;
   const bowlingTeamName = activeInnSummary?.bowlingTeam || 'Bowling team';
@@ -113,7 +115,7 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
     <section
       aria-label={overData.isLastOver ? 'Last over summary' : 'Current over strip'}
       className={`glass-card rounded-2xl px-3.5 py-3 sm:px-4 ${
-        drsEnabled ? 'min-w-0 flex-1' : ''
+        hasDrs ? 'min-w-0 flex-1' : ''
       }`}
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -187,11 +189,11 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
   );
 
   // Silent omission: non-DRS matches keep THIS OVER at full original width
-  if (!drsEnabled || !match?.drs) {
+  if (!hasDrs || !match?.drs) {
     return stripSection;
   }
 
-  const maxReviews = match.drs.maxReviewsPerInnings || 2;
+  const maxReviews = match.drs.maxReviewsPerInnings;
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">

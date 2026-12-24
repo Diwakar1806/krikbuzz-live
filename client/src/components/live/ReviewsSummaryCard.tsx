@@ -33,8 +33,8 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
     prevCountRef.current = reviews.length;
   }, [isOpen, reviews.length]);
 
-  // Silent omission: render nothing at all on non-DRS matches
-  if (!drs?.enabled) {
+  // Silent omission: render nothing at all on non-DRS or 0-review matches
+  if (!drs?.enabled || drs.maxReviewsPerInnings <= 0) {
     return null;
   }
 
@@ -71,6 +71,9 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
             aria-hidden="true"
           />
           <span>Reviews Summary</span>
+          <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300 normal-case">
+            {drs.maxReviewsPerInnings} / inn
+          </span>
         </span>
 
         <span className="flex items-center gap-2">

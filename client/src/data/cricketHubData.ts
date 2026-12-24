@@ -72,6 +72,7 @@ export interface LeagueInfo {
   season: string;
   stage: string;
   qualifyTop: number;
+  drsReviewsPerInnings: 0 | 1 | 2 | 3;
   pointsNote?: string;
   standings: LeagueStanding[];
 }
@@ -312,6 +313,7 @@ export const CURRENT_LEAGUES: readonly LeagueInfo[] = [
     season: '2026 Season',
     stage: 'League Stage · Match 28 of 42',
     qualifyTop: 4,
+    drsReviewsPerInnings: 2,
     pointsNote: '2 pts win · 1 pt NR',
     standings: [
       { pos: 1, team: 'Mumbai Mavericks', shortName: 'MM', played: 10, won: 8, lost: 2, nr: 0, points: 16, nrr: '+1.428', form: ['W', 'W', 'L', 'W', 'W'] },
@@ -332,6 +334,7 @@ export const CURRENT_LEAGUES: readonly LeagueInfo[] = [
     season: '2025–27 Cycle',
     stage: 'Round 4 · Red-Ball Table',
     qualifyTop: 2,
+    drsReviewsPerInnings: 3,
     pointsNote: '12 pts win · 4 pts draw',
     standings: [
       { pos: 1, team: 'India', shortName: 'IND', played: 8, won: 6, lost: 1, nr: 1, points: 76, nrr: '+0.684', form: ['W', 'W', 'NR', 'W', 'W'] },
@@ -352,6 +355,7 @@ export const CURRENT_LEAGUES: readonly LeagueInfo[] = [
     season: '2026 Edition',
     stage: 'Group Stage · Match 18 of 24',
     qualifyTop: 4,
+    drsReviewsPerInnings: 1,
     pointsNote: '2 pts win · 1 pt NR',
     standings: [
       { pos: 1, team: 'Kolkata Kings', shortName: 'KK', played: 6, won: 5, lost: 1, nr: 0, points: 10, nrr: '+1.182', form: ['W', 'W', 'W', 'L', 'W'] },
@@ -372,6 +376,7 @@ export const CURRENT_LEAGUES: readonly LeagueInfo[] = [
     season: '2026 Season',
     stage: 'League Stage · Match 20 of 22',
     qualifyTop: 3,
+    drsReviewsPerInnings: 2,
     pointsNote: '2 pts win · 1 pt NR',
     standings: [
       { pos: 1, team: 'Mumbai Mavericks W', shortName: 'MMW', played: 8, won: 6, lost: 2, nr: 0, points: 12, nrr: '+1.310', form: ['W', 'W', 'L', 'W', 'W'] },
@@ -391,6 +396,7 @@ export const CURRENT_LEAGUES: readonly LeagueInfo[] = [
     season: '2026 Tri+1 Series',
     stage: 'Round Robin · Final Week',
     qualifyTop: 2,
+    drsReviewsPerInnings: 0,
     pointsNote: '2 pts win · 1 pt NR',
     standings: [
       { pos: 1, team: 'India W', shortName: 'INDW', played: 6, won: 5, lost: 1, nr: 0, points: 10, nrr: '+1.245', form: ['W', 'W', 'W', 'L', 'W'] },

@@ -6,6 +6,7 @@ import {
   computeInningsScore,
   resolveMatchBallType,
   computeMatchSummary,
+  resolveLeagueDrsQuota,
   resolveMatchDrs,
   applyDrsOutcome,
 } from '../utils/scorecard.js';
@@ -508,6 +509,77 @@ describe('utils/scorecard.js', () => {
     assert.equal(summaryWithDrs.drs.enabled, true);
     assert.equal(summaryWithDrs.drs.battingRemaining, 1);
     assert.equal(summaryWithDrs.drs.reviews.length, 2);
+  });
+
+  it('resolveLeagueDrsQuota applies 3/2/1/0 league rules dynamically', () => {
+    // Test match -> 3 reviews per innings
+    assert.deepEqual(resolveLeagueDrsQuota({ format: 'Test', leagueName: 'World Test Championship' }), {
+      enabled: true,
+      maxReviewsPerInnings: 3,
+    });
+    assert.deepEqual(resolveMatchDrs({ format: 'Day-Night Test' }), {
+      enabled: true,
+      maxReviewsPerInnings: 3,
+      battingRemaining: 3,
+      bowlingRemaining: 3,
+      reviews: [],
+    });
+
+    // Premier T20 -> 2 reviews per innings
+    assert.deepEqual(resolveLeagueDrsQuota({ format: 'T20', leagueName: 'Krikbuzz Premier League' }), {
+      enabled: true,
+      maxReviewsPerInnings: 2,
+    });
+
+    // Challengers T20 -> 1 review per innings (retain 1->1, lose 1->0)
+    const chQuota = resolveLeagueDrsQuota({ format: 'T20', leagueName: 'Challengers T20 Cup' });
+    assert.deepEqual(chQuota, { enabled: true, maxReviewsPerInnings: 1 });
+    const chState = resolveMatchDrs({ format: 'T20', leagueName: 'Challengers T20 Cup' });
+    assert.equal(chState.battingRemaining, 1);
+    const chRetained = applyDrsOutcome(chState, {
+      innings: 1,
+      over: 1,
+      ballInOver: 2,
+      overLabel: '0.2',
+      seq: 2,
+      batter: 'Rohan Kulkarni',
+      bowler: 'Niraj Bhatt',
+      takenByRole: 'batting',
+      takenByTeam: 'Pune Panthers',
+      takenByShort: 'PP',
+      outcome: 'successful',
+      beforeStatement: 'Out — LBW',
+      afterStatement: 'Overturned — Not Out',
+    });
+    assert.equal(chRetained.drs.battingRemaining, 1);
+    assert.equal(chRetained.drs.maxReviewsPerInnings, 1);
+    const chLost = applyDrsOutcome(chRetained.drs, {
+      innings: 1,
+      over: 2,
+      ballInOver: 1,
+      overLabel: '1.1',
+      seq: 7,
+      batter: 'Rohan Kulkarni',
+      bowler: 'Niraj Bhatt',
+      takenByRole: 'batting',
+      takenByTeam: 'Pune Panthers',
+      takenByShort: 'PP',
+      outcome: 'unsuccessful',
+      beforeStatement: 'Out — Caught Behind',
+      afterStatement: 'Decision Upheld — Out',
+    });
+    assert.equal(chLost.drs.battingRemaining, 0);
+    assert.equal(chLost.drs.maxReviewsPerInnings, 1);
+
+    // Non-DRS match -> disabled, 0 reviews
+    assert.deepEqual(resolveLeagueDrsQuota({ drs: { enabled: false } }), {
+      enabled: false,
+      maxReviewsPerInnings: 0,
+    });
+    assert.deepEqual(resolveLeagueDrsQuota({ drs: { maxReviewsPerInnings: 0 } }), {
+      enabled: false,
+      maxReviewsPerInnings: 0,
+    });
   });
 });
 

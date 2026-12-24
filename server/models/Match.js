@@ -54,7 +54,7 @@ const reviewEventSchema = new mongoose.Schema(
 const drsSchema = new mongoose.Schema(
   {
     enabled: { type: Boolean, default: true },
-    maxReviewsPerInnings: { type: Number, default: 2 },
+    maxReviewsPerInnings: { type: Number, default: 2, min: 0, max: 5 },
     battingRemaining: { type: Number, default: 2 },
     bowlingRemaining: { type: Number, default: 2 },
     reviews: { type: [reviewEventSchema], default: [] },
@@ -66,6 +66,7 @@ const matchSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
     title: { type: String, required: true, trim: true },
+    leagueName: { type: String, default: '', trim: true },
     format: { type: String, default: 'T20' },
     ballType: { type: String, enum: ['red', 'white', 'pink'] },
     category: { type: String, enum: ['men', 'women'], default: 'men' },

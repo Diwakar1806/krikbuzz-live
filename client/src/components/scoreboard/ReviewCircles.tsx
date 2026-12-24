@@ -2,7 +2,7 @@ import { Check, X } from 'lucide-react';
 
 interface ReviewCirclesProps {
   remaining: number;
-  total?: number;
+  total: number;
   label?: string;
   ariaLabel?: string;
   title?: string;
@@ -10,13 +10,18 @@ interface ReviewCirclesProps {
 
 export function ReviewCircles({
   remaining,
-  total = 2,
+  total,
   label,
   ariaLabel,
   title,
 }: ReviewCirclesProps) {
-  const safeTotal = Math.max(0, total);
-  const safeRemaining = Math.max(0, Math.min(safeTotal, remaining));
+  const safeTotal = Math.max(0, Math.floor(total));
+  if (safeTotal <= 0) {
+    return null;
+  }
+
+  const safeRemaining = Math.max(0, Math.min(safeTotal, Math.floor(remaining)));
+  const isCompact = safeTotal >= 3;
 
   return (
     <div
@@ -29,7 +34,9 @@ export function ReviewCircles({
         title ??
         `${label ? `${label}: ` : ''}${safeRemaining}/${safeTotal} reviews remaining`
       }
-      className="inline-flex items-center gap-1.5"
+      className={`inline-flex shrink-0 flex-nowrap items-center ${
+        isCompact ? 'gap-1' : 'gap-1.5'
+      }`}
     >
       {label && (
         <span className="mr-0.5 font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
@@ -42,16 +49,24 @@ export function ReviewCircles({
           <span
             key={index}
             aria-hidden="true"
-            className={`flex h-6 w-6 items-center justify-center rounded-full border sm:h-7 sm:w-7 ${
+            className={`flex shrink-0 items-center justify-center rounded-full border ${
+              isCompact
+                ? 'h-5 w-5 sm:h-6 sm:w-6'
+                : 'h-6 w-6 sm:h-7 sm:w-7'
+            } ${
               available
                 ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-400'
                 : 'border-rose-400/60 bg-rose-500/15 text-rose-400'
             }`}
           >
             {available ? (
-              <Check className="h-3.5 w-3.5 stroke-[2.6]" />
+              <Check
+                className={isCompact ? 'h-3 w-3 stroke-[2.6]' : 'h-3.5 w-3.5 stroke-[2.6]'}
+              />
             ) : (
-              <X className="h-3.5 w-3.5 stroke-[2.6]" />
+              <X
+                className={isCompact ? 'h-3 w-3 stroke-[2.6]' : 'h-3.5 w-3.5 stroke-[2.6]'}
+              />
             )}
           </span>
         );

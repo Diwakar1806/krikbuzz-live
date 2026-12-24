@@ -128,6 +128,11 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
                   <span>·</span>
                   <span>{ballMeta.label}</span>
                 </span>
+                {league.drsReviewsPerInnings > 0 && (
+                  <span className="rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                    DRS · {league.drsReviewsPerInnings}/inn
+                  </span>
+                )}
               </div>
 
               <h2

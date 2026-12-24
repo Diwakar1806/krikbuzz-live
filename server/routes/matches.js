@@ -7,7 +7,14 @@ import { bowlNextBall } from '../services/simulator.js';
 
 const router = Router();
 const MAX_LIMIT = 1000;
-const MATCH_ORDER = ['demo', 'test-red', 'dn-test-pink', 'womens-t20', 'domestic-t20'];
+const MATCH_ORDER = [
+  'demo',
+  'test-red',
+  'dn-test-pink',
+  'womens-t20',
+  'challenger-t20',
+  'domestic-t20',
+];
 
 function matchSortRank(id) {
   const idx = MATCH_ORDER.indexOf(id);

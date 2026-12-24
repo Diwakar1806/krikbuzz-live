@@ -12,7 +12,13 @@ import { buildFallbackCommentary } from '../utils/commentary.js';
 import { broadcastBall, broadcastEvent, getRoomSize } from './wsHub.js';
 
 const DEMO_MATCH_ID = 'demo';
-const SECONDARY_MATCH_IDS = ['test-red', 'dn-test-pink', 'womens-t20', 'domestic-t20'];
+const SECONDARY_MATCH_IDS = [
+  'test-red',
+  'dn-test-pink',
+  'womens-t20',
+  'challenger-t20',
+  'domestic-t20',
+];
 const TICK_INTERVAL_MS = 3000;
 const MAX_RETAINED_BALLS = 2500;
 const INNINGS_BREAK_TICKS = 2;
@@ -60,8 +66,11 @@ const EXTRA_MATCH_CONFIGS = [
   {
     id: 'test-red',
     title: 'Delhi Dynamos vs Bengaluru Blazers',
+    leagueName: 'World Test Championship',
     format: 'Test',
     ballType: 'red',
+    category: 'men',
+    maxReviewsPerInnings: 3,
     oversPerInnings: 20,
     tossText: 'Delhi Dynamos won the toss and elected to bat',
     openingBalls: 5,
@@ -105,9 +114,11 @@ const EXTRA_MATCH_CONFIGS = [
   {
     id: 'dn-test-pink',
     title: 'Kolkata Kings vs Hyderabad Hawks',
+    leagueName: 'World Test Championship',
     format: 'Day-Night Test',
     ballType: 'pink',
     category: 'men',
+    maxReviewsPerInnings: 3,
     oversPerInnings: 20,
     tossText: 'Kolkata Kings won the toss and elected to bat under lights',
     openingBalls: 4,
@@ -151,9 +162,11 @@ const EXTRA_MATCH_CONFIGS = [
   {
     id: 'womens-t20',
     title: 'Mumbai Mavericks W vs Bengaluru Blazers W',
+    leagueName: "Women's Premier League",
     format: 'T20',
     ballType: 'white',
     category: 'women',
+    maxReviewsPerInnings: 2,
     oversPerInnings: 20,
     tossText: 'Mumbai Mavericks W won the toss and elected to bat',
     openingBalls: 4,
@@ -195,12 +208,62 @@ const EXTRA_MATCH_CONFIGS = [
     ],
   },
   {
+    id: 'challenger-t20',
+    title: 'Pune Panthers vs Ahmedabad Aces',
+    leagueName: 'Challengers T20 Cup',
+    format: 'T20',
+    ballType: 'white',
+    category: 'men',
+    maxReviewsPerInnings: 1,
+    oversPerInnings: 20,
+    tossText: 'Pune Panthers won the toss and elected to bat',
+    openingBalls: 4,
+    teams: [
+      {
+        name: 'Pune Panthers',
+        shortName: 'PP',
+        players: [
+          'Rohan Kulkarni',
+          'Aryan Deshmukh',
+          'Kedar Joshi',
+          'Nikhil Sawant',
+          'Varun Patil',
+          'Siddharth Bhosale',
+          'Omkar Shinde',
+          'Tanmay Naik',
+          'Harshad Pawar',
+          'Prathamesh Mane',
+          'Suhas Gokhale',
+        ],
+      },
+      {
+        name: 'Ahmedabad Aces',
+        shortName: 'AA',
+        players: [
+          'Dhruv Patel',
+          'Kushal Shah',
+          'Meet Desai',
+          'Vraj Mehta',
+          'Harsh Trivedi',
+          'Parth Solanki',
+          'Jayesh Parmar',
+          'Yash Pandya',
+          'Dev Chauhan',
+          'Rohan Jadeja',
+          'Niraj Bhatt',
+        ],
+      },
+    ],
+  },
+  {
     id: 'domestic-t20',
     title: 'Jaipur Jaguars vs Lucknow Lions',
+    leagueName: 'Domestic State T20',
     format: 'T20',
     ballType: 'white',
     category: 'men',
     drsEnabled: false,
+    maxReviewsPerInnings: 0,
     oversPerInnings: 20,
     tossText: 'Jaipur Jaguars won the toss and elected to bat',
     openingBalls: 4,
@@ -243,8 +306,8 @@ const EXTRA_MATCH_CONFIGS = [
   },
 ];
 
-function createDefaultDrs(enabled = true) {
-  if (!enabled) {
+function createDefaultDrs(enabled = true, maxReviewsPerInnings = 2) {
+  if (!enabled || maxReviewsPerInnings <= 0) {
     return {
       enabled: false,
       maxReviewsPerInnings: 0,
@@ -253,11 +316,12 @@ function createDefaultDrs(enabled = true) {
       reviews: [],
     };
   }
+  const safeMax = Math.min(5, Math.floor(maxReviewsPerInnings));
   return {
     enabled: true,
-    maxReviewsPerInnings: 2,
-    battingRemaining: 2,
-    bowlingRemaining: 2,
+    maxReviewsPerInnings: safeMax,
+    battingRemaining: safeMax,
+    bowlingRemaining: safeMax,
     reviews: [],
   };
 }
@@ -430,11 +494,15 @@ async function ensureSecondaryMatch(cfg) {
   let doc = await Match.findOne({ id: cfg.id });
   let newlySeeded = false;
 
+  const targetMaxReviews =
+    cfg.drsEnabled === false ? 0 : (cfg.maxReviewsPerInnings ?? 2);
+
   if (!doc) {
     try {
       doc = await Match.create({
         id: cfg.id,
         title: cfg.title,
+        leagueName: cfg.leagueName || '',
         format: cfg.format,
         ballType: cfg.ballType,
         category: cfg.category === 'women' ? 'women' : 'men',
@@ -447,7 +515,7 @@ async function ensureSecondaryMatch(cfg) {
         tossText: cfg.tossText,
         teams: cfg.teams,
         innings: createInitialInnings(0),
-        drs: createDefaultDrs(cfg.drsEnabled !== false),
+        drs: createDefaultDrs(cfg.drsEnabled !== false, targetMaxReviews),
         lastSeq: 0,
         lastBallAt: null,
       });
@@ -458,6 +526,32 @@ async function ensureSecondaryMatch(cfg) {
       } else {
         throw err;
       }
+    }
+  } else {
+    // Auto-sync existing DB docs on boot (e.g., upgrading Test matches from 2 -> 3 reviews)
+    let dirty = false;
+    if (!doc.leagueName && cfg.leagueName) {
+      doc.leagueName = cfg.leagueName;
+      dirty = true;
+    }
+    if (
+      targetMaxReviews === 3 &&
+      doc.drs?.enabled !== false &&
+      (doc.drs?.maxReviewsPerInnings ?? 2) === 2
+    ) {
+      const current = resolveMatchDrs(doc);
+      doc.drs = {
+        ...current,
+        enabled: true,
+        maxReviewsPerInnings: 3,
+        battingRemaining: Math.min(3, current.battingRemaining + 1),
+        bowlingRemaining: Math.min(3, current.bowlingRemaining + 1),
+      };
+      doc.markModified('drs');
+      dirty = true;
+    }
+    if (dirty) {
+      await doc.save();
     }
   }
 
@@ -478,6 +572,7 @@ export async function ensureDemoMatch() {
       demoDoc = await Match.create({
         id: DEMO_MATCH_ID,
         title: 'Mumbai Mavericks vs Chennai Chargers',
+        leagueName: 'Krikbuzz Premier League',
         format: 'T20',
         ballType: 'white',
         category: 'men',
@@ -490,7 +585,7 @@ export async function ensureDemoMatch() {
         tossText: 'Mumbai Mavericks won the toss and elected to bat',
         teams: DEFAULT_TEAMS,
         innings: createInitialInnings(0),
-        drs: createDefaultDrs(true),
+        drs: createDefaultDrs(true, 2),
         lastSeq: 0,
         lastBallAt: null,
       });
@@ -501,6 +596,9 @@ export async function ensureDemoMatch() {
         throw err;
       }
     }
+  } else if (!demoDoc.leagueName) {
+    demoDoc.leagueName = 'Krikbuzz Premier League';
+    await demoDoc.save();
   }
 
   for (const cfg of EXTRA_MATCH_CONFIGS) {
@@ -565,7 +663,7 @@ export async function bowlNextBall(
       const battingTeamName = match.teams[nextBattingIndex]?.name || 'Home';
       match.tossText = `${battingTeamName} won the toss and elected to bat`;
       match.innings = createInitialInnings(nextBattingIndex);
-      match.drs = createDefaultDrs(drsState.enabled);
+      match.drs = createDefaultDrs(drsState.enabled, drsState.maxReviewsPerInnings);
       match.markModified('innings');
       match.markModified('drs');
       await match.save();

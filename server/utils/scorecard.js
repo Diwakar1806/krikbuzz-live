@@ -141,12 +141,48 @@ function serializeDrsReview(review) {
 }
 
 /**
- * Normalize DRS state for both new and legacy Match documents.
- * Defaults existing docs without a `drs` subdocument to 2 reviews per side per innings.
+ * Derive per-innings DRS quota from explicit `match.drs` settings, `leagueName`, or `format`.
+ * Test / Day-Night Test -> 3, Challengers/Emerging -> 1, Premier T20/ODI -> 2, disabled/0 -> 0.
+ */
+export function resolveLeagueDrsQuota(match) {
+  const raw = match?.drs;
+  if (raw?.enabled === false || raw?.maxReviewsPerInnings === 0) {
+    return { enabled: false, maxReviewsPerInnings: 0 };
+  }
+
+  if (
+    typeof raw?.maxReviewsPerInnings === 'number' &&
+    Number.isFinite(raw.maxReviewsPerInnings) &&
+    raw.maxReviewsPerInnings > 0
+  ) {
+    return {
+      enabled: true,
+      maxReviewsPerInnings: Math.min(5, Math.floor(raw.maxReviewsPerInnings)),
+    };
+  }
+
+  const league =
+    typeof match?.leagueName === 'string' ? match.leagueName.toLowerCase() : '';
+  const format =
+    typeof match?.format === 'string' ? match.format.toLowerCase() : '';
+
+  if (format.includes('test') || league.includes('world test championship')) {
+    return { enabled: true, maxReviewsPerInnings: 3 };
+  }
+
+  if (league.includes('challengers') || league.includes('emerging')) {
+    return { enabled: true, maxReviewsPerInnings: 1 };
+  }
+
+  return { enabled: true, maxReviewsPerInnings: DEFAULT_DRS_MAX_REVIEWS };
+}
+
+/**
+ * Normalize DRS state for both new and legacy Match documents using league/format rules.
  */
 export function resolveMatchDrs(match) {
-  const raw = match?.drs;
-  if (raw?.enabled === false) {
+  const quota = resolveLeagueDrsQuota(match);
+  if (!quota.enabled || quota.maxReviewsPerInnings <= 0) {
     return {
       enabled: false,
       maxReviewsPerInnings: 0,
@@ -156,12 +192,8 @@ export function resolveMatchDrs(match) {
     };
   }
 
-  const maxReviews =
-    typeof raw?.maxReviewsPerInnings === 'number' &&
-    Number.isFinite(raw.maxReviewsPerInnings) &&
-    raw.maxReviewsPerInnings > 0
-      ? Math.floor(raw.maxReviewsPerInnings)
-      : DEFAULT_DRS_MAX_REVIEWS;
+  const raw = match?.drs;
+  const maxReviews = quota.maxReviewsPerInnings;
 
   const clampRemaining = (val) => {
     if (typeof val !== 'number' || !Number.isFinite(val)) {

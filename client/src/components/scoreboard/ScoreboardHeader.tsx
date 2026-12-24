@@ -307,13 +307,13 @@ export function ScoreboardHeader({
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3">
-              {match.drs?.enabled && (
+              {match.drs?.enabled && match.drs.maxReviewsPerInnings > 0 && (
                 <ReviewCircles
                   remaining={match.drs.battingRemaining}
-                  total={match.drs.maxReviewsPerInnings || 2}
+                  total={match.drs.maxReviewsPerInnings}
                   label="DRS"
-                  ariaLabel={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining} of ${match.drs.maxReviewsPerInnings || 2} remaining`}
-                  title={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining}/${match.drs.maxReviewsPerInnings || 2}`}
+                  ariaLabel={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining} of ${match.drs.maxReviewsPerInnings} remaining`}
+                  title={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining}/${match.drs.maxReviewsPerInnings}`}
                 />
               )}
               <div className="hidden sm:flex">
