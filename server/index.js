@@ -77,6 +77,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/leagues', rulesRouter);
 app.use('/api/rules', rulesRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);

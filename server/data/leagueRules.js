@@ -36,6 +36,11 @@ export const LEAGUE_RULES = [
       'WTC points award 12 for a win, 6 for a tie, and 4 for a draw, ranked by percentage of points won.',
     ],
     notableFact: 'WTC standings use Points Percentage (PCT) rather than raw totals so teams playing fewer Tests remain fairly ranked.',
+    previousSeasons: [
+      { seasonNumber: 3, year: '2023–25', winner: 'South Africa', runnerUp: 'Australia' },
+      { seasonNumber: 2, year: '2021–23', winner: 'Australia', runnerUp: 'India' },
+      { seasonNumber: 1, year: '2019–21', winner: 'New Zealand', runnerUp: 'India' },
+    ],
   },
   {
     id: 'icc-odi',
@@ -58,6 +63,12 @@ export const LEAGUE_RULES = [
       'Free hit follows any front-foot or height no-ball in modern white-ball regulations.',
     ],
     notableFact: 'Two-ball ODIs preserve seam shine longer early on while reducing traditional late-innings reverse swing.',
+    previousSeasons: [
+      { seasonNumber: 13, year: '2023', winner: 'Australia', runnerUp: 'India' },
+      { seasonNumber: 12, year: '2019', winner: 'England', runnerUp: 'New Zealand' },
+      { seasonNumber: 11, year: '2015', winner: 'Australia', runnerUp: 'New Zealand' },
+      { seasonNumber: 10, year: '2011', winner: 'India', runnerUp: 'Sri Lanka' },
+    ],
   },
   {
     id: 'icc-t20i',
@@ -80,6 +91,12 @@ export const LEAGUE_RULES = [
       'Teams falling behind the over-rate cutoff must bring one extra fielder inside the ring.',
     ],
     notableFact: 'T20I status was extended to all ICC Member nations in 2018–19, sharply boosting global fixtures.',
+    previousSeasons: [
+      { seasonNumber: 10, year: '2026', winner: 'India', runnerUp: 'New Zealand' },
+      { seasonNumber: 9, year: '2024', winner: 'India', runnerUp: 'South Africa' },
+      { seasonNumber: 8, year: '2022', winner: 'England', runnerUp: 'Pakistan' },
+      { seasonNumber: 7, year: '2021', winner: 'Australia', runnerUp: 'New Zealand' },
+    ],
   },
 
   // Men's Senior Tournaments (BCCI)
@@ -104,6 +121,12 @@ export const LEAGUE_RULES = [
       'Standard First-Class new ball available after 80 overs.',
     ],
     notableFact: 'Mumbai holds the all-time record with 42 Ranji Trophy titles.',
+    previousSeasons: [
+      { seasonNumber: 91, year: '2025–26', winner: 'Jammu & Kashmir', runnerUp: 'Karnataka' },
+      { seasonNumber: 90, year: '2024–25', winner: 'Vidarbha', runnerUp: 'Kerala' },
+      { seasonNumber: 89, year: '2023–24', winner: 'Mumbai', runnerUp: 'Vidarbha' },
+      { seasonNumber: 88, year: '2022–23', winner: 'Saurashtra', runnerUp: 'Bengal' },
+    ],
   },
   {
     id: 'duleep-trophy',
@@ -125,6 +148,12 @@ export const LEAGUE_RULES = [
       'Serves as a key pre-season red-ball selection trial before home Test series.',
     ],
     notableFact: 'West Zone holds the record with 19 Duleep Trophy titles.',
+    previousSeasons: [
+      { seasonNumber: 62, year: '2025–26', winner: 'Central Zone', runnerUp: 'South Zone' },
+      { seasonNumber: 61, year: '2024–25', winner: 'India A', runnerUp: 'India C' },
+      { seasonNumber: 60, year: '2023', winner: 'South Zone', runnerUp: 'West Zone' },
+      { seasonNumber: 59, year: '2022–23', winner: 'West Zone', runnerUp: 'South Zone' },
+    ],
   },
   {
     id: 'irani-cup',
@@ -146,6 +175,12 @@ export const LEAGUE_RULES = [
       'New ball available every 80 overs under standard First-Class regulations.',
     ],
     notableFact: 'Rest of India has won the Irani Cup a record 31 times.',
+    previousSeasons: [
+      { seasonNumber: 63, year: '2026–27', winner: 'Rest of India', runnerUp: 'Jammu & Kashmir' },
+      { seasonNumber: 62, year: '2025–26', winner: 'Vidarbha', runnerUp: 'Rest of India' },
+      { seasonNumber: 61, year: '2024–25', winner: 'Mumbai', runnerUp: 'Rest of India' },
+      { seasonNumber: 60, year: '2023–24', winner: 'Rest of India', runnerUp: 'Saurashtra' },
+    ],
   },
   {
     id: 'vijay-hazare-trophy',
@@ -167,6 +202,12 @@ export const LEAGUE_RULES = [
       'Maximum 10 overs per bowler; 4 points for a win and 2 for a tie or no result.',
     ],
     notableFact: 'Tamil Nadu leads the men’s record books with 5 Vijay Hazare Trophy titles.',
+    previousSeasons: [
+      { seasonNumber: 24, year: '2025–26', winner: 'Vidarbha', runnerUp: 'Saurashtra' },
+      { seasonNumber: 23, year: '2024–25', winner: 'Karnataka', runnerUp: 'Vidarbha' },
+      { seasonNumber: 22, year: '2023–24', winner: 'Haryana', runnerUp: 'Rajasthan' },
+      { seasonNumber: 21, year: '2022–23', winner: 'Saurashtra', runnerUp: 'Maharashtra' },
+    ],
   },
   {
     id: 'syed-mushtaq-ali-trophy',
@@ -188,6 +229,12 @@ export const LEAGUE_RULES = [
       'Uses white ball and awards 4 points per win in league tables.',
     ],
     notableFact: 'SMAT has trialed tactical rule tweaks such as the Impact Player before IPL adoption.',
+    previousSeasons: [
+      { seasonNumber: 18, year: '2025–26', winner: 'Jharkhand', runnerUp: 'Haryana' },
+      { seasonNumber: 17, year: '2024–25', winner: 'Mumbai', runnerUp: 'Madhya Pradesh' },
+      { seasonNumber: 16, year: '2023–24', winner: 'Punjab', runnerUp: 'Baroda' },
+      { seasonNumber: 15, year: '2022–23', winner: 'Mumbai', runnerUp: 'Himachal Pradesh' },
+    ],
   },
   {
     id: 'deodhar-trophy',
@@ -209,6 +256,12 @@ export const LEAGUE_RULES = [
       'Showcases standout Vijay Hazare Trophy performers against stronger peers.',
     ],
     notableFact: 'North Zone owns the record with 13 Deodhar Trophy titles.',
+    previousSeasons: [
+      { seasonNumber: 46, year: '2023', winner: 'South Zone', runnerUp: 'East Zone' },
+      { seasonNumber: 45, year: '2019–20', winner: 'India B', runnerUp: 'India C' },
+      { seasonNumber: 44, year: '2018–19', winner: 'India C', runnerUp: 'India B' },
+      { seasonNumber: 43, year: '2017–18', winner: 'India B', runnerUp: 'Karnataka' },
+    ],
   },
   {
     id: 'nkp-salve-challenger-trophy',
@@ -230,6 +283,12 @@ export const LEAGUE_RULES = [
       'Designed specifically to measure domestic stars against India regulars.',
     ],
     notableFact: 'The tournament provided early televised breakthroughs for future Indian ODI greats.',
+    previousSeasons: [
+      { seasonNumber: 20, year: '2013–14', winner: 'India Blue', runnerUp: 'Delhi' },
+      { seasonNumber: 19, year: '2011–12', winner: 'India Green & India Red (Joint)', runnerUp: 'Shared (Tied Final)' },
+      { seasonNumber: 18, year: '2009–10', winner: 'India Blue', runnerUp: 'India Red' },
+      { seasonNumber: 17, year: '2008–09', winner: 'India Red', runnerUp: 'India Blue' },
+    ],
   },
 
   // Men's Under-23 Tournaments (BCCI)
@@ -253,6 +312,12 @@ export const LEAGUE_RULES = [
       'Age-verified U-23 eligibility strictly enforced by BCCI before the season.',
     ],
     notableFact: 'BCCI abolished the traditional toss in C.K. Nayudu Trophy from 2024–25 to curb home-pitch advantage.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Tamil Nadu', runnerUp: 'Maharashtra' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Punjab', runnerUp: 'Mumbai' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Karnataka', runnerUp: 'Uttar Pradesh' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Gujarat', runnerUp: 'Mumbai' },
+    ],
   },
   {
     id: 'mens-u23-state-a',
@@ -274,6 +339,11 @@ export const LEAGUE_RULES = [
       'Teams must field strictly age-verified U-23 state-registered players.',
     ],
     notableFact: 'Acts as the primary white-ball stepping stone between Cooch Behar/Vinoo Mankad graduates and senior state XIs.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Tamil Nadu', runnerUp: 'Uttar Pradesh' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Punjab', runnerUp: 'Gujarat' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Madhya Pradesh', runnerUp: 'Hyderabad' },
+    ],
   },
 
   // Men's Under-19 Tournaments (BCCI)
@@ -297,6 +367,12 @@ export const LEAGUE_RULES = [
       'New ball available after 80 overs under multi-day playing conditions.',
     ],
     notableFact: 'Many modern Indian Test stars earned their first headlines in the Cooch Behar Trophy.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Madhya Pradesh', runnerUp: 'Gujarat' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Tamil Nadu', runnerUp: 'Gujarat' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Karnataka', runnerUp: 'Mumbai' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Vidarbha', runnerUp: 'Tamil Nadu' },
+    ],
   },
   {
     id: 'vinoo-mankad-trophy',
@@ -318,6 +394,12 @@ export const LEAGUE_RULES = [
       'Top performers advance to the Men’s U19 One Day Challenger Trophy.',
     ],
     notableFact: 'Consistently forms the core selection ladder for the biennial ICC Men’s U-19 World Cup.',
+    previousSeasons: [
+      { seasonNumber: '2026–27', year: '2026–27', winner: 'Mumbai', runnerUp: 'Tamil Nadu' },
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Punjab', runnerUp: 'Mumbai' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Haryana', runnerUp: 'Punjab' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Mumbai', runnerUp: 'Rajasthan' },
+    ],
   },
   {
     id: 'mens-u19-challenger',
@@ -339,6 +421,10 @@ export const LEAGUE_RULES = [
       'Teams compete head-to-head in neutral venues for India U-19 call-ups.',
     ],
     notableFact: 'Frequently features the exact core group selected for the India U-19 World Cup months later.',
+    previousSeasons: [
+      { seasonNumber: '2025', year: '2025', winner: 'Team A', runnerUp: 'Team D' },
+      { seasonNumber: '2019', year: '2019', winner: 'India A', runnerUp: 'India B' },
+    ],
   },
 
   // Men's Under-16 Tournaments (BCCI)
@@ -362,6 +448,12 @@ export const LEAGUE_RULES = [
       'Balanced workload guidelines protect young fast bowlers from overuse.',
     ],
     notableFact: 'Often marks the very first BCCI national tournament cap for future Test cricketers.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Mumbai', runnerUp: 'Maharashtra' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Uttar Pradesh', runnerUp: 'Punjab' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Mumbai', runnerUp: 'Gujarat' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Punjab', runnerUp: 'Madhya Pradesh' },
+    ],
   },
 
   // Other Men's Tournaments
@@ -385,6 +477,12 @@ export const LEAGUE_RULES = [
       'Knockout semifinals and final determine the national university champions.',
     ],
     notableFact: 'Several iconic Indian internationals represented their universities in the Vizzy Trophy before making Test debuts.',
+    previousSeasons: [
+      { seasonNumber: '2025', year: '2025', winner: 'West Zone', runnerUp: 'North Zone' },
+      { seasonNumber: '2024', year: '2024', winner: 'North Zone', runnerUp: 'South Zone' },
+      { seasonNumber: '2023', year: '2023', winner: 'South Zone', runnerUp: 'West Zone' },
+      { seasonNumber: '2022', year: '2022', winner: 'West Zone', runnerUp: 'South Zone' },
+    ],
   },
 
   // Women's Senior Tournaments (BCCI)
@@ -408,6 +506,12 @@ export const LEAGUE_RULES = [
       '4 points per win, 2 per tie/NR; Super Over breaks knockout ties.',
     ],
     notableFact: 'Railways have historically dominated India’s senior women’s domestic circuit.',
+    previousSeasons: [
+      { seasonNumber: 17, year: '2025–26', winner: 'Maharashtra', runnerUp: 'Madhya Pradesh' },
+      { seasonNumber: 16, year: '2024–25', winner: 'Mumbai', runnerUp: 'Bengal' },
+      { seasonNumber: 15, year: '2023–24', winner: 'Mumbai', runnerUp: 'Uttarakhand' },
+      { seasonNumber: 14, year: '2022–23', winner: 'Railways', runnerUp: 'Bengal' },
+    ],
   },
   {
     id: 'senior-womens-oneday',
@@ -429,6 +533,12 @@ export const LEAGUE_RULES = [
       'Top performers advance to zonal and national India A/B squads.',
     ],
     notableFact: 'Railways hold a staggering record of 15 Senior Women’s One Day Trophy titles.',
+    previousSeasons: [
+      { seasonNumber: 19, year: '2025–26', winner: 'Delhi', runnerUp: 'Railways' },
+      { seasonNumber: 18, year: '2024–25', winner: 'Madhya Pradesh', runnerUp: 'Bengal' },
+      { seasonNumber: 17, year: '2023–24', winner: 'Railways', runnerUp: 'Uttarakhand' },
+      { seasonNumber: 16, year: '2022–23', winner: 'Railways', runnerUp: 'Karnataka' },
+    ],
   },
   {
     id: 'senior-womens-interzonal-t20',
@@ -450,6 +560,12 @@ export const LEAGUE_RULES = [
       '4 points per win; Net Run Rate resolves ties in the standings.',
     ],
     notableFact: 'Pooling 37 state teams into 6 zones instantly raises pace and spin quality per match.',
+    previousSeasons: [
+      { seasonNumber: '2026–27', year: '2026–27', winner: 'West Zone', runnerUp: 'North Zone' },
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'West Zone', runnerUp: 'North Zone' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'East Zone', runnerUp: 'West Zone' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Central Zone', runnerUp: 'West Zone' },
+    ],
   },
   {
     id: 'senior-womens-interzonal-oneday',
@@ -471,6 +587,11 @@ export const LEAGUE_RULES = [
       '4 points awarded for a win and 2 points for a tie or no result.',
     ],
     notableFact: 'Every zone plays each other once, guaranteeing five tough List A tests before the final.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'West Zone', runnerUp: 'Central Zone' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Central Zone', runnerUp: 'West Zone' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'North Zone', runnerUp: 'Central Zone' },
+    ],
   },
   {
     id: 'senior-womens-interzonal-multiday',
@@ -492,6 +613,10 @@ export const LEAGUE_RULES = [
       'Directly informs squad selection for India Women’s bilateral Test fixtures.',
     ],
     notableFact: 'Its 2023–24 revival coincided with India Women’s renewed home Test calendar.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'North Zone', runnerUp: 'West Zone' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'East Zone', runnerUp: 'South Zone' },
+    ],
   },
 
   // Women's Under-23 Tournaments (BCCI)
@@ -515,6 +640,11 @@ export const LEAGUE_RULES = [
       'Strict U-23 age eligibility and registration checks by BCCI.',
     ],
     notableFact: 'Key scouting event for emerging uncapped domestic players ahead of WPL auctions.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Uttar Pradesh', runnerUp: 'Maharashtra' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Haryana', runnerUp: 'Delhi' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Madhya Pradesh', runnerUp: 'Delhi' },
+    ],
   },
   {
     id: 'womens-u23-oneday',
@@ -536,6 +666,11 @@ export const LEAGUE_RULES = [
       'Age-verified U-23 squads representing state associations.',
     ],
     notableFact: 'Gives emerging spinners and middle-order batters extended overs to master game pacing.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Maharashtra', runnerUp: 'Karnataka' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Mumbai', runnerUp: 'Madhya Pradesh' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Haryana', runnerUp: 'Uttar Pradesh' },
+    ],
   },
 
   // Women's Under-19 Tournaments (BCCI)
@@ -559,6 +694,12 @@ export const LEAGUE_RULES = [
       'Mandatory age verification protects competitive fairness across states.',
     ],
     notableFact: 'Directly powered India’s triumph-winning talent pipeline for the ICC U-19 Women’s T20 World Cup.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Haryana', runnerUp: 'Baroda' },
+      { seasonNumber: '2024–25', year: '2024–25', winner: 'Tamil Nadu', runnerUp: 'Uttar Pradesh' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Karnataka', runnerUp: 'Andhra' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Madhya Pradesh', runnerUp: 'Karnataka' },
+    ],
   },
   {
     id: 'womens-u19-oneday',
@@ -580,6 +721,11 @@ export const LEAGUE_RULES = [
       '4 points per win and 2 per tie or abandoned match.',
     ],
     notableFact: 'Many stars of India’s senior women’s side first stood out in this national 50-over tournament.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Maharashtra', runnerUp: 'Gujarat' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Mumbai', runnerUp: 'Maharashtra' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Uttarakhand', runnerUp: 'Mumbai' },
+    ],
   },
 
   // Women's Under-15 Tournaments (BCCI)
@@ -603,6 +749,11 @@ export const LEAGUE_RULES = [
       '4 points per win and 2 points for tie or no result.',
     ],
     notableFact: 'Marks India’s first nationwide BCCI age-group championship created specifically for U-15 girls.',
+    previousSeasons: [
+      { seasonNumber: '2025–26', year: '2025–26', winner: 'Mumbai', runnerUp: 'Maharashtra' },
+      { seasonNumber: '2023–24', year: '2023–24', winner: 'Haryana', runnerUp: 'Delhi' },
+      { seasonNumber: '2022–23', year: '2022–23', winner: 'Haryana', runnerUp: 'Vidarbha' },
+    ],
   },
 
   // Professional Franchise-Based Leagues
@@ -627,6 +778,13 @@ export const LEAGUE_RULES = [
       'Playoff format: Qualifier 1, Eliminator, Qualifier 2, and Final.',
     ],
     notableFact: 'The Impact Player rule reshaped T20 batting totals by effectively letting teams carry an extra batter or bowler.',
+    previousSeasons: [
+      { seasonNumber: 19, year: '2026', winner: 'Royal Challengers Bengaluru', runnerUp: 'Gujarat Titans' },
+      { seasonNumber: 18, year: '2025', winner: 'Royal Challengers Bengaluru', runnerUp: 'Punjab Kings' },
+      { seasonNumber: 17, year: '2024', winner: 'Kolkata Knight Riders', runnerUp: 'Sunrisers Hyderabad' },
+      { seasonNumber: 16, year: '2023', winner: 'Chennai Super Kings', runnerUp: 'Gujarat Titans' },
+      { seasonNumber: 15, year: '2022', winner: 'Gujarat Titans', runnerUp: 'Rajasthan Royals' },
+    ],
   },
   {
     id: 'wpl',
@@ -649,6 +807,12 @@ export const LEAGUE_RULES = [
       'Standard 6-over Powerplay and max 4 overs per bowler.',
     ],
     notableFact: 'The 5th Associate-nation overseas slot encourages global growth beyond Full Member teams.',
+    previousSeasons: [
+      { seasonNumber: 4, year: '2026', winner: 'Royal Challengers Bengaluru', runnerUp: 'Delhi Capitals' },
+      { seasonNumber: 3, year: '2025', winner: 'Mumbai Indians', runnerUp: 'Delhi Capitals' },
+      { seasonNumber: 2, year: '2024', winner: 'Royal Challengers Bengaluru', runnerUp: 'Delhi Capitals' },
+      { seasonNumber: 1, year: '2023', winner: 'Mumbai Indians', runnerUp: 'Delhi Capitals' },
+    ],
   },
   {
     id: 'bbl',
@@ -670,6 +834,12 @@ export const LEAGUE_RULES = [
       'Max 4 overs per bowler; playoff finals decide the champion.',
     ],
     notableFact: 'The BBL Power Surge forces captains to gamble on when to unleash boundary hitters in the second half.',
+    previousSeasons: [
+      { seasonNumber: 15, year: '2025–26', winner: 'Perth Scorchers', runnerUp: 'Sydney Sixers' },
+      { seasonNumber: 14, year: '2024–25', winner: 'Hobart Hurricanes', runnerUp: 'Sydney Thunder' },
+      { seasonNumber: 13, year: '2023–24', winner: 'Brisbane Heat', runnerUp: 'Sydney Sixers' },
+      { seasonNumber: 12, year: '2022–23', winner: 'Perth Scorchers', runnerUp: 'Brisbane Heat' },
+    ],
   },
   {
     id: 'the-hundred',
@@ -692,6 +862,12 @@ export const LEAGUE_RULES = [
       'Each captain receives one 2-minute tactical timeout during the bowling innings.',
     ],
     notableFact: 'The Hundred uses a clean countdown scoreboard showing balls remaining rather than overs.balls.',
+    previousSeasons: [
+      { seasonNumber: 6, year: '2026', winner: 'Manchester Super Giants', runnerUp: 'Trent Rockets' },
+      { seasonNumber: 5, year: '2025', winner: 'Oval Invincibles', runnerUp: 'Trent Rockets' },
+      { seasonNumber: 4, year: '2024', winner: 'Oval Invincibles', runnerUp: 'Southern Brave' },
+      { seasonNumber: 3, year: '2023', winner: 'Oval Invincibles', runnerUp: 'Manchester Originals' },
+    ],
   },
 
   // State & Local Franchise Leagues
@@ -715,5 +891,12 @@ export const LEAGUE_RULES = [
       'Draft or auction systems balance district talent across city-based franchises.',
     ],
     notableFact: 'Dozens of IPL breakout bowlers and finishers were first discovered under state-league floodlights.',
+    previousSeasons: [
+      { seasonNumber: 10, year: '2026', winner: 'Lyca Kovai Kings', runnerUp: 'Siechem Madurai Panthers' },
+      { seasonNumber: 9, year: '2025', winner: 'iDream Tiruppur Tamizhans', runnerUp: 'Dindigul Dragons' },
+      { seasonNumber: 8, year: '2024', winner: 'Dindigul Dragons', runnerUp: 'Lyca Kovai Kings' },
+      { seasonNumber: 7, year: '2023', winner: 'Lyca Kovai Kings', runnerUp: 'Nellai Royal Kings' },
+      { seasonNumber: 6, year: '2022', winner: 'Chepauk Super Gillies & Lyca Kovai Kings (Joint)', runnerUp: 'Shared (Rain)' },
+    ],
   },
 ];

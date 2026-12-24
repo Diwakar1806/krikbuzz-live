@@ -928,7 +928,40 @@ describe('data/leagueRules.js & routes/rules.js (offline)', () => {
       assert.ok(['men', 'women', 'both'].includes(lg.gender));
       assert.ok(['red', 'white', 'pink'].includes(lg.ballType));
       assert.ok(lg.keyRules.length >= 4 && lg.keyRules.length <= 5, `keyRules count for ${lg.id}`);
+      assert.equal(
+        Array.isArray(lg.previousSeasons) && lg.previousSeasons.length > 0,
+        true,
+        `missing previousSeasons for ${lg.id}`
+      );
+      for (const s of lg.previousSeasons) {
+        assert.ok(
+          (typeof s.seasonNumber === 'number' && Number.isFinite(s.seasonNumber)) ||
+            (typeof s.seasonNumber === 'string' && s.seasonNumber.trim().length > 0),
+          `invalid seasonNumber for ${lg.id}`
+        );
+        assert.ok(typeof s.year === 'string' && s.year.trim().length > 0, `invalid year for ${lg.id}`);
+        assert.ok(typeof s.winner === 'string' && s.winner.trim().length > 0, `invalid winner for ${lg.id}`);
+        assert.ok(typeof s.runnerUp === 'string' && s.runnerUp.trim().length > 0, `invalid runnerUp for ${lg.id}`);
+      }
     }
+  });
+
+  it('buildRulesFallbackAnswer answers IPL 2026 winner/runner-up, WPL, and Ranji previous seasons accurately', () => {
+    const ipl2026 = buildRulesFallbackAnswer('Who won IPL 2026 and who was the runner-up?');
+    assert.match(ipl2026, /Season 19/i);
+    assert.match(ipl2026, /2026/);
+    assert.match(ipl2026, /Royal Challengers Bengaluru/i);
+    assert.match(ipl2026, /Gujarat Titans/i);
+
+    const wpl = LEAGUE_RULES.find((lg) => lg.id === 'wpl');
+    assert.ok(wpl);
+    const wpl2026 = buildRulesFallbackAnswer('Who won the last season?', wpl);
+    assert.match(wpl2026, /Royal Challengers Bengaluru/i);
+    assert.match(wpl2026, /Delhi Capitals/i);
+
+    const ranjiPrev = buildRulesFallbackAnswer('What are the previous seasons winners of Ranji Trophy?');
+    assert.match(ranjiPrev, /Jammu & Kashmir/i);
+    assert.match(ranjiPrev, /Karnataka/i);
   });
 
   it('buildRulesFallbackAnswer answers IPL Impact Player, C.K. Nayudu toss, and refuses off-topic prompts', () => {
