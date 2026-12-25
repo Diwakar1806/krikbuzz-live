@@ -63,6 +63,22 @@ const SITE_NAV_ITEMS: readonly { id: TopLevelRoute; label: string }[] = [
   { id: 'stadiums', label: 'Cricket Stadiums' },
 ];
 
+function NavSparkleStar({ delay = '0s' }: { delay?: string }) {
+  return (
+    <svg
+      viewBox="0 0 12 12"
+      aria-hidden="true"
+      style={{ animationDelay: delay }}
+      className="kb-nav-sparkle-dot block h-2 w-2"
+    >
+      <path
+        d="M6 0.5 L7.35 4.65 L11.5 6 L7.35 7.35 L6 11.5 L4.65 7.35 L0.5 6 L4.65 4.65 Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 const ALL_TABS: NavItem[] = [
   {
     id: 'live',
@@ -211,21 +227,49 @@ export function AppShell({
               aria-label="Primary site navigation"
               className="hidden items-center gap-0.5 md:flex lg:gap-1"
             >
-              {SITE_NAV_ITEMS.map((item) => {
+              {SITE_NAV_ITEMS.map((item, idx) => {
                 const isActive = activeRoute === item.id;
+                const delay = `${(idx * 0.35).toFixed(2)}s`;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => onNavigateRoute(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative inline-flex h-9 items-center rounded-lg px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright lg:px-3 ${
+                    className={`group relative inline-flex h-9 items-center rounded-lg px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright lg:px-3 ${
                       isActive
-                        ? 'bg-white/8 font-bold text-white'
-                        : 'font-medium text-slate-300 hover:bg-white/5 hover:text-white'
+                        ? 'bg-white/8 font-bold'
+                        : 'font-semibold hover:bg-white/5'
                     }`}
                   >
-                    <span>{item.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-1 right-1 text-amber-200 transition-opacity duration-200 ${
+                        isActive
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-90'
+                      }`}
+                    >
+                      <NavSparkleStar delay={delay} />
+                    </span>
+                    <span
+                      style={{ animationDelay: delay }}
+                      className={`kb-nav-sparkle-text ${
+                        isActive ? 'kb-nav-sparkle-text-active' : ''
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute bottom-1 left-1 text-cyan-200 transition-opacity duration-200 ${
+                        isActive
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-85'
+                      }`}
+                    >
+                      <NavSparkleStar delay={`${(idx * 0.35 + 0.9).toFixed(2)}s`} />
+                    </span>
                     {isActive && (
                       <span
                         aria-hidden="true"
@@ -358,21 +402,49 @@ export function AppShell({
           aria-label="Mobile site navigation"
           className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-stadium-border/60 px-3 py-1.5 md:hidden"
         >
-          {SITE_NAV_ITEMS.map((item) => {
+          {SITE_NAV_ITEMS.map((item, idx) => {
             const isActive = activeRoute === item.id;
+            const delay = `${(idx * 0.35).toFixed(2)}s`;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onNavigateRoute(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex min-h-[34px] shrink-0 items-center rounded-full border px-3.5 text-xs transition-colors ${
+                className={`group relative inline-flex min-h-[34px] shrink-0 items-center rounded-full border px-3.5 text-xs whitespace-nowrap transition-colors ${
                   isActive
-                    ? 'border-neon-emerald-bright/60 bg-neon-emerald/16 font-bold text-white'
-                    : 'border-transparent bg-stadium-deep/55 font-medium text-slate-300 hover:text-white'
+                    ? 'border-neon-emerald-bright/60 bg-neon-emerald/16 font-bold'
+                    : 'border-transparent bg-stadium-deep/55 font-semibold'
                 }`}
               >
-                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute top-0.5 right-1.5 text-amber-200 transition-opacity duration-200 ${
+                    isActive
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-90'
+                  }`}
+                >
+                  <NavSparkleStar delay={delay} />
+                </span>
+                <span
+                  style={{ animationDelay: delay }}
+                  className={`kb-nav-sparkle-text ${
+                    isActive ? 'kb-nav-sparkle-text-active' : ''
+                  }`}
+                >
+                  {item.label}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute bottom-0.5 left-1.5 text-cyan-200 transition-opacity duration-200 ${
+                    isActive
+                      ? 'opacity-100'
+                      : 'opacity-0 group-hover:opacity-85'
+                  }`}
+                >
+                  <NavSparkleStar delay={`${(idx * 0.35 + 0.9).toFixed(2)}s`} />
+                </span>
               </button>
             );
           })}

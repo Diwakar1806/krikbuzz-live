@@ -807,7 +807,86 @@
   .kb-six-trail,
   .kb-six-trail-mask,
   .kb-six-wordmark,
-  .kb-dot-pulse {
+  .kb-dot-pulse,
+  .kb-nav-sparkle-text,
+  .kb-nav-sparkle-text-active,
+  .kb-nav-sparkle-dot {
     animation: none !important;
   }
+
+  .kb-nav-sparkle-text {
+    background: none;
+    color: #e2e8f0;
+    filter: none;
+  }
+
+  .kb-nav-sparkle-text-active {
+    background: none;
+    color: #6ee7b7;
+    filter: none;
+  }
+}
+
+/* Navbar broadcast display font (Oxanium) + sparkling shimmer glints */
+@keyframes kb-nav-shimmer {
+  0% {
+    background-position: 220% 50%;
+  }
+  100% {
+    background-position: -40% 50%;
+  }
+}
+
+@keyframes kb-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.kb-nav-sparkle-text {
+  font-family: 'Oxanium', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+  background-image: linear-gradient(
+    110deg,
+    #cbd5e1 0%,
+    #f8fafc 28%,
+    #67e8f9 44%,
+    #ffffff 50%,
+    #34d399 56%,
+    #f8fafc 72%,
+    #cbd5e1 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 6px rgba(103, 232, 249, 0.28));
+  animation: kb-nav-shimmer 4.2s linear infinite;
+}
+
+.kb-nav-sparkle-text-active,
+.group:hover .kb-nav-sparkle-text {
+  background-image: linear-gradient(
+    110deg,
+    #ffffff 0%,
+    #a5f3fc 26%,
+    #fef08a 46%,
+    #6ee7b7 64%,
+    #ffffff 100%
+  );
+  background-size: 260% 100%;
+  animation-duration: 2.6s;
+  filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.55));
+}
+
+.kb-nav-sparkle-dot {
+  animation: kb-twinkle 2.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
 }
