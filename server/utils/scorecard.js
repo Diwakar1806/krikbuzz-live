@@ -112,6 +112,26 @@ export function serializeBall(ballDoc) {
 const VALID_BALL_TYPES = new Set(['red', 'white', 'pink']);
 const DEFAULT_DRS_MAX_REVIEWS = 2;
 
+export function serializeInningsSummary(entry) {
+  const generatedAt =
+    entry?.generatedAt instanceof Date
+      ? entry.generatedAt.toISOString()
+      : entry?.generatedAt
+        ? new Date(entry.generatedAt).toISOString()
+        : new Date().toISOString();
+
+  return {
+    innings: entry?.innings === 2 ? 2 : 1,
+    teamName: typeof entry?.teamName === 'string' ? entry.teamName : '',
+    scoreSummary: typeof entry?.scoreSummary === 'string' ? entry.scoreSummary : '',
+    highlights: Array.isArray(entry?.highlights)
+      ? entry.highlights.map((line) => String(line))
+      : [],
+    source: entry?.source === 'groq' ? 'groq' : 'local',
+    generatedAt,
+  };
+}
+
 function serializeDrsReview(review) {
   const createdAt =
     review.createdAt instanceof Date
@@ -374,5 +394,8 @@ export function computeMatchSummary(matchDoc) {
     bowler: activeInn ? bowlingPlayers[activeInn.bowlerIndex] || '' : '',
     innings,
     drs: resolveMatchDrs(matchDoc),
+    inningsSummaries: Array.isArray(matchDoc.inningsSummaries)
+      ? matchDoc.inningsSummaries.map(serializeInningsSummary)
+      : [],
   };
 }

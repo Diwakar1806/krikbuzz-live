@@ -1,20 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Award,
   Flame,
   RefreshCw,
   Target,
+  WifiOff,
   Zap,
 } from 'lucide-react';
 import { useScorecardQuery } from '../../hooks/useCricketQueries';
 import type { LiveBall } from '../../hooks/useMatchSocket';
 import {
+  formatClockTime,
   formatRunRate,
   formatStrikeRate,
   getTeamAccent,
 } from '../../lib/format';
-import type { MatchSummary } from '../../types/cricket';
+import type { MatchScorecard, MatchSummary } from '../../types/cricket';
 import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { CountUp } from '../ui/CountUp';
 import { BattingTable } from './BattingTable';
@@ -30,18 +32,116 @@ interface ScorecardSectionProps {
   balls: LiveBall[];
 }
 
+interface CachedScorecardSnapshot {
+  savedAt: string;
+  data: MatchScorecard;
+}
+
+function getOfflineScorecardKey(matchId: string): string {
+  return `krikbuzz_offline_scorecard_${matchId}`;
+}
+
+function readOfflineScorecard(matchId: string): CachedScorecardSnapshot | null {
+  if (typeof window === 'undefined' || !matchId) {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(getOfflineScorecardKey(matchId));
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as Partial<CachedScorecardSnapshot>;
+    if (
+      typeof parsed?.savedAt === 'string' &&
+      parsed.data &&
+      Array.isArray(parsed.data.innings)
+    ) {
+      return {
+        savedAt: parsed.savedAt,
+        data: parsed.data,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOfflineScorecard(matchId: string, data: MatchScorecard): void {
+  if (typeof window === 'undefined' || !matchId) {
+    return;
+  }
+  try {
+    const payload: CachedScorecardSnapshot = {
+      savedAt: new Date().toISOString(),
+      data,
+    };
+    window.localStorage.setItem(
+      getOfflineScorecardKey(matchId),
+      JSON.stringify(payload)
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
 export function ScorecardSection({
   matchId,
   match,
   balls,
 }: ScorecardSectionProps) {
   const scorecardQuery = useScorecardQuery(matchId, { refetchInterval: 10_000 });
-  const scorecard = scorecardQuery.data;
+  const liveScorecard = scorecardQuery.data;
+
+  const [trackedMatchId, setTrackedMatchId] = useState(matchId);
+  const [cachedSnapshot, setCachedSnapshot] =
+    useState<CachedScorecardSnapshot | null>(() =>
+      readOfflineScorecard(matchId)
+    );
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
 
   // Null means follow match.currentInnings until user explicitly picks a tab
   const [userSelectedInnings, setUserSelectedInnings] = useState<number | null>(
     null
   );
+
+  if (trackedMatchId !== matchId) {
+    setTrackedMatchId(matchId);
+    setCachedSnapshot(readOfflineScorecard(matchId));
+    setUserSelectedInnings(null);
+  }
+
+  useEffect(() => {
+    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => setIsOffline(false);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (liveScorecard) {
+      writeOfflineScorecard(matchId, liveScorecard);
+    }
+  }, [matchId, liveScorecard, scorecardQuery.dataUpdatedAt]);
+
+  const scorecard =
+    liveScorecard ??
+    (isOffline || scorecardQuery.isError ? cachedSnapshot?.data : undefined);
+
+  const showOfflineBanner = Boolean(
+    scorecard &&
+      (isOffline || (!liveScorecard && scorecardQuery.isError && cachedSnapshot))
+  );
+  const offlineSavedAt =
+    liveScorecard && scorecardQuery.dataUpdatedAt > 0
+      ? new Date(scorecardQuery.dataUpdatedAt).toISOString()
+      : cachedSnapshot?.savedAt ?? null;
 
   const cycleBalls = useMemo(() => {
     const activeCycle = scorecard?.cycle ?? match?.cycle;
@@ -200,7 +300,9 @@ export function ScorecardSection({
             Scorecard &amp; Analytics
           </h2>
           <p className="text-[11px] text-slate-300">
-            Live stats auto-sync · Updated every 10s
+            {showOfflineBanner
+              ? 'Offline snapshot · Reconnect to resume live sync'
+              : 'Live stats auto-sync · Updated every 10s'}
           </p>
         </div>
 
@@ -218,6 +320,23 @@ export function ScorecardSection({
           <span>Refresh</span>
         </button>
       </div>
+
+      {showOfflineBanner && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="kb-rect-sun flex flex-wrap items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-amber-950"
+        >
+          <WifiOff
+            className="h-4 w-4 shrink-0 text-amber-800"
+            aria-hidden="true"
+          />
+          <span>
+            Offline Mode · Showing cached scorecard
+            {offlineSavedAt ? ` from ${formatClockTime(offlineSavedAt)}` : ''}
+          </span>
+        </div>
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">

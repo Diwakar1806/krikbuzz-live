@@ -226,6 +226,7 @@ export default function App() {
   );
   const [chatRailOpen, setChatRailOpen] = useState(true);
   const [banner, setBanner] = useState<BannerEvent | null>(null);
+  const [latestLiveBall, setLatestLiveBall] = useState<LiveBall | null>(null);
   const [latestBurst, setLatestBurst] = useState<
     'none' | 'four' | 'six' | 'wicket'
   >('none');
@@ -294,6 +295,7 @@ export default function App() {
         setActiveTab(nextTab);
       }
       setBanner(null);
+      setLatestLiveBall(null);
       setLatestBurst('none');
     };
     window.addEventListener('popstate', handlePopState);
@@ -304,6 +306,7 @@ export default function App() {
     (nextRoute: TopLevelRoute) => {
       clearTimers();
       setBanner(null);
+      setLatestLiveBall(null);
       setLatestBurst('none');
       if (nextRoute !== 'players') {
         setPlayerSearchPrefill('');
@@ -330,6 +333,7 @@ export default function App() {
     (matchId: string) => {
       clearTimers();
       setBanner(null);
+      setLatestLiveBall(null);
       setLatestBurst('none');
       setActiveTab('live');
       setRoute({ kind: 'match', matchId });
@@ -346,6 +350,7 @@ export default function App() {
     (matchId: string) => {
       clearTimers();
       setBanner(null);
+      setLatestLiveBall(null);
       setLatestBurst('none');
       setRoute({ kind: 'upcoming', matchId });
       if (typeof window !== 'undefined') {
@@ -463,6 +468,7 @@ export default function App() {
   // Priority: match result > wicket > SIX > FOUR > innings break (live balls only)
   const handleLiveBall = useCallback(
     (ball: LiveBall, score?: MatchSummary) => {
+      setLatestLiveBall(ball);
       const scoreTag = `${ball.scoreAfter.runs}/${ball.scoreAfter.wickets} (${ball.scoreAfter.overs})`;
       const breakSuffix = ball.inningsCompleted ? ' · Innings Break' : '';
       const breakBadge = ball.inningsCompleted
@@ -566,6 +572,7 @@ export default function App() {
 
   const handleMatchReset = useCallback(
     (event: WsMatchResetMessage) => {
+      setLatestLiveBall(null);
       triggerBurst('four', 1500);
       showBanner(
         {
@@ -760,6 +767,7 @@ export default function App() {
         isLoading={!match && connectionState === 'connecting'}
         latestBurst={latestBurst}
         lastSeq={lastSeq}
+        latestLiveBall={latestLiveBall}
       />
 
       {!route.matchId.startsWith('completed-') && (

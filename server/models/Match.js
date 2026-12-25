@@ -62,6 +62,18 @@ const drsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const inningsSummaryHighlightSchema = new mongoose.Schema(
+  {
+    innings: { type: Number, enum: [1, 2], required: true },
+    teamName: { type: String, required: true, trim: true },
+    scoreSummary: { type: String, required: true, trim: true },
+    highlights: { type: [String], required: true, default: [] },
+    source: { type: String, enum: ['groq', 'local'], default: 'local' },
+    generatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false }
+);
+
 const matchSchema = new mongoose.Schema(
   {
     id: { type: String, required: true, unique: true, trim: true },
@@ -94,6 +106,7 @@ const matchSchema = new mongoose.Schema(
         reviews: [],
       }),
     },
+    inningsSummaries: { type: [inningsSummaryHighlightSchema], default: [] },
     // Strictly increasing integer per matchId across all cycles for replay cursors
     lastSeq: { type: Number, default: 0 },
     lastBallAt: { type: Date, default: null },

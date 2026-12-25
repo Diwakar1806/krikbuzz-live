@@ -1,10 +1,21 @@
 import { useEffect, useRef } from 'react';
-import { CircleDot, Flame, ShieldCheck, Target, Trophy } from 'lucide-react';
+import {
+  Bell,
+  BellRing,
+  CircleDot,
+  Flame,
+  ShieldCheck,
+  Target,
+  Trophy,
+} from 'lucide-react';
+import type { LiveBall } from '../../hooks/useMatchSocket';
+import { useWicketNotifications } from '../../hooks/useWicketNotifications';
 import { formatRunRate, getTeamAccent } from '../../lib/format';
 import type { BallType, InningsSummary, MatchSummary } from '../../types/cricket';
 import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { CountUp } from '../ui/CountUp';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
+import { InningsSummaryCard } from './InningsSummaryCard';
 import { ReviewCircles } from './ReviewCircles';
 
 interface ScoreboardHeaderProps {
@@ -12,6 +23,7 @@ interface ScoreboardHeaderProps {
   isLoading?: boolean;
   latestBurst: 'none' | 'four' | 'six' | 'wicket';
   lastSeq: number;
+  latestLiveBall?: LiveBall | null;
 }
 
 function findTeamInnings(
@@ -52,7 +64,13 @@ export function ScoreboardHeader({
   isLoading = false,
   latestBurst,
   lastSeq,
+  latestLiveBall = null,
 }: ScoreboardHeaderProps) {
+  const wicketAlerts = useWicketNotifications(
+    match?.id ?? '',
+    match?.title,
+    latestLiveBall
+  );
   const scorePopRef = useRef<HTMLDivElement | null>(null);
   const activeIdx = match ? Math.max(0, match.currentInnings - 1) : 0;
   const activeInnings = match
@@ -195,6 +213,42 @@ export function ScoreboardHeader({
               Seq #{lastSeq}
             </span>
           </div>
+
+          {match.status !== 'completed' && wicketAlerts.supported && (
+            <button
+              type="button"
+              onClick={() => void wicketAlerts.toggle()}
+              disabled={wicketAlerts.permission === 'denied'}
+              aria-pressed={wicketAlerts.enabled}
+              title={
+                wicketAlerts.permission === 'denied'
+                  ? 'Browser notifications are blocked for this site'
+                  : wicketAlerts.enabled
+                    ? 'Disable browser wicket notifications'
+                    : 'Enable browser notifications on live wickets'
+              }
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                wicketAlerts.enabled
+                  ? 'border-emerald-700/50 bg-emerald-700 text-white hover:bg-emerald-800'
+                  : wicketAlerts.permission === 'denied'
+                    ? 'border-slate-900/20 bg-slate-200/80 text-slate-600'
+                    : 'border-slate-900/25 bg-white/85 text-slate-900 hover:border-emerald-700/50 hover:bg-emerald-50 hover:text-emerald-900'
+              }`}
+            >
+              {wicketAlerts.enabled ? (
+                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {wicketAlerts.enabled
+                  ? 'Wicket Alerts On'
+                  : wicketAlerts.permission === 'denied'
+                    ? 'Alerts Blocked'
+                    : 'Wicket Alerts'}
+              </span>
+            </button>
+          )}
         </div>
 
         <div>
@@ -502,6 +556,14 @@ export function ScoreboardHeader({
               </div>
             </div>
           </div>
+        )}
+
+        {/* G2: Grounded AI Innings Summary (3 Key Highlights) */}
+        {match.inningsSummaries && match.inningsSummaries.length > 0 && (
+          <InningsSummaryCard
+            summaries={match.inningsSummaries}
+            status={match.status}
+          />
         )}
       </div>
     </section>

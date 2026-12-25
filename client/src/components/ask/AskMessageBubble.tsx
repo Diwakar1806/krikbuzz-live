@@ -120,15 +120,23 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
                       entry.source === 'groq'
                         ? 'bg-violet-100 text-violet-900 ring-violet-500/40'
-                        : 'bg-slate-100 text-slate-800 ring-slate-400/50'
+                        : entry.source === 'guardrail'
+                          ? 'bg-teal-100 text-teal-900 ring-teal-600/40'
+                          : 'bg-slate-100 text-slate-800 ring-slate-400/50'
                     }`}
                   >
                     {entry.source === 'groq' ? (
                       <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                    ) : entry.source === 'guardrail' ? (
+                      <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
                     ) : (
                       <Database className="h-2.5 w-2.5" aria-hidden="true" />
                     )}
-                    {entry.source === 'groq' ? 'Groq AI' : 'Local Stats'}
+                    {entry.source === 'groq'
+                      ? 'Groq AI'
+                      : entry.source === 'guardrail'
+                        ? 'Guardrail'
+                        : 'Local Stats'}
                   </span>
 
                   {entry.isRefusal ? (

@@ -3,6 +3,7 @@ import { fetchBalls } from '../lib/api';
 import { buildWsUrl } from '../lib/env';
 import { queryClient, queryKeys } from '../lib/queryClient';
 import type {
+  AiInningsSummary,
   AiSource,
   Ball,
   ChatMessage,
@@ -140,6 +141,19 @@ function appendChatMessage(
   }
   const next = [...list, incoming];
   return next.length > MAX_CHAT_CACHE ? next.slice(-MAX_CHAT_CACHE) : next;
+}
+
+function mergeInningsSummary(
+  match: MatchSummary,
+  summary: AiInningsSummary
+): MatchSummary {
+  const existing = match.inningsSummaries ?? [];
+  const filtered = existing.filter((item) => item.innings !== summary.innings);
+  const next = [...filtered, summary].sort((a, b) => a.innings - b.innings);
+  return {
+    ...match,
+    inningsSummaries: next,
+  };
 }
 
 export function useMatchSocket(
@@ -574,10 +588,28 @@ export function useMatchSocket(
             break;
           }
 
+          case 'innings_summary': {
+            if (msg.matchId !== matchId) {
+              break;
+            }
+            setMatch((prev) =>
+              prev ? mergeInningsSummary(prev, msg.summary) : prev
+            );
+            queryClient.setQueryData<MatchSummary | undefined>(
+              queryKeys.match(matchId),
+              (prev) => (prev ? mergeInningsSummary(prev, msg.summary) : prev)
+            );
+            break;
+          }
+
           case 'match_reset': {
-            activeCycleRef.current = msg.match.cycle;
-            setMatch(msg.match);
-            queryClient.setQueryData(queryKeys.match(matchId), msg.match);
+            const resetMatch: MatchSummary = {
+              ...msg.match,
+              inningsSummaries: msg.match.inningsSummaries ?? [],
+            };
+            activeCycleRef.current = resetMatch.cycle;
+            setMatch(resetMatch);
+            queryClient.setQueryData(queryKeys.match(matchId), resetMatch);
             seenSeqsRef.current.clear();
             pendingCommentaryRef.current.clear();
             ballsRef.current = [];

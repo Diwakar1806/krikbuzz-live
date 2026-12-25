@@ -84,6 +84,15 @@ export interface MatchDrsState {
   reviews: DrsReviewEvent[];
 }
 
+export interface AiInningsSummary {
+  innings: 1 | 2;
+  teamName: string;
+  scoreSummary: string;
+  highlights: string[];
+  source: 'groq' | 'local';
+  generatedAt: string;
+}
+
 export interface MatchSummary {
   id: string;
   title: string;
@@ -105,6 +114,7 @@ export interface MatchSummary {
   bowler: string;
   innings: InningsSummary[];
   drs?: MatchDrsState;
+  inningsSummaries?: AiInningsSummary[];
 }
 
 // Ball contracts (server/utils/scorecard.js serializeBall)
@@ -335,7 +345,7 @@ export interface SendChatResponse {
 }
 
 // AI contracts (M6)
-export type AiSource = 'groq' | 'fallback';
+export type AiSource = 'groq' | 'fallback' | 'guardrail';
 
 export interface AskResponse {
   answer: string;
@@ -396,6 +406,12 @@ export interface WsMatchResetMessage {
   match: MatchSummary;
 }
 
+export interface WsInningsSummaryMessage {
+  type: 'innings_summary';
+  matchId: string;
+  summary: AiInningsSummary;
+}
+
 export type WsServerMessage =
   | WsBallMessage
   | WsReplayDoneMessage
@@ -403,7 +419,8 @@ export type WsServerMessage =
   | WsCommentaryMessage
   | WsChatMessage
   | WsOverScoredMessage
-  | WsMatchResetMessage;
+  | WsMatchResetMessage
+  | WsInningsSummaryMessage;
 
 // UI helper types
 export type ConnectionState =

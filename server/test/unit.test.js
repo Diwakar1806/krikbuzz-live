@@ -17,6 +17,7 @@ import {
   scorePrediction,
 } from '../utils/predictions.js';
 import { buildFallbackCommentary } from '../utils/commentary.js';
+import { buildDeterministicInningsSummary } from '../services/ai.js';
 import {
   buildMatchStats,
   buildFallbackAnswer,
@@ -878,6 +879,24 @@ describe('utils/matchStats.js', () => {
       buildFallbackAnswer('What is the score in this T20?', testStats),
       /don't have that information/i
     );
+  });
+
+  it('buildDeterministicInningsSummary always emits exactly 3 grounded highlights', () => {
+    const inn1Summary = buildDeterministicInningsSummary(stats, 1);
+    assert.equal(inn1Summary.innings, 1);
+    assert.equal(inn1Summary.source, 'local');
+    assert.equal(inn1Summary.teamName, 'Mumbai Mavericks');
+    assert.equal(inn1Summary.scoreSummary, '18/2 (1.0 ov)');
+    assert.equal(inn1Summary.highlights.length, 3);
+    assert.ok(inn1Summary.highlights.every((line) => typeof line === 'string' && line.trim().length > 10));
+    assert.match(inn1Summary.highlights[0], /18\/2/);
+    assert.match(inn1Summary.highlights[1], /Aarav Sharma/);
+    assert.match(inn1Summary.highlights[2], /Santhosh Kumar/);
+
+    const inn2Summary = buildDeterministicInningsSummary(stats, 2);
+    assert.equal(inn2Summary.innings, 2);
+    assert.equal(inn2Summary.highlights.length, 3);
+    assert.ok(inn2Summary.highlights.every((line) => typeof line === 'string' && line.trim().length > 10));
   });
 });
 

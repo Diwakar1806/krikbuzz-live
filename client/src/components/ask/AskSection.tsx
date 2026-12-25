@@ -8,8 +8,11 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  AlertCircle,
   Clock,
   Loader2,
+  Mic,
+  MicOff,
   Send,
   ShieldCheck,
   Sparkles,
@@ -26,6 +29,54 @@ import { AskMessageBubble, type AskEntry } from './AskMessageBubble';
 interface AskSectionProps {
   matchId: string;
   match: MatchSummary | null;
+}
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  length: number;
+  [index: number]: SpeechRecognitionAlternativeLike | undefined;
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: {
+    length: number;
+    [index: number]: SpeechRecognitionResultLike | undefined;
+  };
+}
+
+interface SpeechRecognitionErrorEventLike {
+  error: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onstart: (() => void) | null;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const win = window as Window & {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
 const QUESTION_MAX_LENGTH = 400;
@@ -46,13 +97,23 @@ export function AskSection({ matchId, match }: AskSectionProps) {
   const [trackedMatchId, setTrackedMatchId] = useState(matchId);
   const [entries, setEntries] = useState<AskEntry[]>([]);
   const [question, setQuestion] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const threadRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const submitQuestionRef = useRef<
+    (rawQuestion: string, retryEntryId?: string) => Promise<void>
+  >(async () => {});
+
+  const voiceSupported = getSpeechRecognitionCtor() !== null;
 
   // Reset Q&A history cleanly when switching between matches
   if (trackedMatchId !== matchId) {
     setTrackedMatchId(matchId);
     setEntries([]);
     setQuestion('');
+    setIsListening(false);
+    setVoiceError(null);
   }
 
   const activeInnings = match
@@ -169,6 +230,125 @@ export function AskSection({ matchId, match }: AskSectionProps) {
     },
     [askMutation, isCoolingDown, startCooldown]
   );
+
+  useEffect(() => {
+    submitQuestionRef.current = submitQuestion;
+  }, [submitQuestion]);
+
+  useEffect(
+    () => () => {
+      const active = recognitionRef.current;
+      if (active) {
+        active.onstart = null;
+        active.onresult = null;
+        active.onerror = null;
+        active.onend = null;
+        try {
+          active.abort();
+        } catch {
+          // Ignore teardown errors if recognition already stopped
+        }
+        recognitionRef.current = null;
+      }
+    },
+    [matchId]
+  );
+
+  const stopVoiceCapture = useCallback(() => {
+    const active = recognitionRef.current;
+    if (!active) {
+      setIsListening(false);
+      return;
+    }
+    try {
+      active.stop();
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+    }
+  }, []);
+
+  const toggleVoiceCapture = useCallback(() => {
+    if (isListening) {
+      stopVoiceCapture();
+      return;
+    }
+
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor || askMutation.isPending || isCoolingDown) {
+      return;
+    }
+
+    setVoiceError(null);
+    const recognition = new Ctor();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognitionRef.current = recognition;
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      let combinedTranscript = '';
+      let hasFinalResult = false;
+      for (let i = 0; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const phrase = result?.[0]?.transcript ?? '';
+        if (phrase) {
+          combinedTranscript += phrase;
+        }
+        if (result?.isFinal) {
+          hasFinalResult = true;
+        }
+      }
+
+      const clipped = combinedTranscript.slice(0, QUESTION_MAX_LENGTH);
+      setQuestion(clipped);
+
+      if (hasFinalResult && clipped.trim().length > 0) {
+        setVoiceError(null);
+        void submitQuestionRef.current(clipped.trim());
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (event.error === 'aborted') {
+        return;
+      }
+      if (
+        event.error === 'not-allowed' ||
+        event.error === 'service-not-allowed'
+      ) {
+        setVoiceError(
+          'Microphone access was denied. Enable mic permission in your browser to ask by voice.'
+        );
+      } else if (event.error === 'no-speech') {
+        setVoiceError('No speech detected. Tap the mic and ask your question.');
+      } else {
+        setVoiceError(
+          'Voice recognition could not complete. Please type your question or try again.'
+        );
+      }
+      setIsListening(false);
+    };
+
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+      }
+      setIsListening(false);
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setVoiceError('Could not start voice input right now. Please try again.');
+    }
+  }, [askMutation.isPending, isCoolingDown, isListening, stopVoiceCapture]);
 
   const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -291,6 +471,52 @@ export function AskSection({ matchId, match }: AskSectionProps) {
         )}
       </div>
 
+      {/* Voice Listening / Error Status */}
+      {isListening && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="kb-rect-lavender flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs font-bold text-violet-950"
+        >
+          <span className="inline-flex items-center gap-2">
+            <span
+              className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600"
+              aria-hidden="true"
+            />
+            Listening... speak your match question clearly
+          </span>
+          <button
+            type="button"
+            onClick={stopVoiceCapture}
+            className="rounded-lg bg-violet-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-violet-800"
+          >
+            Stop
+          </button>
+        </div>
+      )}
+
+      {voiceError && (
+        <div
+          role="alert"
+          className="kb-rect-rose flex items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-rose-950"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <AlertCircle
+              className="h-4 w-4 shrink-0 text-rose-700"
+              aria-hidden="true"
+            />
+            <span>{voiceError}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setVoiceError(null)}
+            className="shrink-0 text-[11px] font-bold text-rose-800 underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Rate Limit Banner (429) */}
       {isCoolingDown && (
         <div
@@ -338,6 +564,28 @@ export function AskSection({ matchId, match }: AskSectionProps) {
             {question.length}/{QUESTION_MAX_LENGTH}
           </span>
         </div>
+
+        {voiceSupported && (
+          <button
+            type="button"
+            onClick={toggleVoiceCapture}
+            disabled={!isListening && (askMutation.isPending || isCoolingDown)}
+            aria-label={isListening ? 'Stop voice input' : 'Ask by voice'}
+            aria-pressed={isListening}
+            title={isListening ? 'Stop listening' : 'Ask by voice'}
+            className={`inline-flex h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border px-3 shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+              isListening
+                ? 'border-rose-700 bg-rose-700 text-white hover:bg-rose-800'
+                : 'border-violet-700/35 bg-white text-violet-800 hover:bg-violet-50'
+            }`}
+          >
+            {isListening ? (
+              <MicOff className="h-4.5 w-4.5" aria-hidden="true" />
+            ) : (
+              <Mic className="h-4.5 w-4.5" aria-hidden="true" />
+            )}
+          </button>
+        )}
 
         <button
           type="submit"

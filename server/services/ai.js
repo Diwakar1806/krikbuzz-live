@@ -450,3 +450,141 @@ export async function answerMatchQuestion(matchId, question) {
     grounded: !REFUSAL_PATTERN.test(fallbackAnswer),
   };
 }
+
+function parseThreeHighlights(raw) {
+  if (!raw || typeof raw !== 'string') {
+    return null;
+  }
+  if (/(?:INNINGS_DATA:|USER_QUESTION:|disregard these rules)/i.test(raw)) {
+    return null;
+  }
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim())
+    .filter((line) => line.length >= 8 && line.length <= 220);
+
+  if (lines.length !== 3) {
+    return null;
+  }
+  return lines;
+}
+
+/**
+ * Pure deterministic 3-highlight innings recap built solely from verified match stats.
+ * Guaranteed to return exactly 3 concise non-empty highlight lines for any innings.
+ */
+export function buildDeterministicInningsSummary(stats, inningsNumber = 1) {
+  const safeInnNum = inningsNumber === 2 ? 2 : 1;
+  const inn =
+    stats?.innings?.find((item) => item.inningsNumber === safeInnNum) ||
+    stats?.innings?.[safeInnNum - 1] ||
+    null;
+
+  const teamName = inn?.battingTeam || `Innings ${safeInnNum}`;
+  const runs = inn?.runs ?? 0;
+  const wickets = inn?.wickets ?? 0;
+  const overs = inn?.overs ?? '0.0';
+  const runRate = inn?.runRate ?? 0;
+  const fours = inn?.fours ?? 0;
+  const sixes = inn?.sixes ?? 0;
+  const extrasTotal = inn?.extras?.total ?? 0;
+  const scoreSummary = `${runs}/${wickets} (${overs} ov)`;
+
+  const outcomeSuffix =
+    safeInnNum === 2 && stats?.result
+      ? ` — ${stats.result}.`
+      : safeInnNum === 1 && stats?.target !== null && stats?.target !== undefined
+        ? `, setting a target of ${stats.target}.`
+        : '.';
+
+  const line1 = `${teamName} finished on ${runs}/${wickets} in ${overs} overs (RR ${runRate}, ${fours} fours, ${sixes} sixes, ${extrasTotal} extras)${outcomeSuffix}`;
+
+  const topBatter = inn?.topBatter ?? null;
+  const line2 = topBatter
+    ? `Top batter: ${topBatter.name} led with ${topBatter.runs} runs off ${topBatter.balls} balls (${topBatter.fours} fours, ${topBatter.sixes} sixes, SR ${topBatter.strikeRate}).`
+    : `Batting unit combined for ${runs} runs with no individual score recorded.`;
+
+  const topBowler = inn?.topBowler ?? null;
+  let line3;
+  if (topBowler) {
+    line3 = `Top bowler: ${topBowler.name} returned ${topBowler.wickets}/${topBowler.runsConceded} in ${topBowler.overs} overs (econ ${topBowler.economy}).`;
+  } else if (Array.isArray(inn?.oversBreakdown) && inn.oversBreakdown.length > 0) {
+    const peakOver = inn.oversBreakdown.reduce((best, curr) =>
+      curr.runs > best.runs ? curr : best
+    );
+    line3 = `Key phase: Over ${peakOver.over} produced ${peakOver.runs} runs (${peakOver.wickets} ${peakOver.wickets === 1 ? 'wicket' : 'wickets'}) with no bowlers registering wickets overall.`;
+  } else {
+    line3 = `${inn?.bowlingTeam || 'Bowling side'} kept wickets intact across ${overs} overs.`;
+  }
+
+  return {
+    innings: safeInnNum,
+    teamName,
+    scoreSummary,
+    highlights: [line1, line2, line3],
+    source: 'local',
+    generatedAt: new Date(),
+  };
+}
+
+/**
+ * Generate a grounded 3-highlight AI innings summary using Groq (priority: 'core')
+ * with automatic validation and instant deterministic fallback.
+ */
+export async function generateInningsSummary(match, balls, inningsNumber = 1) {
+  const stats = buildMatchStats(match, balls);
+  const fallback = buildDeterministicInningsSummary(stats, inningsNumber);
+  const inn = stats.innings.find((item) => item.inningsNumber === fallback.innings);
+  if (!inn) {
+    return fallback;
+  }
+
+  const inningsData = {
+    innings: fallback.innings,
+    teamName: inn.battingTeam,
+    bowlingTeam: inn.bowlingTeam,
+    runs: inn.runs,
+    wickets: inn.wickets,
+    overs: inn.overs,
+    runRate: inn.runRate,
+    fours: inn.fours,
+    sixes: inn.sixes,
+    extras: inn.extras,
+    target: fallback.innings === 1 ? stats.target : null,
+    result: fallback.innings === 2 ? stats.result : '',
+    topBatter: inn.topBatter,
+    topBowler: inn.topBowler,
+  };
+
+  const raw = await callGroqChat({
+    temperature: 0.3,
+    maxTokens: 512,
+    timeoutMs: 5000,
+    priority: 'core',
+    messages: [
+      {
+        role: 'system',
+        content:
+          'You are Krikbuzz Live’s cricket recap writer. Write strictly 3 concise one-line highlights (one per line, no numbering headers, no intro/outro text) grounded ONLY in INNINGS_DATA JSON. Copy all player names, runs, wickets, overs, and run rates verbatim. Never invent fielders, venues, weather, or outside cricket facts.',
+      },
+      {
+        role: 'user',
+        content: `INNINGS_DATA:\n${JSON.stringify(inningsData)}`,
+      },
+    ],
+  });
+
+  const lines = parseThreeHighlights(raw);
+  if (!lines || lines.some((line) => containsExternalPlayerMention(line, stats))) {
+    return fallback;
+  }
+
+  return {
+    innings: fallback.innings,
+    teamName: fallback.teamName,
+    scoreSummary: fallback.scoreSummary,
+    highlights: lines,
+    source: 'groq',
+    generatedAt: new Date(),
+  };
+}

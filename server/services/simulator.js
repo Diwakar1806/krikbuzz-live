@@ -4,11 +4,17 @@ import {
   formatOvers,
   calcRunRate,
   serializeBall,
+  serializeInningsSummary,
   computeMatchSummary,
   resolveMatchDrs,
   applyDrsOutcome,
 } from '../utils/scorecard.js';
 import { buildFallbackCommentary } from '../utils/commentary.js';
+import { buildMatchStats } from '../utils/matchStats.js';
+import {
+  buildDeterministicInningsSummary,
+  generateInningsSummary,
+} from './ai.js';
 import { broadcastBall, broadcastEvent, getRoomSize } from './wsHub.js';
 
 const DEMO_MATCH_ID = 'demo';
@@ -1446,27 +1452,35 @@ function buildCompletedMatchPayload(spec) {
     });
   }
 
+  const matchDoc = {
+    id: spec.id,
+    title: spec.title,
+    leagueName: spec.leagueName,
+    format: spec.format,
+    ballType: spec.ballType,
+    category: spec.category,
+    oversPerInnings: spec.oversPerInnings,
+    status: 'completed',
+    cycle: 1,
+    currentInnings: 2,
+    target: spec.target,
+    result: spec.result,
+    tossText: spec.tossText,
+    teams: spec.teams,
+    innings: inningsDocs,
+    drs: drsState,
+    inningsSummaries: [],
+    lastSeq: seq,
+    lastBallAt: lastTimestamp,
+  };
+  const stats = buildMatchStats(matchDoc, ballDocs);
+  matchDoc.inningsSummaries = [
+    buildDeterministicInningsSummary(stats, 1),
+    buildDeterministicInningsSummary(stats, 2),
+  ];
+
   return {
-    matchDoc: {
-      id: spec.id,
-      title: spec.title,
-      leagueName: spec.leagueName,
-      format: spec.format,
-      ballType: spec.ballType,
-      category: spec.category,
-      oversPerInnings: spec.oversPerInnings,
-      status: 'completed',
-      cycle: 1,
-      currentInnings: 2,
-      target: spec.target,
-      result: spec.result,
-      tossText: spec.tossText,
-      teams: spec.teams,
-      innings: inningsDocs,
-      drs: drsState,
-      lastSeq: seq,
-      lastBallAt: lastTimestamp,
-    },
+    matchDoc,
     ballDocs,
   };
 }
@@ -1498,7 +1512,9 @@ export async function seedCompletedMatches() {
           existingInn1?.legalBalls === expectedInn1.legalBalls &&
           existingInn2?.runs === expectedInn2.runs &&
           existingInn2?.wickets === expectedInn2.wickets &&
-          existingInn2?.legalBalls === expectedInn2.legalBalls;
+          existingInn2?.legalBalls === expectedInn2.legalBalls &&
+          Array.isArray(existing.inningsSummaries) &&
+          existing.inningsSummaries.length === 2;
 
         const isCompleteArchive =
           existingBallCount === expectedCount &&
@@ -1642,8 +1658,10 @@ export async function bowlNextBall(
       match.tossText = `${battingTeamName} won the toss and elected to bat`;
       match.innings = createInitialInnings(nextBattingIndex);
       match.drs = createDefaultDrs(drsState.enabled, drsState.maxReviewsPerInnings);
+      match.inningsSummaries = [];
       match.markModified('innings');
       match.markModified('drs');
+      match.markModified('inningsSummaries');
       await match.save();
 
       const summary = computeMatchSummary(match);
@@ -1969,10 +1987,67 @@ export async function bowlNextBall(
           match: summary,
         });
       }
+
+      // G2: generate and broadcast grounded AI innings highlights strictly asynchronously
+      if (inningsCompleted) {
+        void generateAndPersistInningsSummary({
+          matchId,
+          cycle: match.cycle,
+          inningsNumber,
+        });
+      }
     }
 
     return { reset: false, ball: serializedBall, match: summary };
   });
+}
+
+async function generateAndPersistInningsSummary({
+  matchId,
+  cycle,
+  inningsNumber,
+}) {
+  try {
+    const currentMatch = await Match.findOne({ id: matchId }).lean();
+    if (!currentMatch || currentMatch.cycle !== cycle) {
+      return;
+    }
+    if (
+      Array.isArray(currentMatch.inningsSummaries) &&
+      currentMatch.inningsSummaries.some((s) => s.innings === inningsNumber)
+    ) {
+      return;
+    }
+
+    const cycleBalls = await Ball.find({ matchId, cycle }).sort({ seq: 1 }).lean();
+    const summary = await generateInningsSummary(
+      currentMatch,
+      cycleBalls,
+      inningsNumber
+    );
+
+    const updateRes = await Match.updateOne(
+      {
+        id: matchId,
+        cycle,
+        'inningsSummaries.innings': { $ne: inningsNumber },
+      },
+      { $push: { inningsSummaries: summary } }
+    );
+
+    if (updateRes.modifiedCount > 0) {
+      broadcastEvent(matchId, {
+        type: 'innings_summary',
+        matchId,
+        summary: serializeInningsSummary(summary),
+      });
+    }
+  } catch (err) {
+    console.error(
+      `Failed to generate innings summary (${matchId} inn ${inningsNumber}):`,
+      err?.message || 'Unknown error'
+    );
+  }
 }
 
 function runMatchTick(matchId) {
