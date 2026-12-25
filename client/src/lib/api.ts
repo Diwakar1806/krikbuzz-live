@@ -404,3 +404,69 @@ export function askRulesAi(
 
 export const fetchLeaguesDirectory = fetchLeagueRules;
 export const askLeaguesAi = askRulesAi;
+
+// Cricket Stadiums catalog & grounded AI Q&A contracts (server/routes/stadiums.js)
+export interface CricketStadiumItem {
+  id: string;
+  name: string;
+  city: string;
+  country: string;
+  capacity: string;
+  capacityNum: number;
+  opened: string;
+  homeTeams: string[];
+  pitchProfile: string;
+  notableFact: string;
+  wikiTitle: string;
+}
+
+export interface StadiumsDirectoryResponse {
+  countries: string[];
+  stadiums: CricketStadiumItem[];
+}
+
+export interface StadiumsAskResponse {
+  answer: string;
+  source: 'groq' | 'local';
+  matchedStadiumId: string | null;
+  matchedStadiumName: string | null;
+}
+
+export function fetchCricketStadiums(opts?: {
+  country?: string;
+  q?: string;
+}): Promise<StadiumsDirectoryResponse> {
+  const params = new URLSearchParams();
+  if (opts?.country && opts.country.trim() && opts.country.trim().toLowerCase() !== 'all') {
+    params.set('country', opts.country.trim());
+  }
+  if (opts?.q && opts.q.trim()) {
+    params.set('q', opts.q.trim());
+  }
+  const qs = params.toString();
+  return request<StadiumsDirectoryResponse>(
+    `/api/stadiums${qs ? `?${qs}` : ''}`,
+    { auth: false }
+  );
+}
+
+export function askStadiumsAi(
+  question: string,
+  stadiumId?: string,
+  country?: string
+): Promise<StadiumsAskResponse> {
+  const body: { question: string; stadiumId?: string; country?: string } = {
+    question,
+  };
+  if (stadiumId && stadiumId.trim()) {
+    body.stadiumId = stadiumId.trim();
+  }
+  if (country && country.trim() && country.trim().toLowerCase() !== 'all') {
+    body.country = country.trim();
+  }
+  return request<StadiumsAskResponse>('/api/stadiums/ask', {
+    method: 'POST',
+    body,
+    auth: false,
+  });
+}

@@ -5,6 +5,7 @@ import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
+  Globe2,
   Layers,
   Radio,
   Search,
@@ -23,7 +24,7 @@ import {
   UPCOMING_MATCHES,
   type LeagueInfo,
 } from '../../data/cricketHubData';
-import { fetchLeaguesDirectory } from '../../lib/api';
+import { fetchCricketStadiums, fetchLeaguesDirectory } from '../../lib/api';
 import type { MatchSummary } from '../../types/cricket';
 
 export type TopLevelRoute =
@@ -32,7 +33,8 @@ export type TopLevelRoute =
   | 'teams'
   | 'series'
   | 'stats'
-  | 'leagues';
+  | 'leagues'
+  | 'stadiums';
 
 interface GlobalSearchModalProps {
   matches: MatchSummary[];
@@ -43,6 +45,7 @@ interface GlobalSearchModalProps {
   onSelectTeam: (team: DirectoryTeam) => void;
   onSelectLeague: (league: LeagueInfo) => void;
   onSelectLeagueGuide: (leagueId?: string) => void;
+  onSelectStadiums: (query?: string) => void;
 }
 
 const POPULAR_SEARCHES: readonly string[] = [
@@ -63,6 +66,7 @@ export function GlobalSearchModal({
   onSelectTeam,
   onSelectLeague,
   onSelectLeagueGuide,
+  onSelectStadiums,
 }: GlobalSearchModalProps) {
   const titleId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -70,6 +74,11 @@ export function GlobalSearchModal({
   const leaguesDirectoryQuery = useQuery({
     queryKey: ['leagues-directory'],
     queryFn: () => fetchLeaguesDirectory(),
+    staleTime: 5 * 60_000,
+  });
+  const stadiumsQuery = useQuery({
+    queryKey: ['cricket-stadiums'],
+    queryFn: () => fetchCricketStadiums(),
     staleTime: 5 * 60_000,
   });
 
@@ -97,6 +106,7 @@ export function GlobalSearchModal({
   const results = useMemo(() => {
     const activeMatches = matches.filter((m) => m.status !== 'completed');
     const ruleLeagues = leaguesDirectoryQuery.data?.leagues ?? [];
+    const allStadiums = stadiumsQuery.data?.stadiums ?? [];
     if (!needle) {
       return {
         liveMatches: activeMatches,
@@ -106,6 +116,7 @@ export function GlobalSearchModal({
         teams: [],
         leagues: [],
         ruleEntries: [],
+        stadiums: [],
       };
     }
 
@@ -176,6 +187,14 @@ export function GlobalSearchModal({
         )
     );
 
+    const stadiums = allStadiums.filter(
+      (s) =>
+        s.name.toLowerCase().includes(needle) ||
+        s.city.toLowerCase().includes(needle) ||
+        s.country.toLowerCase().includes(needle) ||
+        s.homeTeams.some((team) => team.toLowerCase().includes(needle))
+    );
+
     return {
       liveMatches,
       completedMatches,
@@ -184,8 +203,9 @@ export function GlobalSearchModal({
       teams,
       leagues,
       ruleEntries,
+      stadiums,
     };
-  }, [matches, needle, leaguesDirectoryQuery.data?.leagues]);
+  }, [matches, needle, leaguesDirectoryQuery.data?.leagues, stadiumsQuery.data?.stadiums]);
 
   const totalCount =
     results.liveMatches.length +
@@ -194,7 +214,8 @@ export function GlobalSearchModal({
     results.players.length +
     results.teams.length +
     results.leagues.length +
-    results.ruleEntries.length;
+    results.ruleEntries.length +
+    results.stadiums.length;
 
   return (
     <div
@@ -550,6 +571,41 @@ export function GlobalSearchModal({
                     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neon-gold">
                       <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Table</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {needle && results.stadiums.length > 0 && (
+            <div>
+              <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-neon-emerald-bright uppercase">
+                <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Cricket Stadiums</span>
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {results.stadiums.slice(0, 5).map((stadium) => (
+                  <button
+                    key={stadium.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectStadiums(stadium.name);
+                      onClose();
+                    }}
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-sm font-bold text-white">
+                        {stadium.name}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {stadium.city}, {stadium.country} · {stadium.capacity}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-neon-emerald-bright">
+                      <span>Venue</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </button>
                 ))}

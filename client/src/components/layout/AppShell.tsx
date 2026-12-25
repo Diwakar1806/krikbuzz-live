@@ -60,6 +60,7 @@ const SITE_NAV_ITEMS: readonly { id: TopLevelRoute; label: string }[] = [
   { id: 'series', label: 'Series' },
   { id: 'stats', label: 'Stats' },
   { id: 'leagues', label: 'Leagues' },
+  { id: 'stadiums', label: 'Cricket Stadiums' },
 ];
 
 const ALL_TABS: NavItem[] = [
@@ -208,7 +209,7 @@ export function AppShell({
 
             <nav
               aria-label="Primary site navigation"
-              className="hidden items-center gap-1 md:flex lg:gap-1.5"
+              className="hidden items-center gap-0.5 md:flex lg:gap-1"
             >
               {SITE_NAV_ITEMS.map((item) => {
                 const isActive = activeRoute === item.id;
@@ -218,7 +219,7 @@ export function AppShell({
                     type="button"
                     onClick={() => onNavigateRoute(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative inline-flex h-9 items-center rounded-lg px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright ${
+                    className={`relative inline-flex h-9 items-center rounded-lg px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright lg:px-3 ${
                       isActive
                         ? 'bg-white/8 font-bold text-white'
                         : 'font-medium text-slate-300 hover:bg-white/5 hover:text-white'

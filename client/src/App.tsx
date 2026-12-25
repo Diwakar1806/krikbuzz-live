@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { LeaguesPage } from './components/hub/LeaguesPage';
 import { PlayersPage } from './components/hub/PlayersPage';
 import { SeriesPage } from './components/hub/SeriesPage';
+import { StadiumsPage } from './components/hub/StadiumsPage';
 import { StatsPage } from './components/hub/StatsPage';
 import { TeamsPage } from './components/hub/TeamsPage';
 import { BattingIntroSplash } from './components/intro/BattingIntroSplash';
@@ -67,6 +68,7 @@ const ROUTE_PATHS: Record<TopLevelRoute, string> = {
   series: '/series',
   stats: '/stats',
   leagues: '/leagues',
+  stadiums: '/stadiums',
 };
 
 const ROUTE_TITLES: Record<TopLevelRoute, string> = {
@@ -76,6 +78,7 @@ const ROUTE_TITLES: Record<TopLevelRoute, string> = {
   series: 'Series & Leagues · Krikbuzz Live',
   stats: 'Stats Corner · Krikbuzz Live',
   leagues: 'Leagues Directory & Rules · Krikbuzz Live',
+  stadiums: 'Cricket Stadiums · Krikbuzz Live',
 };
 
 function readTabFromHash(): AppTab {
@@ -93,6 +96,7 @@ function readAppRoute(): ParsedAppRoute {
   if (path === '/stats') return { kind: 'stats' };
   // Treat legacy /rules bookmarks cleanly as an alias for /leagues
   if (path === '/leagues' || path === '/rules') return { kind: 'leagues' };
+  if (path === '/stadiums') return { kind: 'stadiums' };
 
   const hit = MATCH_PATH_REGEX.exec(window.location.pathname);
   if (hit) {
@@ -135,6 +139,8 @@ export default function App() {
     string | undefined
   >(undefined);
   const [leaguesNavToken, setLeaguesNavToken] = useState(0);
+  const [stadiumSearchPrefill, setStadiumSearchPrefill] = useState('');
+  const [stadiumsNavToken, setStadiumsNavToken] = useState(0);
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
   const [searchLeague, setSearchLeague] = useState<LeagueInfo | null>(null);
 
@@ -231,6 +237,9 @@ export default function App() {
       if (nextRoute !== 'leagues') {
         setSelectedLeagueGuideId(undefined);
       }
+      if (nextRoute !== 'stadiums') {
+        setStadiumSearchPrefill('');
+      }
       setRoute({ kind: nextRoute });
       if (typeof window !== 'undefined') {
         const nextPath = ROUTE_PATHS[nextRoute];
@@ -299,6 +308,15 @@ export default function App() {
       setSelectedLeagueGuideId(leagueId);
       setLeaguesNavToken((current) => current + 1);
       navigateRoute('leagues');
+    },
+    [navigateRoute]
+  );
+
+  const openStadiumsFromSearch = useCallback(
+    (query?: string) => {
+      setStadiumSearchPrefill(query ?? '');
+      setStadiumsNavToken((current) => current + 1);
+      navigateRoute('stadiums');
     },
     [navigateRoute]
   );
@@ -554,6 +572,7 @@ export default function App() {
           onSelectTeam={() => navigateRoute('teams')}
           onSelectLeague={openLeagueFromSearch}
           onSelectLeagueGuide={openLeagueGuideFromSearch}
+          onSelectStadiums={openStadiumsFromSearch}
         />
       )}
       <LeaguePointsModal
@@ -612,6 +631,11 @@ export default function App() {
             <LeaguesPage
               key={`leagues-${leaguesNavToken}`}
               initialLeagueId={selectedLeagueGuideId}
+            />
+          ) : route.kind === 'stadiums' ? (
+            <StadiumsPage
+              key={`stadiums-${stadiumsNavToken}`}
+              initialQuery={stadiumSearchPrefill}
             />
           ) : (
             <StatsPage />
