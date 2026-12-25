@@ -12,6 +12,7 @@ import predictionsRouter from './routes/predictions.js';
 import chatRouter from './routes/chat.js';
 import askRouter from './routes/ask.js';
 import rulesRouter from './routes/rules.js';
+import stadiumsRouter from './routes/stadiums.js';
 import * as wsHub from './services/wsHub.js';
 import { scoreCompletedOver } from './services/predictions.js';
 import { generateAndBroadcastCommentary } from './services/ai.js';
@@ -79,6 +80,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRouter);
 app.use('/api/leagues', rulesRouter);
 app.use('/api/rules', rulesRouter);
+app.use('/api/stadiums', stadiumsRouter);
 app.use('/api/matches', matchesRouter);
 app.use('/api/matches', predictionsRouter);
 app.use('/api/matches', chatRouter);

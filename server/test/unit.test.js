@@ -25,6 +25,8 @@ import {
 import { moderateMessage } from '../services/moderation.js';
 import { LEAGUE_RULE_CATEGORIES, LEAGUE_RULES } from '../data/leagueRules.js';
 import { buildRulesFallbackAnswer } from '../routes/rules.js';
+import { STADIUM_COUNTRIES, CRICKET_STADIUMS } from '../data/stadiums.js';
+import { buildStadiumFallbackAnswer } from '../routes/stadiums.js';
 
 function createFixtureMatch(overrides = {}) {
   return {
@@ -982,5 +984,53 @@ describe('data/leagueRules.js & routes/rules.js (offline)', () => {
     const offTopic = buildRulesFallbackAnswer('What is the recipe for pasta?');
     assert.match(offTopic, /only help with cricket rules/i);
     assert.doesNotMatch(offTopic, /boil|sauce|garlic/i);
+  });
+});
+
+describe('data/stadiums.js & routes/stadiums.js (offline)', () => {
+  it('contains 26 valid stadiums across 10 cricketing nations', () => {
+    assert.equal(STADIUM_COUNTRIES.length, 10);
+    assert.equal(CRICKET_STADIUMS.length, 26);
+
+    const countrySet = new Set(STADIUM_COUNTRIES);
+    const idSet = new Set();
+
+    for (const s of CRICKET_STADIUMS) {
+      assert.ok(typeof s.id === 'string' && s.id.trim().length > 0);
+      assert.equal(idSet.has(s.id), false, `duplicate stadium id: ${s.id}`);
+      idSet.add(s.id);
+
+      assert.ok(typeof s.name === 'string' && s.name.trim().length > 0);
+      assert.ok(typeof s.city === 'string' && s.city.trim().length > 0);
+      assert.equal(countrySet.has(s.country), true, `invalid country for ${s.id}`);
+      assert.ok(typeof s.capacity === 'string' && s.capacity.trim().length > 0);
+      assert.ok(typeof s.capacityNum === 'number' && s.capacityNum > 0);
+      assert.ok(typeof s.opened === 'string' && s.opened.trim().length > 0);
+      assert.equal(Array.isArray(s.homeTeams) && s.homeTeams.length > 0, true);
+      assert.ok(typeof s.pitchProfile === 'string' && s.pitchProfile.trim().length > 0);
+      assert.ok(typeof s.notableFact === 'string' && s.notableFact.trim().length > 0);
+      assert.ok(typeof s.wikiTitle === 'string' && s.wikiTitle.trim().length > 0);
+    }
+  });
+
+  it('buildStadiumFallbackAnswer answers largest, Lord’s, Australia, and refuses off-topic prompts', () => {
+    const largest = buildStadiumFallbackAnswer('Which is the largest cricket stadium in the world?');
+    assert.match(largest, /Narendra Modi Stadium/i);
+    assert.match(largest, /132,000/);
+
+    const lords = buildStadiumFallbackAnswer("Tell me about Lord's pitch and capacity");
+    assert.match(lords, /Lord's/i);
+    assert.match(lords, /31,100/);
+    assert.match(lords, /slope|seam/i);
+
+    const aus = buildStadiumFallbackAnswer('Stadiums in Australia');
+    assert.match(aus, /Melbourne Cricket Ground/i);
+    assert.match(aus, /Perth Stadium/i);
+    assert.match(aus, /Adelaide Oval/i);
+    assert.match(aus, /Sydney Cricket Ground/i);
+
+    const offTopic = buildStadiumFallbackAnswer('Give me a cake recipe');
+    assert.match(offTopic, /only help with cricket stadiums/i);
+    assert.doesNotMatch(offTopic, /flour|sugar|bake/i);
   });
 });
