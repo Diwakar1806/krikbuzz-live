@@ -1,15 +1,13 @@
 import { Router } from 'express';
 import { CRICKET_STADIUMS, STADIUM_COUNTRIES } from '../data/stadiums.js';
 import { createUserRateLimiter } from '../middleware/rateLimit.js';
-import {
-  isGroqCoolingDown,
-  recordGroqRateLimit,
-  shouldSendReasoningParams,
-} from '../services/ai.js';
+import { callGroqChat } from '../services/ai.js';
 
 const router = Router();
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
+const MAX_SEARCH_QUERY_LEN = 100;
+const MAX_FILTER_LEN = 60;
+const CAPACITY_QUESTION_PATTERN = /\b(capacity|seats?|seating|largest|biggest|smallest|most seats|lowest capacity)\b/i;
 const REFUSAL_MESSAGE =
   "I can only help with cricket stadiums, capacities, pitch conditions, home teams, and venue history across our international catalog. Try asking 'Which is the largest cricket stadium in the world?' or 'Stadiums in Australia'.";
 
@@ -52,13 +50,7 @@ const STADIUM_TOPIC_PATTERN =
   /\b(stadium|stadiums|ground|grounds|venue|venues|arena|pitch|pitches|surface|capacity|seats?|seating|largest|biggest|smallest|oldest|newest|opened|built|founded|home team|home teams|city|country|dew|spin|pace|bounce|swing|slope|altitude|outfield|boundaries|cricket|test|odi|t20|ipl|bbl|world cup)\b/i;
 
 const STADIUM_CONTEXT_PATTERN =
-  /\b(it|this|that|here|capacity|seats?|pitch|surface|opened|built|when|where|who|home|team|teams|city|country|dew|spin|pace|bounce|swing|fact|history|summary|compare|largest|biggest|smallest|oldest|newest)\b/i;
-
-function isGroqConfigured() {
-  const apiKey = process.env.GROQ_API_KEY?.trim();
-  const model = process.env.GROQ_MODEL?.trim();
-  return Boolean(apiKey && !apiKey.toUpperCase().includes('YOUR_') && model);
-}
+  /\b(capacity|seats?|seating|pitch|pitches|surface|opened|built|founded|home|team|teams|club|clubs|city|country|dew|spin|pace|bounce|swing|slope|fact|history|summary|compare|largest|biggest|smallest|oldest|newest|cricket|venue|ground|stadium)\b/i;
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -234,16 +226,36 @@ export function buildStadiumFallbackAnswer(
   return `Our catalog tracks ${CRICKET_STADIUMS.length} iconic cricket stadiums across ${STADIUM_COUNTRIES.length} countries, from Narendra Modi Stadium (132,000) and MCG (100,024) to Lord's (1814) and Basin Reserve (11,600). Ask about any venue's capacity, pitch profile, history, or home teams!`;
 }
 
-async function callGroqStadiumsChat({ question, contextStadiums }) {
-  if (!isGroqConfigured() || isGroqCoolingDown()) {
-    return null;
+function hasUngroundedCapacityNumber(answer, contextStadiums, question) {
+  if (!CAPACITY_QUESTION_PATTERN.test(question)) {
+    return false;
   }
+  const allowedNumbers = new Set();
+  for (const s of contextStadiums) {
+    allowedNumbers.add(Number(s.capacityNum));
+    const openedNum = Number(s.opened);
+    if (Number.isFinite(openedNum)) {
+      allowedNumbers.add(openedNum);
+    }
+  }
+  const matches = answer.match(/\b\d{1,3}(?:,\d{3})+\b|\b\d{4,7}\b/g);
+  if (!matches) {
+    return false;
+  }
+  for (const rawNum of matches) {
+    const val = Number(rawNum.replaceAll(',', ''));
+    // Ignore calendar years (1800-2035) even if mentioned alongside capacity
+    if (!Number.isFinite(val) || val < 1000 || (val >= 1800 && val <= 2035 && !rawNum.includes(','))) {
+      continue;
+    }
+    if (!allowedNumbers.has(val)) {
+      return true;
+    }
+  }
+  return false;
+}
 
-  const apiKey = process.env.GROQ_API_KEY.trim();
-  const model = process.env.GROQ_MODEL.trim();
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
-
+async function callGroqStadiumsChat({ question, contextStadiums }) {
   const compactContext = contextStadiums.map((s) => ({
     id: s.id,
     name: s.name,
@@ -256,10 +268,11 @@ async function callGroqStadiumsChat({ question, contextStadiums }) {
     notableFact: s.notableFact,
   }));
 
-  const requestBody = {
-    model,
+  const raw = await callGroqChat({
     temperature: 0.2,
-    max_completion_tokens: 512,
+    maxTokens: 512,
+    timeoutMs: 6000,
+    priority: 'catalog',
     messages: [
       {
         role: 'system',
@@ -271,65 +284,40 @@ async function callGroqStadiumsChat({ question, contextStadiums }) {
         content: `STADIUM_CONTEXT:\n${JSON.stringify(compactContext)}\n\nUSER_QUESTION:\n${question}`,
       },
     ],
-  };
+  });
 
-  if (shouldSendReasoningParams(model)) {
-    requestBody.reasoning_effort = 'low';
-    requestBody.reasoning_format = 'hidden';
-  }
-
-  try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: controller.signal,
-      body: JSON.stringify(requestBody),
-    });
-
-    if (response.status === 429) {
-      recordGroqRateLimit(response.headers.get('retry-after'));
-      return null;
-    }
-
-    if (!response.ok) {
-      console.warn(`Groq stadiums HTTP ${response.status}; using local fallback`);
-      return null;
-    }
-
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) {
-      console.warn('Groq stadiums returned empty content; using local fallback');
-      return null;
-    }
-
-    const cleaned = content.trim();
-    if (/(?:STADIUM_CONTEXT:|USER_QUESTION:)/i.test(cleaned)) {
-      return null;
-    }
-    return cleaned;
-  } catch (err) {
-    console.warn(`Groq stadiums request failed (${err.message}); using local fallback`);
+  if (!raw || typeof raw !== 'string') {
     return null;
-  } finally {
-    clearTimeout(timeoutId);
   }
+  const cleaned = raw.trim();
+  if (!cleaned || /(?:STADIUM_CONTEXT:|USER_QUESTION:|disregard these rules)/i.test(cleaned)) {
+    return null;
+  }
+  if (hasUngroundedCapacityNumber(cleaned, contextStadiums, question)) {
+    return null;
+  }
+  return cleaned;
 }
 
 router.get('/', (req, res) => {
-  const rawCountry =
-    typeof req.query.country === 'string' ? req.query.country.trim().toLowerCase() : '';
-  const rawQ =
-    typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
+  const rawCountry = typeof req.query.country === 'string' ? req.query.country.trim() : '';
+  const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+
+  if (rawQ.length > MAX_SEARCH_QUERY_LEN) {
+    return res.status(400).json({ error: 'Search query too long (max 100 chars)' });
+  }
+  if (rawCountry.length > MAX_FILTER_LEN) {
+    return res.status(400).json({ error: 'Country filter too long (max 60 chars)' });
+  }
+
+  const countryLower = rawCountry.toLowerCase();
+  const qLower = rawQ.toLowerCase();
 
   const filtered = CRICKET_STADIUMS.filter((stadium) => {
-    if (rawCountry && rawCountry !== 'all' && stadium.country.toLowerCase() !== rawCountry) {
+    if (countryLower && countryLower !== 'all' && stadium.country.toLowerCase() !== countryLower) {
       return false;
     }
-    if (!rawQ) return true;
+    if (!qLower) return true;
     const blob = [
       stadium.name,
       stadium.city,
@@ -342,7 +330,7 @@ router.get('/', (req, res) => {
     ]
       .join(' ')
       .toLowerCase();
-    return blob.includes(rawQ);
+    return blob.includes(qLower);
   });
 
   return res.status(200).json({
@@ -362,6 +350,24 @@ router.post('/ask', stadiumsAskLimiter, async (req, res) => {
       return res
         .status(400)
         .json({ error: 'Question must be between 2 and 300 characters' });
+    }
+
+    if (req.body?.stadiumId !== undefined && req.body?.stadiumId !== null) {
+      if (
+        typeof req.body.stadiumId !== 'string' ||
+        req.body.stadiumId.trim().length > MAX_FILTER_LEN
+      ) {
+        return res.status(400).json({ error: 'Invalid stadiumId (max 60 chars)' });
+      }
+    }
+
+    if (req.body?.country !== undefined && req.body?.country !== null) {
+      if (
+        typeof req.body.country !== 'string' ||
+        req.body.country.trim().length > MAX_FILTER_LEN
+      ) {
+        return res.status(400).json({ error: 'Invalid country filter (max 60 chars)' });
+      }
     }
 
     const rawStadiumId =
@@ -401,9 +407,24 @@ router.post('/ask', stadiumsAskLimiter, async (req, res) => {
         ...matchedStadiums.filter((s) => s.id !== selectedStadium.id),
       ].slice(0, 4);
     } else if (isSuperlative) {
-      contextStadiums = [...CRICKET_STADIUMS]
-        .sort((a, b) => b.capacityNum - a.capacityNum)
-        .slice(0, 5);
+      const qLower = question.toLowerCase();
+      if (/\b(oldest|earliest)\b/.test(qLower)) {
+        contextStadiums = [...CRICKET_STADIUMS]
+          .sort((a, b) => Number(a.opened) - Number(b.opened))
+          .slice(0, 5);
+      } else if (/\b(newest|most recent|latest)\b/.test(qLower)) {
+        contextStadiums = [...CRICKET_STADIUMS]
+          .sort((a, b) => Number(b.opened) - Number(a.opened))
+          .slice(0, 5);
+      } else if (/\b(smallest|lowest capacity|tiniest)\b/.test(qLower)) {
+        contextStadiums = [...CRICKET_STADIUMS]
+          .sort((a, b) => a.capacityNum - b.capacityNum)
+          .slice(0, 5);
+      } else {
+        contextStadiums = [...CRICKET_STADIUMS]
+          .sort((a, b) => b.capacityNum - a.capacityNum)
+          .slice(0, 5);
+      }
     } else if (mentionedCountry && matchedStadiums.length === 0) {
       contextStadiums = CRICKET_STADIUMS.filter(
         (s) => s.country === mentionedCountry

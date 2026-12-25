@@ -20,12 +20,18 @@ async function checkServerReachable() {
 }
 
 const serverUp = await checkServerReachable();
+const requireIntegration = process.env.REQUIRE_INTEGRATION === '1';
 const skipReason = serverUp
   ? false
   : `No server reachable at ${BASE_URL}. Start it first (cd server && npm start) or set TEST_BASE_URL.`;
 
 if (!serverUp) {
-  console.warn(`[integration] SKIPPING: ${skipReason}`);
+  if (requireIntegration) {
+    console.error(`[integration] REQUIRED GATE FAILED: ${skipReason}`);
+    process.exitCode = 1;
+  } else {
+    console.warn(`[integration] SKIPPING: ${skipReason}`);
+  }
 }
 
 async function apiJson(path, options = {}) {
@@ -468,5 +474,86 @@ describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
       });
     });
     assert.equal(closeCode, 1008);
+  });
+
+  it('leagues and stadiums APIs enforce query caps, grounded answers, and off-topic refusals', async () => {
+    const leaguesList = await apiJson('/api/leagues');
+    assert.equal(leaguesList.res.status, 200);
+    assert.ok(Array.isArray(leaguesList.data?.leagues) && leaguesList.data.leagues.length >= 30);
+
+    const longLeagueQ = await apiJson(`/api/leagues?q=${'a'.repeat(101)}`);
+    assert.equal(longLeagueQ.res.status, 400);
+
+    const leagueAsk = await apiJson('/api/leagues/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Who won IPL 2026 and who was the runner-up?', leagueId: 'ipl' }),
+    });
+    assert.equal(leagueAsk.res.status, 200);
+    assert.match(leagueAsk.data?.answer || '', /Royal Challengers Bengaluru/i);
+
+    const leagueOffTopic = await apiJson('/api/leagues/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How do I cook it?', leagueId: 'ipl' }),
+    });
+    assert.equal(leagueOffTopic.res.status, 200);
+    assert.match(leagueOffTopic.data?.answer || '', /only help with cricket rules/i);
+
+    const stadiumsList = await apiJson('/api/stadiums');
+    assert.equal(stadiumsList.res.status, 200);
+    assert.ok(Array.isArray(stadiumsList.data?.stadiums) && stadiumsList.data.stadiums.length === 26);
+
+    const longStadiumQ = await apiJson(`/api/stadiums?q=${'s'.repeat(101)}`);
+    assert.equal(longStadiumQ.res.status, 400);
+
+    const oldestAsk = await apiJson('/api/stadiums/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Which is the oldest stadium?' }),
+    });
+    assert.equal(oldestAsk.res.status, 200);
+    assert.match(oldestAsk.data?.answer || '', /Lord's/i);
+    assert.match(oldestAsk.data?.answer || '', /1814/);
+
+    const stadiumOffTopic = await apiJson('/api/stadiums/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'How do I cook it?', stadiumId: 'lords-cricket-ground' }),
+    });
+    assert.equal(stadiumOffTopic.res.status, 200);
+    assert.match(stadiumOffTopic.data?.answer || '', /only help with cricket stadiums/i);
+  });
+
+  it('completed-kpl-1 scorecard totals match scoreboard totals 1:1 and DRS quotas match match configs', async () => {
+    const [matchRes, scorecardRes] = await Promise.all([
+      apiJson('/api/matches/completed-kpl-1'),
+      apiJson('/api/matches/completed-kpl-1/scorecard'),
+    ]);
+    assert.equal(matchRes.res.status, 200);
+    assert.equal(scorecardRes.res.status, 200);
+
+    for (let i = 0; i < 2; i += 1) {
+      const mInn = matchRes.data.match.innings[i];
+      const sInn = scorecardRes.data.scorecard.innings[i];
+      assert.equal(sInn.runs, mInn.runs, `inn ${i + 1} runs must reconcile`);
+      assert.equal(sInn.wickets, mInn.wickets, `inn ${i + 1} wickets must reconcile`);
+      assert.equal(sInn.legalBalls, mInn.legalBalls, `inn ${i + 1} legalBalls must reconcile`);
+      assert.equal(sInn.overs, mInn.overs, `inn ${i + 1} overs must reconcile`);
+    }
+
+    const expectedDrs = [
+      { id: 'domestic-t20', enabled: false, max: 0 },
+      { id: 'completed-odi-w-1', enabled: false, max: 0 },
+      { id: 'test-red', enabled: true, max: 3 },
+      { id: 'demo', enabled: true, max: 2 },
+      { id: 'challenger-t20', enabled: true, max: 1 },
+    ];
+    for (const item of expectedDrs) {
+      const res = await apiJson(`/api/matches/${item.id}`);
+      assert.equal(res.res.status, 200, `expected 200 for ${item.id}`);
+      assert.equal(res.data.match.drs.enabled, item.enabled, `${item.id} drs.enabled`);
+      assert.equal(res.data.match.drs.maxReviewsPerInnings, item.max, `${item.id} drs.maxReviewsPerInnings`);
+    }
   });
 });

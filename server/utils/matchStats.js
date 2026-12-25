@@ -4,7 +4,21 @@ const REFUSAL_MESSAGE = "I don't have that information in the current match data
 
 // Ungrounded topics/attributes absent from our match schema — checked before intent matching
 const UNGROUNDED_TOPIC_PATTERN =
-  /\b(?:weather|rain|raining|forecast|temperature|temp|humidity|wind|clouds?|stadium|venue|ground|pitch|umpire|referee|crowd|attendance|spectators?|tickets?|prize|sponsors?|coach|captain|salary|auction|age|height|weight|birthdate|birthday|born|career|history|injured|injury|injuries|ipl|world\s+cup|odi|test\s+match|ranji|ashes|betting|odds|fantasy|dream11)\b/;
+  /\b(?:weather|rain|raining|forecast|temperature|temp|humidity|wind|clouds?|stadium|venue|ground|pitch|umpire|referee|crowd|attendance|spectators?|tickets?|prize|sponsors?|coach|captain|salary|auction|age|height|weight|birthdate|birthday|born|career|history|injured|injury|injuries|ipl|world\s+cup|ranji|ashes|betting|odds|fantasy|dream11)\b/;
+
+function isFormatMismatch(q, matchFormat) {
+  const fmt = String(matchFormat || '').toLowerCase();
+  const isT20 = fmt.includes('t20');
+  const isOdi = fmt.includes('odi') || fmt.includes('one day');
+  const isTest = fmt.includes('test');
+
+  if (/\b(?:odi|one[- ]day)\b/.test(q) && !isOdi) return true;
+  if (/\btest\s+(?:match|series|career|cricket|average|runs|wickets)\b/.test(q) && !isTest) {
+    return true;
+  }
+  if (/\bt20i?\b/.test(q) && !isT20) return true;
+  return false;
+}
 
 // Refuse future outcome predictions while allowing factual chase questions ("will MM need to win?")
 const PREDICTION_PATTERN =
@@ -746,9 +760,10 @@ export function buildFallbackAnswer(question, stats) {
 
   const roster = buildRosterLookup(stats);
 
-  // Refuse out-of-scope, ungrounded, future-prediction, external-player, or unknown-player questions
+  // Refuse out-of-scope, ungrounded, format-mismatch, prediction, external-player, or unknown-player questions
   if (
     UNGROUNDED_TOPIC_PATTERN.test(q) ||
+    isFormatMismatch(q, stats.format) ||
     PREDICTION_PATTERN.test(q) ||
     WILL_WIN_PATTERN.test(q) ||
     mentionsExternalPlayer(q, roster) ||

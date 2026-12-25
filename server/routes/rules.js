@@ -4,15 +4,14 @@ import {
   LEAGUE_RULES,
 } from '../data/leagueRules.js';
 import { createUserRateLimiter } from '../middleware/rateLimit.js';
-import {
-  isGroqCoolingDown,
-  recordGroqRateLimit,
-  shouldSendReasoningParams,
-} from '../services/ai.js';
+import { callGroqChat } from '../services/ai.js';
 
 const router = Router();
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
+const MAX_SEARCH_QUERY_LEN = 100;
+const MAX_LEAGUE_ID_LEN = 60;
+const WANTS_SEASONS_PATTERN =
+  /\b(winner|winners|champion|champions|runner[- ]?up|runners[- ]?up|previous seasons?|last season|past seasons?|who won|final|finals|20\d{2})\b/i;
 const REFUSAL_MESSAGE =
   "I can only help with cricket rules, formats, DRS regulations, and tournament history across ICC, BCCI, franchise, and state leagues. Try asking something like 'What is the Impact Player rule in IPL?' or 'How does the toss work in C.K. Nayudu Trophy?'.";
 
@@ -65,7 +64,7 @@ const CRICKET_TOPIC_PATTERN =
   /\b(cricket|rule|rules|regulation|regulations|format|formats|drs|review|reviews|impact player|powerplay|power surge|bouncer|bouncers|stop clock|super over|follow[- ]?on|new ball|red ball|white ball|pink ball|toss|bat flip|over rate|no[- ]?ball|free hit|wide|wides|lbw|wicket|wickets|innings|over|overs|bowler|batter|batting|bowling|overseas|substitute|timeout|points|bonus|nrr|net run rate|draw|tie|knockout|playoff|eliminator|qualifier|franchise|domestic|zonal|interzonal|icc|bcci|ecb|cricket australia|u-?23|u-?19|u-?16|u-?15|first[- ]?class|list a|tournament|tournaments|league|leagues|trophy|cup|history|founded|titles?|champion|champions|winner|winners|runner[- ]?up|runners[- ]?up|season|seasons|who won)\b/i;
 
 const LEAGUE_CONTEXT_PATTERN =
-  /\b(it|this|that|here|rule|rules|history|founded|when|who|how|many|format|ball|drs|review|toss|points|teams?|winner|winners|runner|champion|season|seasons|titles?|overs?|powerplay|surge|bouncer|clock|impact|overseas|sub|substitute|bonus|follow|tie|draw|playoff|fact|summary|explain|20\d{2})\b/i;
+  /\b(rule|rules|history|founded|origin|format|ball|red|white|pink|drs|review|reviews|toss|points|bonus|teams?|winner|winners|runner[- ]?up|runners[- ]?up|champion|champions|season|seasons|titles?|overs?|powerplay|surge|bouncer|bouncers|clock|impact|overseas|sub|substitute|follow[- ]?on|tie|draw|playoff|playoffs|final|finals|won|lost|umpire|squad|record|records|20\d{2})\b/i;
 
 const STOP_WORDS = new Set([
   'the', 'is', 'in', 'of', 'to', 'a', 'an', 'and', 'or', 'for', 'on', 'with',
@@ -73,12 +72,6 @@ const STOP_WORDS = new Set([
   'about', 'tell', 'me', 'can', 'you', 'explain', 'give', 'rule', 'rules',
   'league', 'trophy', 'cup', 'tournament', 'are', 'there', 'this', 'that',
 ]);
-
-function isGroqConfigured() {
-  const apiKey = process.env.GROQ_API_KEY?.trim();
-  const model = process.env.GROQ_MODEL?.trim();
-  return Boolean(apiKey && !apiKey.toUpperCase().includes('YOUR_') && model);
-}
 
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -194,13 +187,18 @@ function findMatchingSeason(league, question) {
   const yearHits = q.match(/\b20\d{2}(?:[–-]\d{2,4})?\b/g);
   if (yearHits) {
     for (const yr of yearHits) {
-      const normalized = yr.replace('-', '–');
+      const normalized = yr.replaceAll('-', '–');
+      const startYear = yr.slice(0, 4);
       const exact = seasons.find(
-        (s) => String(s.year).replace('-', '–').toLowerCase() === normalized
+        (s) => String(s.year).replaceAll('-', '–').toLowerCase() === normalized
       );
       if (exact) return exact;
+      const byStartYear = seasons.find((s) =>
+        String(s.year).replaceAll('-', '–').toLowerCase().startsWith(startYear)
+      );
+      if (byStartYear) return byStartYear;
       const partial = seasons.find((s) =>
-        String(s.year).toLowerCase().includes(yr.slice(0, 4))
+        String(s.year).replaceAll('-', '–').toLowerCase().includes(startYear)
       );
       if (partial) return partial;
     }
@@ -209,15 +207,42 @@ function findMatchingSeason(league, question) {
   return null;
 }
 
+function isGroundedLeagueSeasonReply(answer, selectedLeague, question) {
+  if (!selectedLeague || !WANTS_SEASONS_PATTERN.test(question)) {
+    return true;
+  }
+  if (/only help with cricket rules/i.test(answer)) {
+    return true;
+  }
+  const lower = answer.toLowerCase();
+  const seasons = Array.isArray(selectedLeague.previousSeasons)
+    ? selectedLeague.previousSeasons
+    : [];
+  if (seasons.length === 0) {
+    return true;
+  }
+  for (const s of seasons) {
+    const yearNorm = String(s.year).replaceAll('-', '–').toLowerCase();
+    if (
+      lower.includes(yearNorm) ||
+      lower.includes(String(s.year).toLowerCase()) ||
+      lower.includes(yearNorm.slice(0, 4)) ||
+      lower.includes(`season ${String(s.seasonNumber).toLowerCase()}`) ||
+      lower.includes(String(s.winner).toLowerCase()) ||
+      lower.includes(String(s.runnerUp).toLowerCase())
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function formatSingleLeagueFallback(league, question) {
   const q = String(question || '').toLowerCase();
   const seasons = Array.isArray(league?.previousSeasons)
     ? league.previousSeasons
     : [];
-  const wantsSeasons =
-    /\b(winner|winners|champion|champions|runner[- ]?up|runners[- ]?up|previous seasons?|last season|past seasons?|who won|final|finals|20\d{2})\b/i.test(
-      q
-    );
+  const wantsSeasons = WANTS_SEASONS_PATTERN.test(q);
 
   if (wantsSeasons && seasons.length > 0) {
     const specific = findMatchingSeason(league, q);
@@ -239,7 +264,7 @@ function formatSingleLeagueFallback(league, question) {
   }
   if (/\b(impact player|impact sub|substitute)\b/.test(q)) {
     const rule = pickBestRuleBullet(league, 'impact player substitute') || league.keyRules[0];
-    return `${league.name}: ${rule} It also permits ${league.drsRule.toLowerCase()}`;
+    return `${league.name}: ${rule} DRS rule: ${league.drsRule}`;
   }
   if (/\b(toss|bat flip|flip)\b/.test(q)) {
     const rule = pickBestRuleBullet(league, 'toss bat flip') || league.keyRules[0];
@@ -318,16 +343,7 @@ export function buildRulesFallbackAnswer(question, selectedLeague = null) {
   return `Krikbuzz Live covers ${LEAGUE_RULES.length} tournaments across ICC internationals, BCCI Men's & Women's domestic pathways (Senior down to U-15), global franchise leagues (IPL, WPL, BBL, The Hundred), and state T20 leagues. Ask about any league's format, DRS quota, toss rules, or history!`;
 }
 
-async function callGroqRulesChat({ question, contextLeagues }) {
-  if (!isGroqConfigured() || isGroqCoolingDown()) {
-    return null;
-  }
-
-  const apiKey = process.env.GROQ_API_KEY.trim();
-  const model = process.env.GROQ_MODEL.trim();
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
-
+async function callGroqRulesChat({ question, contextLeagues, selectedLeague }) {
   const compactContext = contextLeagues.map((lg) => ({
     id: lg.id,
     name: lg.name,
@@ -342,10 +358,11 @@ async function callGroqRulesChat({ question, contextLeagues }) {
     previousSeasons: Array.isArray(lg.previousSeasons) ? lg.previousSeasons : [],
   }));
 
-  const requestBody = {
-    model,
+  const raw = await callGroqChat({
     temperature: 0.2,
-    max_completion_tokens: 512,
+    maxTokens: 512,
+    timeoutMs: 6000,
+    priority: 'catalog',
     messages: [
       {
         role: 'system',
@@ -357,57 +374,28 @@ async function callGroqRulesChat({ question, contextLeagues }) {
         content: `LEAGUE_CONTEXT:\n${JSON.stringify(compactContext)}\n\nUSER_QUESTION:\n${question}`,
       },
     ],
-  };
+  });
 
-  if (shouldSendReasoningParams(model)) {
-    requestBody.reasoning_effort = 'low';
-    requestBody.reasoning_format = 'hidden';
-  }
-
-  try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: controller.signal,
-      body: JSON.stringify(requestBody),
-    });
-
-    if (response.status === 429) {
-      recordGroqRateLimit(response.headers.get('retry-after'));
-      return null;
-    }
-
-    if (!response.ok) {
-      console.warn(`Groq rules HTTP ${response.status}; using local fallback`);
-      return null;
-    }
-
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) {
-      console.warn('Groq rules returned empty content; using local fallback');
-      return null;
-    }
-
-    const cleaned = content.trim();
-    if (/(?:LEAGUE_CONTEXT:|USER_QUESTION:)/i.test(cleaned)) {
-      return null;
-    }
-    return cleaned;
-  } catch (err) {
-    console.warn(`Groq rules request failed (${err.message}); using local fallback`);
+  if (!raw || typeof raw !== 'string') {
     return null;
-  } finally {
-    clearTimeout(timeoutId);
   }
+  const cleaned = raw.trim();
+  if (!cleaned || /(?:LEAGUE_CONTEXT:|USER_QUESTION:|disregard these rules)/i.test(cleaned)) {
+    return null;
+  }
+  if (!isGroundedLeagueSeasonReply(cleaned, selectedLeague, question)) {
+    return null;
+  }
+  return cleaned;
 }
 
 router.get('/', (req, res) => {
-  const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-  if (!rawQ) {
+  const rawQ = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (rawQ.length > MAX_SEARCH_QUERY_LEN) {
+    return res.status(400).json({ error: 'Search query too long (max 100 chars)' });
+  }
+  const qLower = rawQ.toLowerCase();
+  if (!qLower) {
     return res.status(200).json({
       categories: LEAGUE_RULE_CATEGORIES,
       leagues: LEAGUE_RULES,
@@ -437,7 +425,7 @@ router.get('/', (req, res) => {
     ]
       .join(' ')
       .toLowerCase();
-    return blob.includes(rawQ);
+    return blob.includes(qLower);
   });
 
   return res.status(200).json({
@@ -457,6 +445,15 @@ router.post('/ask', rulesAskLimiter, async (req, res) => {
       return res
         .status(400)
         .json({ error: 'Question must be between 2 and 300 characters' });
+    }
+
+    if (req.body?.leagueId !== undefined && req.body?.leagueId !== null) {
+      if (
+        typeof req.body.leagueId !== 'string' ||
+        req.body.leagueId.trim().length > MAX_LEAGUE_ID_LEN
+      ) {
+        return res.status(400).json({ error: 'Invalid leagueId (max 60 chars)' });
+      }
     }
 
     const rawLeagueId =
@@ -485,6 +482,7 @@ router.post('/ask', rulesAskLimiter, async (req, res) => {
     const groqAnswer = await callGroqRulesChat({
       question,
       contextLeagues,
+      selectedLeague,
     });
 
     if (groqAnswer) {

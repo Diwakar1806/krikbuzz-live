@@ -11,13 +11,20 @@ import { broadcastEvent, getClientCount } from './wsHub.js';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_COOLDOWN_MS = 45_000;
 const MAX_COOLDOWN_MS = 10 * 60_000;
+const MAX_CONCURRENT_GROQ_CALLS = 6;
+const MAX_GROQ_CALLS_PER_MIN = 24;
+const CORE_RESERVED_SLOTS = 8;
+const CATALOG_CALL_BUDGET = MAX_GROQ_CALLS_PER_MIN - CORE_RESERVED_SLOTS;
+const GROQ_BUDGET_WINDOW_MS = 60_000;
 const MAX_SCORECARD_CACHE_ENTRIES = 100;
 const REFUSAL_MESSAGE = "I don't have that information in the current match data.";
 const REFUSAL_PATTERN = /don't have that information/i;
 const REASONING_MODEL_PATTERN = /(gpt-oss|qwen.*3|deepseek-r1)/i;
 
-// Shared circuit breaker: after HTTP 429, pause remote Groq calls across AI + moderation
+// Shared circuit breaker & sliding-window budget: reserve top 8 slots/min exclusively for core match callers
 let groqCooldownUntil = 0;
+let activeGroqCalls = 0;
+const groqCallTimestamps = [];
 
 // Cache computed scorecards keyed by matchId -> `${cycle}:${lastSeq}:${commentaryRev}`
 const scorecardCache = new Map();
@@ -82,8 +89,42 @@ function cloneScorecard(scorecard) {
   return structuredClone(scorecard);
 }
 
-async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
+function pruneGroqBudgetWindow(now) {
+  const cutoff = now - GROQ_BUDGET_WINDOW_MS;
+  while (groqCallTimestamps.length > 0 && groqCallTimestamps[0] <= cutoff) {
+    groqCallTimestamps.shift();
+  }
+}
+
+function tryAcquireGroqSlot(priority = 'core') {
+  if (activeGroqCalls >= MAX_CONCURRENT_GROQ_CALLS) {
+    return false;
+  }
+  const now = Date.now();
+  pruneGroqBudgetWindow(now);
+  const cap = priority === 'catalog' ? CATALOG_CALL_BUDGET : MAX_GROQ_CALLS_PER_MIN;
+  if (groqCallTimestamps.length >= cap) {
+    return false;
+  }
+  groqCallTimestamps.push(now);
+  return true;
+}
+
+/**
+ * Shared Groq chat completion helper enforcing circuit-breaker cooldown, concurrency cap,
+ * and sliding 60s budget that reserves top slots exclusively for `priority: 'core'` callers.
+ */
+export async function callGroqChat({
+  messages,
+  temperature,
+  maxTokens,
+  timeoutMs,
+  priority = 'core',
+}) {
   if (!isGroqConfigured() || isGroqCoolingDown()) {
+    return null;
+  }
+  if (!tryAcquireGroqSlot(priority)) {
     return null;
   }
 
@@ -103,6 +144,7 @@ async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
     requestBody.reasoning_format = 'hidden';
   }
 
+  activeGroqCalls += 1;
   try {
     const response = await fetch(GROQ_API_URL, {
       method: 'POST',
@@ -137,6 +179,7 @@ async function callGroqChat({ messages, temperature, maxTokens, timeoutMs }) {
     console.warn(`Groq request failed (${err.message}); using fallback`);
     return null;
   } finally {
+    activeGroqCalls = Math.max(0, activeGroqCalls - 1);
     clearTimeout(timeoutId);
   }
 }
@@ -219,9 +262,9 @@ function sanitizeAskAnswer(raw, stats) {
   }
   // Block hallucinated external real-world cricketers absent from either active roster
   if (containsExternalPlayerMention(cleaned, stats)) {
-    return REFUSAL_MESSAGE;
+    return { answer: REFUSAL_MESSAGE, overridden: true };
   }
-  return cleaned;
+  return { answer: cleaned, overridden: false };
 }
 
 /**
@@ -275,6 +318,7 @@ export async function generateAndBroadcastCommentary(payload) {
         temperature: 0.7,
         maxTokens: 512,
         timeoutMs: 4000,
+        priority: 'core',
         messages: [
           {
             role: 'system',
@@ -369,6 +413,7 @@ export async function answerMatchQuestion(matchId, question) {
     temperature: 0.1,
     maxTokens: 600,
     timeoutMs: 6000,
+    priority: 'core',
     messages: [
       {
         role: 'system',
@@ -382,12 +427,19 @@ export async function answerMatchQuestion(matchId, question) {
     ],
   });
 
-  const groqAnswer = sanitizeAskAnswer(rawAnswer, stats);
-  if (groqAnswer) {
+  const sanitized = sanitizeAskAnswer(rawAnswer, stats);
+  if (sanitized) {
+    if (sanitized.overridden) {
+      return {
+        answer: sanitized.answer,
+        source: 'guardrail',
+        grounded: false,
+      };
+    }
     return {
-      answer: groqAnswer,
+      answer: sanitized.answer,
       source: 'groq',
-      grounded: !REFUSAL_PATTERN.test(groqAnswer),
+      grounded: !REFUSAL_PATTERN.test(sanitized.answer),
     };
   }
 
