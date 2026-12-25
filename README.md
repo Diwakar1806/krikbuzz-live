@@ -1,6 +1,10 @@
 # Krikbuzz Live
 
-> **Floodlight Stadium Neon** — A mobile-first, real-time AI cricket match center featuring gapless WebSocket reconnect replay, grounded Q&A, over predictions & leaderboard, and two-layer AI-moderated fan chat.
+> Mobile-first, real-time AI cricket match center featuring gapless WebSocket reconnect replay, dynamic league-based DRS, grounded AI commentary & Q&A, over predictions & leaderboard, two-layer AI-moderated fan chat, complete cricket hubs, and PWA offline scorecards.
+
+---
+
+## Deployment Links
 
 - **Live Frontend (Vercel):** `https://<your-vercel-app>.vercel.app` *(update after deploy)*
 - **Live Backend API (Render):** `https://<your-render-service>.onrender.com` *(update after deploy)*
@@ -9,212 +13,197 @@
 
 ---
 
+## Feature Overview
+
+### Live Match Center (`/match/:matchId`)
+- **6 Live Simulated Matches** across formats and ball types (continuously ticking `demo` plus viewer-activated secondary rooms):
+  - `demo` — *Mumbai Mavericks vs Chennai Chargers* (T20, White Ball, 2 DRS/inn)
+  - `test-red` — *Delhi Dynamos vs Bengaluru Blazers* (Test, Red Ball, 3 DRS/inn)
+  - `dn-test-pink` — *Kolkata Kings vs Hyderabad Hawks* (Day-Night Test, Pink Ball, 3 DRS/inn)
+  - `womens-t20` — *Mumbai Mavericks W vs Bengaluru Blazers W* (Women's T20, White Ball, 2 DRS/inn)
+  - `challenger-t20` — *Pune Panthers vs Ahmedabad Aces* (Challengers T20 Cup, White Ball, 1 DRS/inn)
+  - `domestic-t20` — *Jaipur Jaguars vs Lucknow Lions* (Domestic State T20, White Ball, DRS disabled / `0`)
+- **Dynamic League-Based DRS Engine:** Supports `0`, `1`, `2`, or `3` reviews per team per innings (`resolveLeagueDrsQuota`), authentic **retain-on-success / lose-on-failure** rules, run-outs excluded from batting DRS, silent omission when disabled (`maxReviewsPerInnings: 0`), team review circles in the scoreboard, and an expandable scroll-up **Reviews Summary** card in the Live tab.
+- **Horizontal Match Tabs + YouTube-Style Live Chat Rail:** Sticky scoreboard hero, Ball-by-Ball Live Feed, Recharts v3 Scorecard & Analytics (Worm, Manhattan, Run Breakdown, Batting/Bowling tables, Fall of Wickets), Over Predictions & tie-aware Leaderboard, Moderated Fan Chat (docked right rail on desktop, dedicated tab on mobile), and Grounded "Ask the Match" AI.
+
+### Completed Matches & Upcoming Previews
+- **4 Completed Matches (`/match/completed-*`):** `completed-kpl-1`, `completed-wtc-1`, `completed-wpl-1`, and `completed-odi-w-1` are deterministically seeded from `0/0 (0.0)` so MongoDB `Ball` histories reconcile **1:1** with final scoreboard totals, wickets, overs, DRS histories, and pre-computed innings summaries. Archived matches open in the exact same full Match Center view.
+- **Upcoming Match Previews (`/upcoming/:matchId`):** Pre-match preview page with **Match Overview**, **Head-to-Head Record**, **Critics Win Probability**, and a local pre-match **Discussion** thread saved on the user's device.
+
+### Cricket Directory Hubs & Global Search (`Ctrl+K` / `Cmd+K`)
+- **Home (`/`):** Stacked vertical hub with `Completed` / `Live` / `Upcoming` / `Current Leagues` tabs, `All` / `Men's` / `Women's` filters, last-5 form chips (`W`/`L`/`D`), and league points-table modals.
+- **Players (`/players`):** Searchable directory with career modal and click-to-Google-search in a new tab.
+- **Teams (`/teams`) & Series (`/series`):** Squad directories, standings, and fixture overviews.
+- **Stats (`/stats`):** Tournament leaderboards and records overview.
+- **Leagues (`/leagues`, alias `/rules`):** **32 leagues** across **12 categories** (ICC formats, BCCI Men's/Women's Senior & Youth, franchise, and state T20s) with concise rules, ball types, DRS regulations, **Previous Seasons** winner/runner-up tables, and an integrated AI Leagues Chatbot.
+- **Cricket Stadiums (`/stadiums`):** **26 iconic stadiums** across **10 countries** with `All` / `Select Country` filtering, Wikipedia photo loading, click-to-Google-search in a new tab, and an integrated AI Stadiums Chatbot.
+
+### Visual System — 12-Color Light High-Contrast Theme & Broadcast Skins
+- Preserves the dark-blue stadium canvas and top navbar background with sparkling `Oxanium` nav typography, animated 3D tri-color cricket ball logo, and session-gated `BattingIntroSplash` (with **Replay Shot**).
+- High-contrast **12-color light tinted rectangles** (`.kb-rect-*`) with deep dark ink (`#0b1220` / `#334155`) across all pages, plus **3 distinct broadcast format skins** (**T20**, **ODI**, **Test**).
+
+### 4 Official Bonus Features
+1. **G2 — Grounded AI Innings Summary (3 Key Highlights):** Stored in MongoDB (`inningsSummaries`), seeded deterministically for archived matches, generated asynchronously after `inningsCompleted` without delaying live balls, broadcast over WebSocket (`type: 'innings_summary'`), cleared on cycle reset, and displayed in the collapsible `InningsSummaryCard`.
+2. **Voice "Ask the Match":** Browser Web Speech API (`Mic` / `MicOff`, `en-IN`) inside `AskSection` with interim transcript preview, auto-submit on final speech, inline permission/no-speech errors, unmount cleanup, and graceful omission when unsupported. Vercel `Permissions-Policy` permits `microphone=(self)`.
+3. **Wicket Browser Notifications Opt-In:** `Wicket Alerts` toggle (`useWicketNotifications`) persisted in `localStorage` (`krikbuzz_wicket_alerts`), deduplicated by `matchId:cycle:seq`, triggered strictly on live non-replayed wicket deliveries, and hidden on completed matches.
+4. **PWA Offline Scorecard:** `manifest.webmanifest` + network-first `sw.js` (never intercepts `/ws`, `/api/`, non-GET, or cross-origin requests), plus timestamped `localStorage` scorecard snapshots (`krikbuzz_offline_scorecard_${matchId}`) with an amber **`Offline Mode · Showing cached scorecard from {time}`** banner when disconnected.
+
+---
+
 ## Architecture Overview
 
 ```text
 +-------------------------------------------------------------------+
-|  Browser (Mobile-First 360px - Desktop)                           |
-|  React 19 + Vite 8 + Tailwind CSS v4 + TanStack Query v5          |
-|  Lazy tabs: Scorecard (Recharts v3) | Predict | Chat | Ask AI     |
-|  localStorage: JWT token + lastSeq replay cursor                  |
+|  Browser (Mobile-First 360px - Desktop, PWA-enabled)              |
+|  React 19 + TypeScript 7 + Vite 8 + Tailwind v4 + TanStack Query  |
+|  Lazy hubs & tabs (Recharts v3, Ask AI + Voice, Predict, Chat)    |
+|  localStorage: JWT, lastSeq cursor, wicket alerts, scorecard snap |
 +-----------------------------+-------------------------------------+
                               |  HTTPS REST (/api/*) + WSS (/ws)
                               v
 +-------------------------------------------------------------------+
 |  Node.js (>=20) · Express 5 · Native `ws` Hub                     |
 |  - Security: CORS allowlist (exposes Retry-After), trust proxy,   |
-|    HS256 JWT RBAC, 32 KB JSON limit, nosniff + DENY headers       |
-|  - Match Simulator: 1 ball / 3s, per-match mutex, cycle resets    |
-|  - WS Hub: O(room) fan-out, dual replay/event buffers, 30s ping   |
-|  - Services: Predictions settlement, 2-layer moderation, AI layer |
+|    HS256 JWT RBAC, 32 KB JSON limit, nosniff/DENY/prod HSTS       |
+|  - Match Simulator: non-starvable `demo` <=3s, per-match mutex,   |
+|    concurrent secondary rooms, dynamic DRS, cycle resets          |
+|  - WS Hub: O(room) fan-out, 500-ball replay cap, dual buffers,    |
+|    1 MiB slow-consumer guard, 30s heartbeat ping/pong             |
+|  - AI & Moderation: shared Groq priority budget, 429 cooldown,    |
+|    deterministic fallbacks, 2-layer NFKC/homoglyph moderation     |
 +-------------------+---------------------------+-------------------+
                     |                           |
                     v                           v
       +---------------------------+   +-----------------------------+
       | MongoDB Atlas (M0 Free)   |   | Groq Chat Completions API   |
-      | Users, Matches, Balls,    |   | e.g. openai/gpt-oss-20b     |
-      | Predictions, ChatMessages |   | Shared 429 cooldown +       |
-      | (retains last 2,500 balls)|   | deterministic fallbacks     |
+      | Users, Matches, Balls,    |   | Shared budget: 24/min       |
+      | Predictions, ChatMessages |   | (8 reserved for core match) |
       +---------------------------+   +-----------------------------+
 ```
 
-- **Backend:** Express 5 (`type: "module"`), Mongoose 9, native `ws` (no Socket.IO — raw WebSocket compatible), `jsonwebtoken` (`HS256`), `bcryptjs`.
-- **Frontend:** React 19.3, TypeScript 7 (`strict: true`, `verbatimModuleSyntax`), Vite 8 (Rolldown vendor chunking for `recharts` and `@tanstack/react-query`), Tailwind CSS v4, Recharts v3, Lucide React, Oxlint (0 errors, 0 warnings).
-
 ---
 
-## Key Engineering Decisions
+## REST & WebSocket API Contract
 
-### 1. Gapless, Duplicate-Free WebSocket Reconnect Replay
-Every simulated delivery receives a strictly monotonically increasing integer `seq` per match (`match.lastSeq`) that **never resets** across match cycles.
+Base prefix: `/api` (JSON body limit `32kb`, malformed JSON → `400`, oversized → `413`, unknown route → `404`).
 
-- **Reconnect handshake:** Clients persist `lastSeq` in `localStorage` and reconnect to `/ws?matchId=demo&since=<seq>`.
-- **Dual-buffer handoff (`server/services/wsHub.js`):**
-  1. Sockets enter `ws.mode = 'replaying'` **before** joining the room (both `?since=` reconnects and fresh connects without `?since`, preventing live events from arriving ahead of the initial `snapshot`).
-  2. Live balls arriving during the MongoDB lookup queue inside `ws.replayBuffer` (capped at `500`), while non-ball events (`commentary`, `chat`, `over_scored`, `match_reset`) queue FIFO inside `ws.eventBuffer` (capped at `200`). Overflow closes cleanly with `1011 replay_overflow` so the client retries safely.
-  3. On `?since=`, the hub clamps stale future cursors (`since > match.lastSeq`, e.g., after a DB wipe or `?since=999999`) so subsequent live balls are never dropped.
-  4. Server emits persisted missed balls strictly ascending (`seq > lastSentSeq`), drains `replayBuffer` synchronously, sends `replay_done`, sends `snapshot` (with `lastSeq: Math.max(matchSummary.lastSeq, ws.lastSentSeq)`), flips `ws.mode = 'live'`, and flushes `eventBuffer` FIFO.
-- **Client safety (`client/src/hooks/useMatchSocket.ts`):** Dedupes by `seq`, suppresses celebration banners during replay, resets local state cleanly on DB cursor regression or `match_reset`, halts infinite retries on terminal close code `1008`, and hydrates the latest ~24 balls when a fresh load or short replay returns fewer than 24 deliveries.
-
-### 2. Anti-Hallucination Grounded AI & Quota Protection
-- **Deterministic source of truth (`server/utils/matchStats.js`):** Computes all batting, bowling, extras, fall of wickets, overs breakdown, and chase equations purely from MongoDB documents.
-- **Strict grounding & refusal:** `POST /api/matches/:id/ask` passes compact stats JSON to Groq with `temperature: 0.1` and strict prompt-injection guardrails. Out-of-scope questions (weather, pitch, umpires, careers, future winner predictions, unknown/external players) return the canonical refusal:
-  > `"I don't have that information in the current match data."`
-- **External-player post-check:** `sanitizeAskAnswer` rejects prompt echoes and runs `containsExternalPlayerMention(cleaned, stats)` to intercept hallucinated real-world cricketers absent from match squads (setting `grounded: false`).
-- **Quota protection & fallback (`server/services/ai.js`):**
-  - Commentary runs **strictly asynchronously** after live ball fan-out and calls Groq only when `getClientCount(matchId) > 0` AND the ball is a key moment (`4`, `6`, wicket, over/innings/match end), unless `GROQ_COMMENTARY_MODE=all`.
-  - Conditional `reasoning_effort: 'low'` and `reasoning_format: 'hidden'` are sent only for reasoning models (`gpt-oss`, `qwen*3`, `deepseek-r1`) or when `GROQ_REASONING_MODEL=true`, avoiding HTTP `400` on standard models like `llama-3.1-8b-instant`.
-  - A **shared global `429` circuit breaker** honors `Retry-After` (seconds or HTTP-date, default `45s`, max `10 min`) across commentary, `/ask`, and moderation, falling back cleanly to deterministic stats/templates so live delivery never stalls.
-
-### 3. Two-Layer Chat Moderation Trade-Off
-- **Layer 1 (local pre-filter, always on):** Applies Unicode `NFKC` normalization, zero-width character stripping, leetspeak folding (`0/1/3/4/5/@/$` and mid-word `!`), spaced-letter and punctuation-collapsed checks (`i d i o t`, `i.d.i.o.t`), phishing links, and flood detection — while preserving positive cricket idioms (`"What a shot!"`, `"Destroyed that bowling attack!"`, `"Killed that chase"`).
-- **Layer 2 (Groq classifier):** Wraps untrusted fan text in `<fan_message>...</fan_message>` tags to resist prompt injection.
-- **Explicit trade-off:** When Groq is unconfigured, timed out (`4s`), or in shared `429` cooldown, Layer 2 **fails open** after Layer 1 passes so a third-party LLM outage never freezes live match chat.
-
-### 4. Scaling From 1 Instance to 100,000 Concurrent Fans
-**What breaks first on a single Node instance:**
-1. In-memory `rooms` Map (`wsHub.js`) — cannot fan out across multiple processes and hits per-host RAM/FD/event-loop ceilings.
-2. Per-process `rateLimit` Map (`rateLimit.js`) — users bypass limits by hitting different instances.
-3. Local `groqCooldownUntil` (`ai.js`) — every pod independently hammers Groq on `429`.
-4. Local `scorecardCache` (`ai.js`) — duplicated recomputation and MongoDB reads across pods.
-5. In-process `withLock` simulator mutex (`simulator.js`) — multiple instances would race to bowl duplicate balls.
-
-**Production evolution:**
-- Run stateless WS gateway pods behind an L4/L7 load balancer with **Redis Pub/Sub** (or **Redis Streams** for hot replay tails, falling back to MongoDB for older cursors) so one broadcast reaches every pod.
-- Move sliding-window rate limits, the Groq `429` circuit breaker, and cached scorecards (plus CDN `s-maxage=2` / `stale-while-revalidate`) into **Redis**.
-- Isolate ball generation into a **single leader-elected simulator worker** (Redis/Mongo lease) persisting to MongoDB and publishing serialized ball envelopes once.
-- Add read replicas / sharded collections for chat history and predictions as write volume grows.
-
----
-
-## Documented Simulator Simplifications
-- Run-outs dismiss the current striker without rotating strike; run-outs are not credited to the bowler's wicket tally.
-- Wides and no-balls never trigger dismissals (no stumpings/run-outs on extras).
-- `innings_break` holds for `2` automatic ticks (~`6s` at `3s`/tick) before Innings 2 starts automatically; admins calling `POST /api/matches/:id/simulate` transition immediately.
-- Completed matches automatically advance to the next `cycle` (flipping who bats first), keep `lastSeq` incrementing globally, retain the latest `2,500` balls to stay comfortably within Atlas M0 storage, and preserve all-time leaderboard points.
-
----
-
-## REST API Reference
-
-Base prefix: `/api` (JSON limit `32kb`, malformed JSON → `400`, oversized → `413`, unknown route → `404`).
-
-| Method & Path | Auth | Rate Limit | Description & Key Status Codes |
+| Method & Path | Auth | Rate Limit | Summary & Key Status Codes |
 |---|---|---|---|
 | `GET /api/health` | Public | — | Liveness check (`200 { status: "ok" }`) |
-| `POST /api/auth/signup` | Public | — | Registers fan (`role` forced to `'fan'`), UTF-8 max 72 bytes (`201`, `400`, `409`) |
-| `POST /api/auth/login` | Public | — | Verifies password, issues 7-day `HS256` JWT (`200`, `400`, `401`) |
+| `POST /api/auth/signup` | Public | `20 / 60s` | Registers fan (`role` forced to `'fan'`), UTF-8 max 72-byte password (`201`, `400`, `409`, `429`) |
+| `POST /api/auth/login` | Public | `20 / 60s` | Verifies bcrypt hash, issues 7-day `HS256` JWT (`200`, `400`, `401`, `429`) |
 | `GET /api/auth/me` | Bearer JWT | — | Returns authenticated user (`200`, `401`) |
-| `GET /api/matches` | Public | — | Lists match summaries (`200`) |
+| `GET /api/matches` | Public | — | Lists ordered match summaries including `drs` and `inningsSummaries` (`200`) |
 | `GET /api/matches/:id` | Public | — | Single match summary (`200`, `404`) |
-| `GET /api/matches/:id/balls` | Public | — | Query `?since=<int>&limit=<1..1000>`, includes `commentarySource` (`200`, `400`, `404`) |
+| `GET /api/matches/:id/balls` | Public | — | `?since=<int>&limit=<1..1000>`, includes `commentarySource` (`200`, `400`, `404`) |
 | `GET /api/matches/:id/scorecard` | Public | — | Cached deterministic scorecard, batting/bowling, FoW, overs breakdown (`200`, `404`) |
-| `POST /api/matches/:id/simulate` | Admin JWT | — | Bowls next delivery immediately or transitions break/cycle (`200`, `401`, `403`, `404`) |
-| `POST /api/matches/:id/predictions` | Bearer JWT | — | Strict integer `innings`/`over`, bucket `0-5\|6-10\|11+`, locks on first ball incl. extras (`201`, `400`, `409`) |
+| `POST /api/matches/:id/simulate` | Admin JWT | — | Bowls next ball immediately or advances break/cycle (`200`, `401`, `403`, `404`) |
+| `POST /api/matches/:id/predictions` | Bearer JWT | — | Strict integer `innings`/`over`, bucket `0-5\|6-10\|11+`, TOCTOU cycle/ball lock (`201`, `400`, `409`) |
 | `GET /api/matches/:id/predictions/me` | Bearer JWT | — | Latest 200 picks + all-cycle `{ totalPoints, totalCount }` (`200`, `401`, `404`) |
 | `GET /api/matches/:id/leaderboard` | Public | — | Top 100 tie-aware rankings across all cycles (`200`, `404`) |
-| `GET /api/matches/:id/chat` | Public | — | Query `?limit=<1..100>` (default `50`), chronological order (`200`, `400`, `404`) |
-| `POST /api/matches/:id/chat` | Bearer JWT | `5 / 10s` per user | 2-layer moderation (`201`, `400`, `422 { error, reason }`, `429 Retry-After`) |
-| `POST /api/matches/:id/ask` | Public | `12 / 60s` per IP/user | Grounded AI stats Q&A (`200 { answer, source, grounded }`, `400`, `429 Retry-After`) |
+| `GET /api/matches/:id/chat` | Public | — | `?limit=<1..100>` (default `50`), chronological order (`200`, `400`, `404`) |
+| `POST /api/matches/:id/chat` | Bearer JWT | `5 / 10s` / user | 2-layer moderation (`201`, `400`, `422 { error, reason }`, `429 Retry-After`) |
+| `POST /api/matches/:id/ask` | Public | `12 / 60s` / IP | Grounded AI match Q&A (`200 { answer, source, grounded }`, `400`, `429 Retry-After`) |
+| `GET /api/leagues` *(alias `/api/rules`)* | Public | — | 32 leagues across 12 categories with `previousSeasons` (`200`) |
+| `POST /api/leagues/ask` *(alias `/api/rules/ask`)* | Public | `12 / 60s` / IP | Grounded rules & past-seasons Q&A (`q <= 100` search, `leagueId <= 60`) (`200`, `400`, `429`) |
+| `GET /api/stadiums` | Public | — | 26 international stadiums across 10 countries (`200`) |
+| `POST /api/stadiums/ask` | Public | `12 / 60s` / IP | Grounded stadium Q&A (`capacity`, `oldest`/`newest`, `smallest`/`largest`) (`200`, `400`, `429`) |
 
-*CORS exposes `Retry-After` (`exposedHeaders: ['Retry-After']`) so split-origin browser clients can render live countdown timers on `429`.*
+*CORS exposes `Retry-After` so split-origin frontends can display exact `429` countdown timers.*
 
-### WebSocket Protocol (`/ws?matchId=demo[&since=<seq>]`)
+### WebSocket Protocol (`/ws?matchId=<id>&since=<seq>`)
 
-`maxPayload: 4096` · heartbeat ping every `30s` · invalid URL or unknown `matchId` closes with `1008`.
+`maxPayload: 4096` · heartbeat ping every `30s` · `1 MiB` (`1_048_576` B) `bufferedAmount` slow-consumer cap (`1008 slow_consumer`) · invalid URL or unknown `matchId` closes with `1008`.
 
 | Server Event `type` | Payload Summary |
 |---|---|
-| `ball` | Full serialized delivery (`seq`, `cycle`, `innings`, `over`, `overLabel`, `commentarySource`, `scoreAfter`, flags); live broadcasts also attach `score` (`MatchSummary`), replay omits it |
-| `replay_done` | `{ matchId, lastSeq }` — marks completion of `?since=` catch-up before `snapshot` |
-| `snapshot` | `{ match, lastSeq }` — authoritative state sync |
+| `ball` | Serialized delivery (`seq`, `cycle`, `innings`, `overLabel`, `commentarySource`, `scoreAfter`, flags); live broadcasts attach `score` (`MatchSummary`), replay omits it |
+| `replay_done` | `{ matchId, lastSeq, truncated? }` — emitted after `?since=` catch-up (`truncated: true` if > `500` balls missed) |
+| `snapshot` | `{ match, lastSeq }` — authoritative state sync with exact `ws.lastSentSeq` |
 | `commentary` | `{ matchId, seq, commentary, source }` (`'groq' \| 'fallback'`) |
+| `innings_summary` | `{ matchId, summary }` — grounded 3-highlight innings recap (`'groq' \| 'local'`) |
 | `chat` | `{ message }` — approved fan chat message |
 | `over_scored` | `{ matchId, cycle, innings, over, actualRuns, actualBucket, scoredCount }` |
-| `match_reset` | `{ match }` — emitted when a completed match starts its next cycle |
+| `match_reset` | `{ match }` — emitted when a completed match resets into its next cycle |
+
+---
+
+## Walkthrough Defense (Core Evaluation Questions)
+
+### 1. How does gapless reconnect replay work without duplicates or dropped balls?
+- Every ball gets a globally monotonic `seq` per match (`match.lastSeq`) that **never resets** across cycles.
+- Clients persist `lastSeq` in `localStorage` and reconnect to `/ws?matchId=<id>&since=<seq>`.
+- Inside `server/services/wsHub.js`, **every** socket (both `?since=` reconnects and fresh connects) enters `ws.mode = 'replaying'` **before** joining the match room.
+- While MongoDB fetches missed deliveries (capped at **`MAX_REPLAY_BATCH = 500`**, fetching `+1` sentinel to emit `truncated: true` without an extra count query), live balls queue in `ws.replayBuffer` (cap `500`) and non-ball events (`commentary`, `chat`, `over_scored`, `match_reset`, `innings_summary`) queue FIFO in `ws.eventBuffer` (cap `200`). Overflow closes cleanly with `1011 replay_overflow`.
+- Stale future cursors (`since > match.lastSeq`, e.g., after a DB wipe) are clamped so subsequent live balls are never dropped.
+- The hub emits missed DB balls strictly ascending (`seq > ws.lastSentSeq`), drains `replayBuffer` sorted ascending, emits `replay_done`, emits `snapshot` reporting the **exact** `ws.lastSentSeq` (never a cursor past an unbroadcast ball), flips `ws.mode = 'live'`, and flushes `eventBuffer` FIFO.
+- `safeSend()` checks `ws.bufferedAmount > 1_048_576` and closes stalled clients with `1008 slow_consumer` so one slow phone never exhausts server RAM.
+
+### 2. How do you guarantee zero-hallucination AI answers and protect Groq quota?
+- **Deterministic source of truth:** `buildMatchStats` computes batting, bowling, extras, fall of wickets, overs, and chase math strictly from MongoDB `Match` + `Ball` documents — the LLM never does arithmetic.
+- **Shared priority budget (`callGroqChat` in `server/services/ai.js`):** Caps total calls at `MAX_CONCURRENT_GROQ_CALLS = 6` and `MAX_GROQ_CALLS_PER_MIN = 24`, reserving `CORE_RESERVED_SLOTS = 8` exclusively for core match callers (`/ask`, live commentary, innings summaries). Catalog routes (`/api/leagues/ask`, `/api/stadiums/ask`) pass `priority: 'catalog'` and cap at `16/min`.
+- **Shared `429` circuit breaker:** Honors `Retry-After` (numeric seconds or HTTP-date, default `45s`, max `10 min`) across commentary, Q&A, innings summaries, and moderation, failing gracefully to deterministic stats/templates.
+- **Refusal guardrails & post-checks:** Format-aware `isFormatMismatch` + `UNGROUNDED_TOPIC_PATTERN` refuse weather, pitch, umpires, careers, future predictions, and prompt injections with `"I don't have that information in the current match data."` `sanitizeAskAnswer` runs `containsExternalPlayerMention` (returning `source: 'guardrail'` and `grounded: false` if hallucinated non-squad names appear). League Q&A validates season answers via `isGroundedLeagueSeasonReply`; stadium Q&A checks capacities via `hasUngroundedCapacityNumber`.
+- **Non-blocking async generation:** Live ball commentary (key moments only when viewers exist, unless `GROQ_COMMENTARY_MODE=all`) and 3-highlight innings summaries run **strictly after** live ball fan-out so ball latency is never tied to Groq latency.
+
+### 3. What breaks first at 100,000 concurrent fans, and how would you scale it?
+**What breaks first on 1 Node.js instance:**
+1. In-memory `rooms` Map (`wsHub.js`) — cannot fan out across multiple pods and hits single-host RAM, file-descriptor, and event-loop limits.
+2. In-process `rateLimit` Maps (`rateLimit.js`) — users bypass limits across horizontally scaled instances.
+3. Process-local `groqCooldownUntil` and `groqCallTimestamps` (`ai.js`) — every pod independently hits Groq during `429` storms.
+4. Process-local `scorecardCache` (`ai.js`) — duplicated recomputation and Atlas reads across pods.
+5. In-process `withLock` mutex (`simulator.js`) — multiple pods would race and emit duplicate balls.
+
+**Scaling architecture for 100k fans:**
+- Run stateless **WS Gateway pods** behind an L4/L7 load balancer connected via **Redis Pub/Sub** (1 serialized publish reaches every pod) and **Redis Streams** for hot replay tails (falling back to MongoDB for older `since` cursors).
+- Move **sliding-window rate limits**, the **Groq `429` circuit breaker + priority budget**, and **cached scorecards** (with CDN `s-maxage=2` / `stale-while-revalidate`) into **Redis**.
+- Run a **single leader-elected simulator worker** (Redis or MongoDB lease) writing balls to MongoDB and publishing once to Redis.
+- Scale MongoDB with read replicas for historical replays, leaderboards, and chat scrollback.
 
 ---
 
 ## Local Development Setup
-
-### 1. Prerequisites
-- Node.js `>= 20`
-- MongoDB Atlas M0 cluster (or local MongoDB instance)
-- Optional: Groq API key (the app runs fully on deterministic fallbacks without one)
-
-### 2. Environment Files
-Copy the example templates (never commit real `.env` files):
 
 ```bash
 cp server/.env.example server/.env
 cp client/.env.example client/.env.local
 ```
 
-| Service | Variable | Purpose |
-|---|---|---|
-| `server/.env` | `PORT` | HTTP/WS port (default `5000`) |
-| `server/.env` | `MONGODB_URI` | MongoDB connection string *(required)* |
-| `server/.env` | `JWT_SECRET` | `HS256` signing secret, **min 16 chars** *(required)* |
-| `server/.env` | `CORS_ORIGINS` | Comma-separated allowed origins (e.g., `http://localhost:5173,http://localhost:4173`) |
-| `server/.env` | `ADMIN_EMAIL` | Default seeded admin email (default `admin@krikbuzz.live`) |
-| `server/.env` | `ADMIN_PASSWORD` | Optional; if `>= 8` chars, seeds admin once idempotently |
-| `server/.env` | `GROQ_API_KEY` | Optional Groq key; leave placeholder for deterministic fallback mode |
-| `server/.env` | `GROQ_MODEL` | Active Groq model ID (e.g., `openai/gpt-oss-20b` or `llama-3.1-8b-instant`) |
-| `server/.env` | `GROQ_REASONING_MODEL` | Optional `"true"` / `"false"` override (auto-detects by default) |
-| `server/.env` | `GROQ_COMMENTARY_MODE` | Optional `"all"` to call Groq on non-key balls |
-| `client/.env.local` | `VITE_API_URL` | Leave empty in local dev (uses Vite `/api` proxy); set origin in prod |
-| `client/.env.local` | `VITE_WS_URL` | Leave empty in local dev (uses Vite `/ws` proxy); set full `wss://.../ws` in prod |
+| Service | Key Variables |
+|---|---|
+| `server/.env` | `PORT` (`5000`), `MONGODB_URI` *(required)*, `JWT_SECRET` *(min 16 chars, required)*, `CORS_ORIGINS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` *(>= 8 chars to seed admin)*, `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_REASONING_MODEL`, `GROQ_COMMENTARY_MODE` |
+| `client/.env.local` | Leave `VITE_API_URL` and `VITE_WS_URL` empty locally (uses Vite `/api` + `/ws` proxy); set origin & `wss://.../ws` in production |
 
-### 3. Run Locally
 ```bash
 # Terminal 1 — Backend (http://localhost:5000 + ws://localhost:5000/ws)
-cd server
-npm ci
-npm run dev
+cd server && npm ci && npm run dev
 
 # Terminal 2 — Frontend (http://localhost:5173)
-cd client
-npm ci
-npm run dev
+cd client && npm ci && npm run dev
 ```
 
-### 4. Automated Tests & Checks
+---
+
+## Verification Commands & Test Counts
+
 ```bash
-# Offline unit tests (zero DB, zero network, zero API key required)
+# 1. Offline server unit tests (zero DB, zero network, zero API key required)
 cd server && npm test
+# Latest verified run: 28 pass / 0 fail (7 suites)
 
-# Live REST contract + 50-client WS fan-out & reconnect replay tests
+# 2. Strict live integration + 50-client WS fan-out & replay gate
 # (Start server first, or set TEST_BASE_URL=https://<your-render-service>.onrender.com)
-cd server && npm run test:integration
+cd server && REQUIRE_INTEGRATION=1 npm run test:integration
+# Covers 11 end-to-end tests in server/test/integration.test.js (exits 1 if target unreachable)
 
-# Frontend typecheck, lint (0 warnings/errors), and production build
+# 3. Frontend strict typecheck, lint (0 warnings/0 errors on 72 files), and production build
 cd client && npx tsc -p tsconfig.app.json --noEmit && npx tsc -p tsconfig.node.json --noEmit && npx oxlint && npm run build
 ```
 
 ---
 
-## Production Deployment Checklist
+## Deployment Checklist
 
-### MongoDB Atlas (M0 Free)
-1. Create a database user with read/write access to the `krikbuzz` database.
-2. Under **Network Access**, allowlist `0.0.0.0/0` (Render free outbound IPs are dynamic).
-
-### Render (Backend Web Service)
-Deploy using the included [render.yaml](render.yaml) blueprint (`rootDir: server`, `buildCommand: npm ci`, `startCommand: npm start`, `healthCheckPath: /api/health`), then set all `sync: false` secrets in the Render dashboard:
-- `MONGODB_URI`
-- `JWT_SECRET` (random 32+ character secret)
-- `GROQ_API_KEY`
-- `GROQ_MODEL` (e.g., `openai/gpt-oss-20b`)
-- `CORS_ORIGINS` (your exact Vercel URL without trailing slash, e.g., `https://<your-vercel-app>.vercel.app`)
-- `ADMIN_EMAIL`
-- `ADMIN_PASSWORD` (strong password, `>= 8` chars)
-
-Verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"ok"}`.
-
-### Vercel (Frontend Static SPA)
-1. Import repository with **Root Directory** set to `client`.
-2. Framework preset: **Vite** (`Build Command: npm run build`, `Output Directory: dist`). [client/vercel.json](client/vercel.json) already configures SPA rewrites, immutable `/assets/*` caching, CSP, and security headers.
-3. Add Environment Variables:
-   - `VITE_API_URL=https://<your-render-service>.onrender.com` *(no trailing slash)*
-   - `VITE_WS_URL=wss://<your-render-service>.onrender.com/ws`
-4. Redeploy if `CORS_ORIGINS` changed, then run `TEST_BASE_URL=https://<your-render-service>.onrender.com npm run test:integration` from `server/` to verify live contracts and 50-client WS replay.
+- **MongoDB Atlas (M0):** Create read/write DB user and allowlist `0.0.0.0/0` for dynamic Render outbound IPs.
+- **Render (Backend):** Deploy via [render.yaml](render.yaml) (`rootDir: server`, `healthCheckPath: /api/health`) and configure `MONGODB_URI`, `JWT_SECRET` (32+ chars), `CORS_ORIGINS` (exact Vercel URL, no trailing slash), `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GROQ_API_KEY`, and `GROQ_MODEL`.
+- **Vercel (Frontend):** Set Root Directory to `client` (Vite preset), add `VITE_API_URL` (no trailing slash) and `VITE_WS_URL` (`wss://<render-host>/ws`). [client/vercel.json](client/vercel.json) enforces SPA routing (excluding `/sw.js`, `/manifest.webmanifest`, `/favicon.svg`, and `/assets/`), `Permissions-Policy: camera=(), microphone=(self), geolocation=()`, tightened CSP (`https://*.onrender.com`, `wss://*.onrender.com`, `https://en.wikipedia.org`, Wikimedia images, Google Fonts), and immutable asset caching.
