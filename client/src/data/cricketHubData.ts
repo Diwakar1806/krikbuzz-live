@@ -8,28 +8,6 @@ export interface PlayerOfMatchInfo {
   statLine: string;
 }
 
-export interface CuratedTeamScore {
-  name: string;
-  shortName: string;
-  score: string;
-  overs: string;
-  winner?: boolean;
-}
-
-export interface CompletedMatchCardData {
-  id: string;
-  title: string;
-  series: string;
-  category: MatchCategory;
-  format: string;
-  ballType: BallType;
-  venue: string;
-  dateLabel: string;
-  result: string;
-  teams: [CuratedTeamScore, CuratedTeamScore];
-  playerOfMatch: PlayerOfMatchInfo;
-}
-
 export interface UpcomingPlayerToWatch {
   name: string;
   teamShort: string;
@@ -237,89 +215,6 @@ export function computeLiveWinProbability(match: MatchSummary): [number, number]
     ? [clampedBatting, 100 - clampedBatting]
     : [100 - clampedBatting, clampedBatting];
 }
-
-export const COMPLETED_MATCHES: readonly CompletedMatchCardData[] = [
-  {
-    id: 'comp-men-t20-1',
-    title: 'Mumbai Mavericks vs Delhi Dynamos',
-    series: 'Krikbuzz Premier League 2026',
-    category: 'men',
-    format: 'T20',
-    ballType: 'white',
-    venue: 'Wankhede Stadium, Mumbai',
-    dateLabel: 'Yesterday',
-    result: 'Mumbai Mavericks won by 18 runs',
-    teams: [
-      { name: 'Mumbai Mavericks', shortName: 'MM', score: '198/5', overs: '20.0 ov', winner: true },
-      { name: 'Delhi Dynamos', shortName: 'DD', score: '180/8', overs: '20.0 ov' },
-    ],
-    playerOfMatch: {
-      name: 'Aarav Kulkarni',
-      teamShort: 'MM',
-      statLine: '78* (46) · 4 sixes',
-    },
-  },
-  {
-    id: 'comp-men-test-1',
-    title: 'India vs Australia — 2nd Test',
-    series: 'World Test Championship 2025–27',
-    category: 'men',
-    format: 'Test',
-    ballType: 'red',
-    venue: 'M. Chinnaswamy Stadium, Bengaluru',
-    dateLabel: '2 days ago',
-    result: 'India won by 6 wickets',
-    teams: [
-      { name: 'Australia', shortName: 'AUS', score: '274 & 212', overs: '148.2 ov' },
-      { name: 'India', shortName: 'IND', score: '318 & 171/4', overs: '142.5 ov', winner: true },
-    ],
-    playerOfMatch: {
-      name: 'Arjun Nair',
-      teamShort: 'IND',
-      statLine: '6/68 & 42* · Match Winner',
-    },
-  },
-  {
-    id: 'comp-women-t20-1',
-    title: 'Mumbai Mavericks W vs Delhi Warriors W',
-    series: "Women's Premier League 2026",
-    category: 'women',
-    format: 'T20',
-    ballType: 'white',
-    venue: 'Brabourne Stadium, Mumbai',
-    dateLabel: 'Yesterday',
-    result: 'Mumbai Mavericks W won by 5 wickets',
-    teams: [
-      { name: 'Delhi Warriors W', shortName: 'DDW', score: '154/7', overs: '20.0 ov' },
-      { name: 'Mumbai Mavericks W', shortName: 'MMW', score: '158/5', overs: '18.4 ov', winner: true },
-    ],
-    playerOfMatch: {
-      name: 'Ananya Deshpande',
-      teamShort: 'MMW',
-      statLine: '64* (41) · 8 fours',
-    },
-  },
-  {
-    id: 'comp-women-odi-1',
-    title: 'India W vs England W — 3rd ODI',
-    series: "Women's International ODI Series",
-    category: 'women',
-    format: 'ODI',
-    ballType: 'white',
-    venue: 'M. A. Chidambaram Stadium, Chennai',
-    dateLabel: '3 days ago',
-    result: 'India W won by 32 runs',
-    teams: [
-      { name: 'India W', shortName: 'INDW', score: '286/6', overs: '50.0 ov', winner: true },
-      { name: 'England W', shortName: 'ENGW', score: '254/9', overs: '50.0 ov' },
-    ],
-    playerOfMatch: {
-      name: 'Kavya Rao',
-      teamShort: 'INDW',
-      statLine: '92 (88) · 2 catches',
-    },
-  },
-];
 
 export const UPCOMING_MATCHES: readonly UpcomingMatchItem[] = [
   {

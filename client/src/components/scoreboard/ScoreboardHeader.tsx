@@ -236,7 +236,7 @@ export function ScoreboardHeader({
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-xs font-bold text-slate-950 shadow-sm ring-1 ring-slate-900/15 sm:h-10 sm:w-10 sm:text-sm ${accent.gradientClass}`}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-xs font-bold shadow-sm ring-1 ring-slate-900/15 sm:h-10 sm:w-10 sm:text-sm ${accent.gradientClass} ${accent.textOnGradientClass}`}
                   >
                     {team.shortName}
                   </span>

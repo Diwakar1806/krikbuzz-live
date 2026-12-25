@@ -36,11 +36,31 @@ interface WormPoint {
   inn2FellWicket: boolean;
 }
 
+const TEAM_HEX_MAP: Record<string, string> = {
+  MM: '#1d4ed8',
+  CC: '#b45309',
+  DD: '#dc2626',
+  BB: '#6d28d9',
+  KK: '#7e22ce',
+  HH: '#c2410c',
+  MMW: '#0284c7',
+  BBW: '#c026d3',
+  DDW: '#e11d48',
+  IND: '#1e40af',
+  AUS: '#a16207',
+  ENG: '#be123c',
+  SA: '#15803d',
+  INDW: '#0369a1',
+  ENGW: '#be185d',
+  PP: '#0f766e',
+  AA: '#4338ca',
+  JJ: '#db2777',
+  LL: '#0d9488',
+};
+
 function getTeamHex(shortName: string): string {
   const code = shortName.trim().toUpperCase();
-  if (code === 'MM') return '#1d4ed8';
-  if (code === 'CC') return '#b45309';
-  return '#047857';
+  return TEAM_HEX_MAP[code] ?? '#047857';
 }
 
 function isWormPoint(value: unknown): value is WormPoint {

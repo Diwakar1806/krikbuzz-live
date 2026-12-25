@@ -1183,7 +1183,7 @@ export function UpcomingMatchPage({
                   <strong className="font-bold text-slate-950">
                     {user?.name || 'Cricket Fan'}
                   </strong>{' '}
-                  ·{' '}
+                  · Saved on this device ·{' '}
                   <span
                     className={`font-mono font-semibold tabular-nums-strict ${
                       remainingChars < 40

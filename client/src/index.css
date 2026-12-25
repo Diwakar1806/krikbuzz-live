@@ -660,21 +660,21 @@
 }
 
 .kb-six-stage-shake {
-  animation: kb-six-stage-shake 4.6s linear forwards;
+  animation: kb-six-stage-shake 2.1s linear forwards;
 }
 
 .kb-six-bails {
-  animation: kb-six-bails 4.6s linear forwards;
+  animation: kb-six-bails 2.1s linear forwards;
 }
 
 .kb-six-pitch-puff {
   transform-origin: 342px 262px;
-  animation: kb-six-pitch-puff 4.6s ease-out forwards;
+  animation: kb-six-pitch-puff 2.1s ease-out forwards;
 }
 
 .kb-six-torso {
   transform-origin: 170px 180px;
-  animation: kb-six-torso 4.6s linear forwards;
+  animation: kb-six-torso 2.1s linear forwards;
 }
 
 .kb-six-torso-final {
@@ -684,7 +684,7 @@
 
 .kb-six-head {
   transform-origin: 176px 114px;
-  animation: kb-six-head 4.6s linear forwards;
+  animation: kb-six-head 2.1s linear forwards;
 }
 
 .kb-six-head-final {
@@ -694,7 +694,7 @@
 
 .kb-six-backleg {
   transform-origin: 126px 263px;
-  animation: kb-six-backleg 4.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: kb-six-backleg 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .kb-six-backleg-final {
@@ -704,7 +704,7 @@
 
 .kb-six-bat {
   transform-origin: 178px 134px;
-  animation: kb-six-bat 4.6s linear forwards;
+  animation: kb-six-bat 2.1s linear forwards;
 }
 
 .kb-six-bat-final {
@@ -713,38 +713,38 @@
 }
 
 .kb-six-down-smear {
-  animation: kb-six-down-smear 4.6s linear forwards;
+  animation: kb-six-down-smear 2.1s linear forwards;
 }
 
 .kb-six-follow-smear {
-  animation: kb-six-follow-smear 4.6s linear forwards;
+  animation: kb-six-follow-smear 2.1s linear forwards;
 }
 
 .kb-six-incoming-trail {
-  animation: kb-six-incoming-trail 4.6s linear forwards;
+  animation: kb-six-incoming-trail 2.1s linear forwards;
 }
 
 .kb-six-incoming-ball {
-  animation: kb-six-incoming-ball 4.6s linear forwards;
+  animation: kb-six-incoming-ball 2.1s linear forwards;
 }
 
 .kb-six-impact {
   transform-origin: 252.3px 168.7px;
-  animation: kb-six-impact 4.6s ease-out forwards;
+  animation: kb-six-impact 2.1s ease-out forwards;
 }
 
 .kb-six-shock-ring {
   transform-origin: 252.3px 168.7px;
-  animation: kb-six-shock-ring 4.6s ease-out forwards;
+  animation: kb-six-shock-ring 2.1s ease-out forwards;
 }
 
 .kb-six-shock-dotted {
   transform-origin: 252.3px 168.7px;
-  animation: kb-six-shock-dotted 4.6s ease-out forwards;
+  animation: kb-six-shock-dotted 2.1s ease-out forwards;
 }
 
 .kb-six-ball {
-  animation: kb-six-ball 4.6s linear forwards;
+  animation: kb-six-ball 2.1s linear forwards;
 }
 
 .kb-six-ball-final {
@@ -753,17 +753,17 @@
 }
 
 .kb-six-trail {
-  animation: kb-six-trail 4.6s linear forwards;
+  animation: kb-six-trail 2.1s linear forwards;
 }
 
 .kb-six-trail-mask {
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
-  animation: kb-six-trail-mask 4.6s linear forwards;
+  animation: kb-six-trail-mask 2.1s linear forwards;
 }
 
 .kb-six-wordmark {
-  animation: kb-six-wordmark 4.6s ease-out forwards;
+  animation: kb-six-wordmark 2.1s ease-out forwards;
 }
 
 .kb-dot-pulse {
@@ -779,6 +779,8 @@
 
   .animate-seam-spin,
   .animate-live-pulse,
+  .animate-spin,
+  .animate-pulse,
   .animate-score-pop,
   .animate-banner-enter,
   .animate-shimmer,

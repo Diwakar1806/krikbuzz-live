@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Award, ExternalLink, Search, UserRound, X } from 'lucide-react';
 import {
   DIRECTORY_PLAYERS,
   type DirectoryPlayer,
   type PlayerRole,
 } from '../../data/cricketDirectoryData';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import type { MatchCategory } from '../../types/cricket';
 
 interface PlayersPageProps {
@@ -74,26 +75,12 @@ interface PlayerProfileModalProps {
 
 function PlayerProfileModal({ player, onClose }: PlayerProfileModalProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!player) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeRef.current?.focus();
-
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [player, onClose]);
+  useDialogFocusTrap(dialogRef, Boolean(player), onClose, {
+    initialFocusRef: closeRef,
+  });
 
   if (!player) return null;
 
@@ -111,7 +98,11 @@ function PlayerProfileModal({ player, onClose }: PlayerProfileModalProps) {
         className="absolute inset-0 cursor-default bg-transparent"
       />
 
-      <div className="kb-rect-ivory kb-font-jakarta relative flex max-h-[90svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_80px_rgba(2,6,23,0.85)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="kb-rect-ivory kb-font-jakarta relative flex max-h-[90svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_80px_rgba(2,6,23,0.85)]"
+      >
         <div className="flex items-start justify-between gap-3 border-b border-slate-900/15 bg-white/60 px-5 py-4">
           <div className="flex min-w-0 items-center gap-3.5">
             <span

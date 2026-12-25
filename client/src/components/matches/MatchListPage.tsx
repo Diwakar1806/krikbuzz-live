@@ -5,6 +5,7 @@ import {
   Award,
   CalendarClock,
   MapPin,
+  Play,
   RefreshCw,
   ShieldCheck,
   TrendingUp,
@@ -387,6 +388,7 @@ function PlayerOfMatchPanel({
 export function MatchListPage({
   onSelectMatch,
   onSelectUpcomingMatch,
+  onReplayIntro,
 }: MatchListPageProps) {
   const matchesQuery = useMatchesQuery({ refetchInterval: 10_000 });
   const [primaryTab, setPrimaryTab] = useState<PrimaryHubTab>('live');
@@ -735,39 +737,53 @@ export function MatchListPage({
         <div
           role="group"
           aria-label="Filter by category"
-          className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
+          className="flex flex-wrap items-center justify-between gap-2 pb-0.5"
         >
-          {GENDER_FILTERS.map((opt) => {
-            const active = genderFilter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setGenderFilter(opt.id)}
-                aria-pressed={active}
-                className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
-                  active
-                    ? opt.id === 'women'
-                      ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'
-                      : 'border-neon-sky-bright/60 bg-neon-sky/16 text-white'
-                    : 'border-stadium-border bg-stadium-deep/65 text-slate-300 hover:border-slate-500/70 hover:text-white'
-                }`}
-              >
-                <span>{opt.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums-strict ${
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
+            {GENDER_FILTERS.map((opt) => {
+              const active = genderFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setGenderFilter(opt.id)}
+                  aria-pressed={active}
+                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                     active
                       ? opt.id === 'women'
-                        ? 'bg-pink-500/30 text-pink-100'
-                        : 'bg-neon-sky/25 text-neon-sky-bright'
-                      : 'bg-stadium-elevated text-slate-400'
+                        ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'
+                        : 'border-neon-sky-bright/60 bg-neon-sky/16 text-white'
+                      : 'border-stadium-border bg-stadium-deep/65 text-slate-300 hover:border-slate-500/70 hover:text-white'
                   }`}
                 >
-                  {genderCounts[opt.id]}
-                </span>
-              </button>
-            );
-          })}
+                  <span>{opt.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums-strict ${
+                      active
+                        ? opt.id === 'women'
+                          ? 'bg-pink-500/30 text-pink-100'
+                          : 'bg-neon-sky/25 text-neon-sky-bright'
+                        : 'bg-stadium-elevated text-slate-400'
+                    }`}
+                  >
+                    {genderCounts[opt.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {onReplayIntro && (
+            <button
+              type="button"
+              onClick={onReplayIntro}
+              aria-label="Replay batting shot intro"
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/65 px-3 text-xs font-semibold text-slate-300 transition-colors hover:border-neon-emerald-bright/55 hover:text-white"
+            >
+              <Play className="h-3 w-3 text-neon-emerald-bright" aria-hidden="true" />
+              <span>Replay Shot</span>
+            </button>
+          )}
         </div>
       </div>
 

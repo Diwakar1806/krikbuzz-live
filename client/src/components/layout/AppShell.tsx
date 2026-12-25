@@ -227,7 +227,7 @@ export function AppShell({
 
             <nav
               aria-label="Primary site navigation"
-              className="hidden items-center gap-0.5 md:flex lg:gap-1"
+              className="hidden items-center gap-1 xl:flex"
             >
               {SITE_NAV_ITEMS.map((item, idx) => {
                 const isActive = activeRoute === item.id;
@@ -303,7 +303,7 @@ export function AppShell({
               type="button"
               onClick={onOpenGlobalSearch}
               aria-label="Open global search"
-              className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-stadium-deep/65 text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-white md:hidden"
+              className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-full border border-white/20 bg-stadium-deep/65 text-slate-200 transition-colors hover:border-emerald-400/50 hover:text-white xl:hidden"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -399,10 +399,10 @@ export function AppShell({
           </div>
         </div>
 
-        {/* Mobile Secondary Horizontal Nav Strip */}
+        {/* Mobile & Tablet Secondary Horizontal Nav Strip */}
         <nav
           aria-label="Mobile site navigation"
-          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-stadium-border/60 px-3 py-1.5 md:hidden"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-stadium-border/60 px-3 py-1.5 xl:hidden"
         >
           {SITE_NAV_ITEMS.map((item, idx) => {
             const isActive = activeRoute === item.id;
@@ -413,7 +413,7 @@ export function AppShell({
                 type="button"
                 onClick={() => onNavigateRoute(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group relative inline-flex min-h-[34px] shrink-0 items-center rounded-full border px-3.5 text-xs whitespace-nowrap transition-colors ${
+                className={`group relative inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-xs whitespace-nowrap transition-colors ${
                   isActive
                     ? 'border-neon-emerald-bright/60 bg-neon-emerald/16 font-bold'
                     : 'border-transparent bg-stadium-deep/55 font-semibold'

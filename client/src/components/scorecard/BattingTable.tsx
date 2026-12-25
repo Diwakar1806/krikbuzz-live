@@ -37,7 +37,7 @@ export function BattingTable({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/15 bg-white/45 px-4 py-3">
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br font-display text-[10px] font-bold text-stadium-deep ${accent.gradientClass}`}
+            className={`inline-flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br font-display text-[10px] font-bold ${accent.gradientClass} ${accent.textOnGradientClass}`}
           >
             {teamShort}
           </span>

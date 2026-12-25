@@ -138,7 +138,7 @@ export function LiveInsightsPanel({
                     </p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-slate-950 bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topScorerShort).gradientClass}`}
+                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topScorerShort).gradientClass} ${getTeamAccent(topScorerShort).textOnGradientClass}`}
                       >
                         {topScorerShort}
                       </span>
@@ -174,7 +174,7 @@ export function LiveInsightsPanel({
                     </p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-slate-950 bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topBowlerShort).gradientClass}`}
+                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topBowlerShort).gradientClass} ${getTeamAccent(topBowlerShort).textOnGradientClass}`}
                       >
                         {topBowlerShort}
                       </span>

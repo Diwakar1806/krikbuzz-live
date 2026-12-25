@@ -340,7 +340,7 @@ export function ScorecardSection({
               }`}
             >
               <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br font-display text-[9px] font-bold text-stadium-deep ${accent.gradientClass}`}
+                className={`inline-flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br font-display text-[9px] font-bold ${accent.gradientClass} ${accent.textOnGradientClass}`}
               >
                 {inn.shortName}
               </span>

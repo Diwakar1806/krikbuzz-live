@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import {
   scheduleSixImpactSound,
   unlockSixAudio,
@@ -10,12 +11,12 @@ interface BattingIntroSplashProps {
   onComplete: () => void;
 }
 
-// Slow-motion broadcast timing: 4.6s play + 0.45s fade-out; impact hits cleanly at 52%
-const INTRO_PLAY_MS = 4600;
-const INTRO_EXIT_MS = 450;
+// Crisp session preloader timing: 2.1s play + 0.35s fade-out; impact hits cleanly at 52%
+const INTRO_PLAY_MS = 2100;
+const INTRO_EXIT_MS = 350;
 const IMPACT_RATIO = 0.52;
 const IMPACT_AT_MS = Math.round(INTRO_PLAY_MS * IMPACT_RATIO);
-const REDUCED_MOTION_HOLD_MS = 850;
+const REDUCED_MOTION_HOLD_MS = 650;
 
 // Exact sweet-spot contact at bat angle -65deg around pivot (178, 134), L = 82, torso = 0deg
 const IMPACT_X = 252.3;
@@ -47,12 +48,12 @@ export function BattingIntroSplash({ onComplete }: BattingIntroSplashProps) {
       : false
   );
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   const exitedRef = useRef(false);
   const exitTimerRef = useRef<number | null>(null);
   const audioRef = useRef<SixAudioPlayback | null>(null);
   const startedAtRef = useRef<number | null>(null);
-  const swallowNextSkipClickRef = useRef(false);
 
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -113,7 +114,7 @@ export function BattingIntroSplash({ onComplete }: BattingIntroSplashProps) {
     const playback = scheduleSixImpactSound(delayMs);
     audioRef.current = playback;
 
-    // Silent fallback: unlock on first key/pointer gesture (except Skip/Esc) if autoplay is blocked
+    // Silent fallback: unlock on first key gesture (except Skip/Esc) if autoplay is blocked
     const unlockOnGesture = (event: Event) => {
       if (event instanceof KeyboardEvent && event.key === 'Escape') {
         return;
@@ -124,70 +125,51 @@ export function BattingIntroSplash({ onComplete }: BattingIntroSplashProps) {
       ) {
         return;
       }
-      if (event.type === 'pointerdown' && audioRef.current?.isSuspended()) {
-        swallowNextSkipClickRef.current = true;
-      }
       resyncUnlockedAudio();
     };
-    window.addEventListener('pointerdown', unlockOnGesture, { passive: true });
     window.addEventListener('keydown', unlockOnGesture, { passive: true });
 
     return () => {
-      window.removeEventListener('pointerdown', unlockOnGesture);
       window.removeEventListener('keydown', unlockOnGesture);
       stopAudio();
     };
   }, [reducedMotion, resyncUnlockedAudio, stopAudio]);
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+  const dismissIntro = useCallback(() => {
+    beginExit(200);
+  }, [beginExit]);
 
+  useDialogFocusTrap(dialogRef, true, dismissIntro);
+
+  useEffect(() => {
     const playTimer = window.setTimeout(
       () => beginExit(INTRO_EXIT_MS),
       reducedMotion ? REDUCED_MOTION_HOLD_MS : INTRO_PLAY_MS
     );
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        beginExit(220);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.clearTimeout(playTimer);
       if (exitTimerRef.current !== null) {
         window.clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;
       }
-      window.removeEventListener('keydown', handleKeyDown);
       stopAudio();
     };
   }, [beginExit, reducedMotion, stopAudio]);
 
   const handleBackdropClick = useCallback(() => {
-    // Prevent the same first click that woke suspended audio from also dismissing the intro
-    if (swallowNextSkipClickRef.current) {
-      swallowNextSkipClickRef.current = false;
-      resyncUnlockedAudio();
-      return;
-    }
-    if (!reducedMotion && audioRef.current?.isSuspended()) {
-      resyncUnlockedAudio();
-      return;
-    }
-    beginExit(220);
-  }, [beginExit, reducedMotion, resyncUnlockedAudio]);
+    // Always dismiss immediately on click — never swallow the first click for audio unlock
+    dismissIntro();
+  }, [dismissIntro]);
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label="Krikbuzz Live slow-motion batting six intro"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#04130f]/68 backdrop-blur-md transition-opacity duration-450 ease-out ${
+      aria-label="Krikbuzz Live batting six intro"
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#04130f]/68 backdrop-blur-md transition-opacity duration-350 ease-out ${
         isExiting ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >

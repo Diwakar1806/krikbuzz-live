@@ -74,7 +74,7 @@ export function OverGroupCard({
 
         <span
           title={battingTeamName}
-          className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-display text-[10px] font-bold text-slate-950 ring-1 ring-slate-900/15 bg-gradient-to-br ${teamAccent.gradientClass}`}
+          className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-display text-[10px] font-bold ring-1 ring-slate-900/15 bg-gradient-to-br ${teamAccent.gradientClass} ${teamAccent.textOnGradientClass}`}
         >
           {battingTeamShort || 'TM'}
         </span>

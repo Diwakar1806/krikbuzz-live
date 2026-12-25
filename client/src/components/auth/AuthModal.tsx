@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useRef,
   useState,
   type FormEvent,
@@ -7,14 +6,13 @@ import {
 } from 'react';
 import { Eye, EyeOff, Loader2, Shield, Sparkles, X } from 'lucide-react';
 import { useAuth, type AuthModalMode } from '../../context/useAuth';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { ApiError } from '../../lib/api';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_TAB_ID = 'auth-tab-login';
 const SIGNUP_TAB_ID = 'auth-tab-signup';
 const PANEL_ID = 'auth-tabpanel';
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 export function AuthModal() {
   const { authModalOpen, authModalMode } = useAuth();
@@ -40,71 +38,12 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const firstInputRef = useRef<HTMLInputElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const loginTabRef = useRef<HTMLButtonElement | null>(null);
   const signupTabRef = useRef<HTMLButtonElement | null>(null);
 
-  // Move focus inside, trap Tab navigation, lock body scroll, and restore focus on close
-  useEffect(() => {
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const focusTimer = window.requestAnimationFrame(() => {
-      if (firstInputRef.current) {
-        firstInputRef.current.focus();
-      } else {
-        dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
-      }
-    });
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeAuthModal();
-        return;
-      }
-
-      if (event.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focusables = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-      ).filter((el) => el.offsetParent !== null);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement;
-
-      if (event.shiftKey) {
-        if (active === first || !dialogRef.current.contains(active)) {
-          event.preventDefault();
-          last.focus();
-        }
-      } else if (active === last || !dialogRef.current.contains(active)) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(focusTimer);
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-      if (previousFocusRef.current?.isConnected) {
-        previousFocusRef.current.focus();
-      }
-    };
-  }, [closeAuthModal]);
+  useDialogFocusTrap(dialogRef, true, closeAuthModal, {
+    initialFocusRef: firstInputRef,
+  });
 
   const switchMode = (nextMode: AuthModalMode) => {
     if (nextMode === mode) return;
@@ -200,6 +139,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
     >
       <div
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"

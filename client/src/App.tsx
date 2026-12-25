@@ -1,17 +1,16 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { LeaguesPage } from './components/hub/LeaguesPage';
-import { PlayersPage } from './components/hub/PlayersPage';
-import { SeriesPage } from './components/hub/SeriesPage';
-import { StadiumsPage } from './components/hub/StadiumsPage';
-import { StatsPage } from './components/hub/StatsPage';
-import { TeamsPage } from './components/hub/TeamsPage';
-import { BattingIntroSplash } from './components/intro/BattingIntroSplash';
 import { AppShell } from './components/layout/AppShell';
 import { LiveFeedSection } from './components/live/LiveFeedSection';
 import { LeaguePointsModal } from './components/matches/LeaguePointsModal';
 import { MatchListPage } from './components/matches/MatchListPage';
-import { UpcomingMatchPage } from './components/matches/UpcomingMatchPage';
 import { AdminControlBar } from './components/scoreboard/AdminControlBar';
 import {
   HighlightBanner,
@@ -44,6 +43,80 @@ import type {
   WsMatchResetMessage,
   WsOverScoredMessage,
 } from './types/cricket';
+
+const INTRO_SEEN_KEY = 'krikbuzz_intro_seen';
+
+const LazyPlayersPage = lazy(() =>
+  import('./components/hub/PlayersPage').then((m) => ({
+    default: m.PlayersPage,
+  }))
+);
+const LazyTeamsPage = lazy(() =>
+  import('./components/hub/TeamsPage').then((m) => ({ default: m.TeamsPage }))
+);
+const LazySeriesPage = lazy(() =>
+  import('./components/hub/SeriesPage').then((m) => ({
+    default: m.SeriesPage,
+  }))
+);
+const LazyStatsPage = lazy(() =>
+  import('./components/hub/StatsPage').then((m) => ({ default: m.StatsPage }))
+);
+const LazyLeaguesPage = lazy(() =>
+  import('./components/hub/LeaguesPage').then((m) => ({
+    default: m.LeaguesPage,
+  }))
+);
+const LazyStadiumsPage = lazy(() =>
+  import('./components/hub/StadiumsPage').then((m) => ({
+    default: m.StadiumsPage,
+  }))
+);
+const LazyUpcomingMatchPage = lazy(() =>
+  import('./components/matches/UpcomingMatchPage').then((m) => ({
+    default: m.UpcomingMatchPage,
+  }))
+);
+const LazyBattingIntroSplash = lazy(() =>
+  import('./components/intro/BattingIntroSplash').then((m) => ({
+    default: m.BattingIntroSplash,
+  }))
+);
+
+function RouteLoadingSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading page..."
+      className="flex flex-col gap-4"
+    >
+      <div className="h-28 w-full animate-shimmer rounded-2xl" />
+      <div className="h-12 w-full max-w-xl animate-shimmer rounded-xl" />
+      <div className="h-40 w-full animate-shimmer rounded-2xl" />
+      <div className="h-40 w-full animate-shimmer rounded-2xl" />
+    </div>
+  );
+}
+
+function shouldShowInitialIntro(): boolean {
+  if (typeof window === 'undefined' || readAppRoute().kind !== 'home') {
+    return false;
+  }
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_KEY) !== '1';
+  } catch {
+    return false;
+  }
+}
+
+function markIntroSeen(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
 
 const VALID_TABS: readonly AppTab[] = [
   'live',
@@ -130,9 +203,9 @@ export default function App() {
   const matchesQuery = useMatchesQuery();
 
   const [route, setRoute] = useState<ParsedAppRoute>(() => readAppRoute());
-  // Play BattingIntroSplash strictly on initial website load of `/` (not on directory pages or /match/:id)
-  const [showIntro, setShowIntro] = useState<boolean>(
-    () => readAppRoute().kind === 'home'
+  // Play BattingIntroSplash once per browser tab session on `/` (evaluators can replay on demand)
+  const [showIntro, setShowIntro] = useState<boolean>(() =>
+    shouldShowInitialIntro()
   );
   const [introKey, setIntroKey] = useState(0);
   const [playerSearchPrefill, setPlayerSearchPrefill] = useState('');
@@ -555,13 +628,20 @@ export default function App() {
   const effectiveTab: AppTab =
     isDesktop && activeTab === 'chat' ? 'live' : activeTab;
 
+  const handleIntroComplete = useCallback(() => {
+    markIntroSeen();
+    setShowIntro(false);
+  }, []);
+
   const overlays = (
     <>
       {showIntro && (
-        <BattingIntroSplash
-          key={introKey}
-          onComplete={() => setShowIntro(false)}
-        />
+        <Suspense fallback={null}>
+          <LazyBattingIntroSplash
+            key={introKey}
+            onComplete={handleIntroComplete}
+          />
+        </Suspense>
       )}
       {globalSearchOpen && (
         <GlobalSearchModal
@@ -609,37 +689,51 @@ export default function App() {
           chatRailOpen={false}
           onOpenChatRail={() => {}}
         >
-          {route.kind === 'upcoming' ? (
-            <UpcomingMatchPage
-              key={route.matchId}
-              match={upcomingMatch}
-              user={user}
-              onBack={() => navigateRoute('home')}
-            />
-          ) : route.kind === 'home' ? (
+          {route.kind === 'home' ? (
             <MatchListPage
               onSelectMatch={openMatch}
               onSelectUpcomingMatch={openUpcomingMatch}
               onReplayIntro={replayIntro}
             />
-          ) : route.kind === 'players' ? (
-            <PlayersPage initialQuery={playerSearchPrefill} />
-          ) : route.kind === 'teams' ? (
-            <TeamsPage onSelectMatch={openMatch} />
-          ) : route.kind === 'series' ? (
-            <SeriesPage />
-          ) : route.kind === 'leagues' ? (
-            <LeaguesPage
-              key={`leagues-${leaguesNavToken}`}
-              initialLeagueId={selectedLeagueGuideId}
-            />
-          ) : route.kind === 'stadiums' ? (
-            <StadiumsPage
-              key={`stadiums-${stadiumsNavToken}`}
-              initialQuery={stadiumSearchPrefill}
-            />
           ) : (
-            <StatsPage />
+            <ErrorBoundary
+              variant="tab"
+              resetKey={
+                route.kind === 'upcoming'
+                  ? `upcoming-${route.matchId}`
+                  : route.kind
+              }
+              onReturnToLive={goHome}
+            >
+              <Suspense fallback={<RouteLoadingSkeleton />}>
+                {route.kind === 'upcoming' ? (
+                  <LazyUpcomingMatchPage
+                    key={route.matchId}
+                    match={upcomingMatch}
+                    user={user}
+                    onBack={() => navigateRoute('home')}
+                  />
+                ) : route.kind === 'players' ? (
+                  <LazyPlayersPage initialQuery={playerSearchPrefill} />
+                ) : route.kind === 'teams' ? (
+                  <LazyTeamsPage onSelectMatch={openMatch} />
+                ) : route.kind === 'series' ? (
+                  <LazySeriesPage />
+                ) : route.kind === 'leagues' ? (
+                  <LazyLeaguesPage
+                    key={`leagues-${leaguesNavToken}`}
+                    initialLeagueId={selectedLeagueGuideId}
+                  />
+                ) : route.kind === 'stadiums' ? (
+                  <LazyStadiumsPage
+                    key={`stadiums-${stadiumsNavToken}`}
+                    initialQuery={stadiumSearchPrefill}
+                  />
+                ) : (
+                  <LazyStatsPage />
+                )}
+              </Suspense>
+            </ErrorBoundary>
           )}
         </AppShell>
       </>

@@ -75,7 +75,7 @@ export function OverPickerGrid({
                 }`}
               >
                 <span
-                  className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-gradient-to-br font-display text-[9px] font-bold text-stadium-deep ${accent.gradientClass}`}
+                  className={`inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-gradient-to-br font-display text-[9px] font-bold ${accent.gradientClass} ${accent.textOnGradientClass}`}
                 >
                   {shortName}
                 </span>

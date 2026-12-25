@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -24,6 +24,7 @@ import {
   UPCOMING_MATCHES,
   type LeagueInfo,
 } from '../../data/cricketHubData';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { fetchCricketStadiums, fetchLeaguesDirectory } from '../../lib/api';
 import type { MatchSummary } from '../../types/cricket';
 
@@ -69,6 +70,7 @@ export function GlobalSearchModal({
   onSelectStadiums,
 }: GlobalSearchModalProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
   const leaguesDirectoryQuery = useQuery({
@@ -82,23 +84,9 @@ export function GlobalSearchModal({
     staleTime: 5 * 60_000,
   });
 
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    inputRef.current?.focus();
-
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
-    };
-  }, [onClose]);
+  useDialogFocusTrap(dialogRef, true, onClose, {
+    initialFocusRef: inputRef,
+  });
 
   const trimmed = query.trim();
   const needle = trimmed.toLowerCase();
@@ -231,7 +219,11 @@ export function GlobalSearchModal({
         className="absolute inset-0 cursor-default bg-transparent"
       />
 
-      <div className="glass-card relative flex max-h-[82svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-stadium-border shadow-[0_28px_90px_rgba(2,6,23,0.9)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="glass-card relative flex max-h-[82svh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-stadium-border shadow-[0_28px_90px_rgba(2,6,23,0.9)]"
+      >
         <h2 id={titleId} className="sr-only">
           Search Krikbuzz Live
         </h2>

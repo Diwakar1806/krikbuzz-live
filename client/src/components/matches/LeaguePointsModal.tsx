@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Trophy, X } from 'lucide-react';
 import type { FormResult, LeagueInfo } from '../../data/cricketHubData';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import type { BallType } from '../../types/cricket';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
 
@@ -56,27 +57,12 @@ const FORM_STYLE: Record<FormResult, string> = {
 
 export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    if (!league) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeBtnRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [league, onClose]);
+  useDialogFocusTrap(dialogRef, Boolean(league), onClose, {
+    initialFocusRef: closeBtnRef,
+  });
 
   if (!league) return null;
 
@@ -102,7 +88,11 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
         className="absolute inset-0 cursor-default bg-transparent"
       />
 
-      <div className="kb-rect-ivory relative flex max-h-[90svh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_80px_rgba(2,6,23,0.85)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="kb-rect-ivory relative flex max-h-[90svh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_80px_rgba(2,6,23,0.85)]"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-900/15 bg-white/60 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">

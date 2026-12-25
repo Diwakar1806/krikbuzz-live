@@ -183,6 +183,7 @@ export function getBallVisualMeta(
 
 export interface TeamAccent {
   gradientClass: string;
+  textOnGradientClass: string;
   textClass: string;
   borderClass: string;
   bgSoftClass: string;
@@ -194,6 +195,7 @@ export function getTeamAccent(shortName: string): TeamAccent {
   if (code === 'MM') {
     return {
       gradientClass: 'from-neon-sky to-blue-600',
+      textOnGradientClass: 'text-white',
       textClass: 'text-neon-sky-bright',
       borderClass: 'border-neon-sky/40',
       bgSoftClass: 'bg-neon-sky/12',
@@ -203,6 +205,7 @@ export function getTeamAccent(shortName: string): TeamAccent {
   if (code === 'CC') {
     return {
       gradientClass: 'from-neon-amber to-orange-500',
+      textOnGradientClass: 'text-slate-950',
       textClass: 'text-neon-gold',
       borderClass: 'border-neon-amber/40',
       bgSoftClass: 'bg-neon-amber/12',
@@ -211,6 +214,7 @@ export function getTeamAccent(shortName: string): TeamAccent {
   }
   return {
     gradientClass: 'from-neon-emerald to-neon-violet',
+    textOnGradientClass: 'text-white',
     textClass: 'text-neon-emerald-bright',
     borderClass: 'border-neon-emerald/40',
     bgSoftClass: 'bg-neon-emerald/12',
