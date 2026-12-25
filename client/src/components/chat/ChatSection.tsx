@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../context/useAuth';
 import { useChatHistoryQuery } from '../../hooks/useCricketQueries';
 import type { MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { ShinyText } from '../ui/ShinyText';
 import { ChatComposer } from './ChatComposer';
 import { ChatMessageItem } from './ChatMessageItem';
@@ -118,6 +119,7 @@ export function ChatSection({
   const activeInnings = match
     ? match.innings[Math.max(0, match.currentInnings - 1)]
     : null;
+  const theme = getBroadcastTheme(match?.format, match?.ballType);
 
   const streamContent =
     chatQuery.isPending && !chatQuery.data ? (
@@ -133,13 +135,13 @@ export function ChatSection({
         className="flex h-full flex-col items-center justify-center text-center"
       >
         <AlertCircle
-          className="mb-2 h-6 w-6 text-neon-crimson"
+          className="mb-2 h-6 w-6 text-rose-700"
           aria-hidden="true"
         />
-        <p className="text-sm font-semibold text-white">
+        <p className="text-sm font-bold text-slate-950">
           Could not load fan chat
         </p>
-        <p className="mt-1 text-xs text-rose-200/80">
+        <p className="mt-1 text-xs font-medium text-rose-900">
           {chatQuery.error instanceof Error
             ? chatQuery.error.message
             : 'Please retry in a moment.'}
@@ -147,7 +149,7 @@ export function ChatSection({
         <button
           type="button"
           onClick={() => void chatQuery.refetch()}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-neon-crimson/20 px-3.5 py-2 text-xs font-semibold text-white hover:bg-neon-crimson/30"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Retry
@@ -155,13 +157,13 @@ export function ChatSection({
       </div>
     ) : messages.length === 0 ? (
       <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-        <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-neon-sky/12 text-neon-sky-bright ring-1 ring-neon-sky/30">
+        <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-white/85 text-blue-800 ring-1 ring-sky-600/35 shadow-xs">
           <MessageSquare className="h-6 w-6" aria-hidden="true" />
         </span>
-        <p className="font-display text-sm font-bold text-white">
+        <p className="font-display text-sm font-bold text-slate-950">
           No messages yet — cheer the first delivery!
         </p>
-        <p className="mt-1 max-w-xs text-xs text-slate-400">
+        <p className="mt-1 max-w-xs text-xs font-medium text-slate-700">
           React to boundaries, wickets, and tight overs in real time.
         </p>
       </div>
@@ -214,26 +216,26 @@ export function ChatSection({
     return (
       <section
         aria-label="Live fan chat panel"
-        className="flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0d1117]/95 shadow-2xl backdrop-blur-md"
+        className={`${theme.rects.chatRail} flex h-full flex-col overflow-hidden rounded-2xl`}
       >
         {/* Pinned Top Bar (YouTube Live style) */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3.5 py-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-900/15 bg-white/55 px-3.5 py-2.5">
           <div className="flex min-w-0 items-center gap-2">
             <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              <span className="animate-live-pulse absolute inline-flex h-full w-full rounded-full bg-neon-emerald-bright" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-neon-emerald-bright" />
+              <span className="animate-live-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-600" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-700" />
             </span>
-            <h2 className="truncate font-display text-sm font-bold text-white">
+            <h2 className="truncate font-display text-sm font-bold text-slate-950">
               Live chat
             </h2>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neon-emerald/35 bg-neon-emerald/12 px-2 py-0.5 text-[10px] font-semibold text-neon-emerald-bright">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-700/40 bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-950">
               <ShieldCheck className="h-2.5 w-2.5" aria-hidden="true" />
               AI Moderated
             </span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums-strict">
+            <span className="rounded-full border border-slate-900/15 bg-white/80 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-800 tabular-nums-strict">
               {messages.length}
             </span>
             <button
@@ -241,10 +243,10 @@ export function ChatSection({
               onClick={() => void chatQuery.refetch()}
               aria-label="Refresh chat messages"
               title="Refresh chat"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-neon-sky/45 hover:text-white"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-blue-600 hover:bg-white"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-neon-sky-bright' : ''}`}
+                className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-blue-700' : ''}`}
                 aria-hidden="true"
               />
             </button>
@@ -254,7 +256,7 @@ export function ChatSection({
                 onClick={onCloseRail}
                 aria-label="Hide live chat"
                 title="Hide chat"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:border-neon-crimson/45 hover:text-white"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-rose-600 hover:bg-white"
               >
                 <PanelRightClose className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -278,14 +280,14 @@ export function ChatSection({
         </div>
 
         {/* Pinned Bottom Composer */}
-        <div className="shrink-0 border-t border-white/10 bg-[#0b0f14] p-3">
+        <div className="shrink-0 border-t border-slate-900/15 bg-white/65 p-3">
           <ChatComposer
             matchId={matchId}
             maxLength={CHAT_MAX_LENGTH}
             onMessageSent={handleOwnMessageSent}
             compact
           />
-          <p className="mt-1.5 text-center text-[10px] text-slate-500">
+          <p className="mt-1.5 text-center text-[10px] font-medium text-slate-700">
             AI-moderated · Friendly banter · 5 msgs / 10s
           </p>
         </div>
@@ -342,7 +344,7 @@ export function ChatSection({
           role="log"
           aria-live="polite"
           aria-label="Live fan chat messages"
-          className="glass-card h-[50vh] max-h-[540px] min-h-[300px] overflow-y-auto rounded-2xl p-3.5 sm:h-[56vh] sm:p-4"
+          className={`${theme.rects.chatRail} h-[50vh] max-h-[540px] min-h-[300px] overflow-y-auto rounded-2xl p-3.5 sm:h-[56vh] sm:p-4`}
         >
           {streamContent}
         </div>

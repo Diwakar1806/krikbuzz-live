@@ -15,6 +15,7 @@ import {
   getTeamAccent,
 } from '../../lib/format';
 import type { AppTab, MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { ReviewsSummaryCard } from './ReviewsSummaryCard';
 
 interface LiveInsightsPanelProps {
@@ -97,14 +98,20 @@ export function LiveInsightsPanel({
         ?.shortName ?? 'TM'
     : 'TM';
 
+  const theme = getBroadcastTheme(match?.format, match?.ballType);
   return (
-    <aside aria-label="Live match insights" className="flex flex-col gap-3">
+    <aside
+      aria-label="Live match insights"
+      className={`${theme.rootClass} flex flex-col gap-3`}
+    >
       {/* Top Performers */}
-      <div className="glass-card rounded-2xl p-3.5">
+      <div className={`${theme.rects.topPerformers} rounded-2xl p-3.5`}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-slate-200 uppercase">
+          <h2
+            className={`${theme.headingFontClass} flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-950 uppercase`}
+          >
             <TrendingUp
-              className="h-3.5 w-3.5 text-neon-sky-bright"
+              className="h-3.5 w-3.5 text-blue-800"
               aria-hidden="true"
             />
             Top Performers
@@ -113,81 +120,81 @@ export function LiveInsightsPanel({
 
         {isInitialLoading ? (
           <div className="flex flex-col gap-2.5">
-            <div className="h-14 animate-shimmer rounded-xl" />
-            <div className="h-14 animate-shimmer rounded-xl" />
+            <div className="h-14 animate-pulse rounded-xl bg-slate-900/12" />
+            <div className="h-14 animate-pulse rounded-xl bg-slate-900/12" />
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
             {/* Top Batter */}
-            <div className="rounded-xl border border-stadium-border bg-stadium-deep/60 p-3">
-              <p className="mb-1.5 text-[10px] font-semibold tracking-wider text-neon-emerald-bright uppercase">
+            <div className="rounded-xl border border-slate-900/15 bg-white/75 p-3">
+              <p className="mb-1.5 text-[10px] font-bold tracking-wider text-emerald-800 uppercase">
                 Top Batter
               </p>
               {scorecard?.topScorer ? (
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-white">
+                    <p className="truncate text-xs font-bold text-slate-950">
                       {scorecard.topScorer.name}
                     </p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-stadium-deep bg-gradient-to-br ${getTeamAccent(topScorerShort).gradientClass}`}
+                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-slate-950 bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topScorerShort).gradientClass}`}
                       >
                         {topScorerShort}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400 tabular-nums-strict">
+                      <span className="font-mono text-[10px] font-semibold text-slate-700 tabular-nums-strict">
                         SR {formatStrikeRate(scorecard.topScorer.strikeRate)}
                       </span>
                     </div>
                   </div>
                   <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                    <p className="text-sm font-bold text-neon-emerald-bright">
+                    <p className="text-sm font-bold text-emerald-800">
                       {scorecard.topScorer.runs}
                     </p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] font-semibold text-slate-600">
                       ({scorecard.topScorer.balls}b)
                     </p>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">Building innings...</p>
+                <p className="text-xs font-medium text-slate-700">Building innings...</p>
               )}
             </div>
 
             {/* Top Bowler */}
-            <div className="rounded-xl border border-stadium-border bg-stadium-deep/60 p-3">
-              <p className="mb-1.5 text-[10px] font-semibold tracking-wider text-neon-violet-bright uppercase">
+            <div className="rounded-xl border border-slate-900/15 bg-white/75 p-3">
+              <p className="mb-1.5 text-[10px] font-bold tracking-wider text-violet-800 uppercase">
                 Top Bowler
               </p>
               {scorecard?.topWicketTaker ? (
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-white">
+                    <p className="truncate text-xs font-bold text-slate-950">
                       {scorecard.topWicketTaker.name}
                     </p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <span
-                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-stadium-deep bg-gradient-to-br ${getTeamAccent(topBowlerShort).gradientClass}`}
+                        className={`rounded px-1 py-0.5 font-display text-[9px] font-bold text-slate-950 bg-gradient-to-br ring-1 ring-slate-900/15 ${getTeamAccent(topBowlerShort).gradientClass}`}
                       >
                         {topBowlerShort}
                       </span>
-                      <span className="font-mono text-[10px] text-slate-400 tabular-nums-strict">
+                      <span className="font-mono text-[10px] font-semibold text-slate-700 tabular-nums-strict">
                         Econ {formatRunRate(scorecard.topWicketTaker.economy)}
                       </span>
                     </div>
                   </div>
                   <div className="shrink-0 text-right font-mono tabular-nums-strict">
-                    <p className="text-sm font-bold text-neon-violet-bright">
+                    <p className="text-sm font-bold text-violet-800">
                       {scorecard.topWicketTaker.wickets}/
                       {scorecard.topWicketTaker.runsConceded}
                     </p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] font-semibold text-slate-600">
                       ({scorecard.topWicketTaker.overs} ov)
                     </p>
                   </div>
                 </div>
               ) : (
-                <p className="text-xs text-slate-400">No wickets yet</p>
+                <p className="text-xs font-medium text-slate-700">No wickets yet</p>
               )}
             </div>
           </div>
@@ -195,22 +202,24 @@ export function LiveInsightsPanel({
       </div>
 
       {/* Recent Form & Pace */}
-      <div className="glass-card rounded-2xl p-3.5">
+      <div className={`${theme.rects.last12} rounded-2xl p-3.5`}>
         <div className="mb-2.5 flex items-center justify-between gap-2">
-          <h2 className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-slate-200 uppercase">
+          <h2
+            className={`${theme.headingFontClass} flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-950 uppercase`}
+          >
             <Flame
-              className="h-3.5 w-3.5 text-neon-gold"
+              className="h-3.5 w-3.5 text-amber-700"
               aria-hidden="true"
             />
             Last {recentForm.count || 12} Balls
           </h2>
           <div className="flex items-center gap-1 font-mono text-[10px] tabular-nums-strict">
-            <span className="rounded bg-neon-emerald/15 px-1.5 py-0.5 font-semibold text-neon-emerald-bright">
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-900 ring-1 ring-emerald-700/30">
               CRR {formatRunRate(recentForm.crr)}
             </span>
             {scorecard?.chase?.requiredRunRate !== null &&
               scorecard?.chase?.requiredRunRate !== undefined && (
-                <span className="rounded bg-neon-sky/15 px-1.5 py-0.5 font-semibold text-neon-sky-bright">
+                <span className="rounded bg-blue-100 px-1.5 py-0.5 font-bold text-blue-900 ring-1 ring-blue-700/30">
                   RRR {formatRunRate(scorecard.chase.requiredRunRate)}
                 </span>
               )}
@@ -218,21 +227,21 @@ export function LiveInsightsPanel({
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums-strict">
-          <div className="rounded-xl border border-stadium-border bg-stadium-deep/60 px-2 py-2">
-            <p className="text-base font-bold text-white">{recentForm.runs}</p>
-            <p className="font-sans text-[10px] text-slate-400">Runs</p>
+          <div className="rounded-xl border border-slate-900/15 bg-white/80 px-2 py-2">
+            <p className="text-base font-bold text-slate-950">{recentForm.runs}</p>
+            <p className="font-sans text-[10px] font-semibold text-slate-600">Runs</p>
           </div>
-          <div className="rounded-xl border border-stadium-border bg-stadium-deep/60 px-2 py-2">
-            <p className="text-base font-bold text-neon-gold">
+          <div className="rounded-xl border border-slate-900/15 bg-white/80 px-2 py-2">
+            <p className="text-base font-bold text-amber-800">
               {recentForm.fours}/{recentForm.sixes}
             </p>
-            <p className="font-sans text-[10px] text-slate-400">4s / 6s</p>
+            <p className="font-sans text-[10px] font-semibold text-slate-600">4s / 6s</p>
           </div>
-          <div className="rounded-xl border border-stadium-border bg-stadium-deep/60 px-2 py-2">
-            <p className="text-base font-bold text-neon-crimson">
+          <div className="rounded-xl border border-slate-900/15 bg-white/80 px-2 py-2">
+            <p className="text-base font-bold text-rose-700">
               {recentForm.wickets}
             </p>
-            <p className="font-sans text-[10px] text-slate-400">Wkts</p>
+            <p className="font-sans text-[10px] font-semibold text-slate-600">Wkts</p>
           </div>
         </div>
       </div>
@@ -245,21 +254,21 @@ export function LiveInsightsPanel({
         <button
           type="button"
           onClick={() => onNavigateTab('predict')}
-          className="glass-card group flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-colors hover:border-neon-amber/45"
+          className={`${theme.rects.predict} group flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-all hover:-translate-y-0.5`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neon-amber/15 text-neon-gold ring-1 ring-neon-amber/30">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 text-amber-800 ring-1 ring-amber-700/35">
               <Trophy className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white">Predict Next Over</p>
-              <p className="font-mono text-[11px] text-neon-gold tabular-nums-strict">
+              <p className="text-xs font-bold text-slate-950">Predict Next Over</p>
+              <p className="font-mono text-[11px] font-bold text-amber-900 tabular-nums-strict">
                 {recentForm.predictBadge}
               </p>
             </div>
           </div>
           <ArrowRight
-            className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neon-gold"
+            className="h-4 w-4 shrink-0 text-slate-700 transition-transform group-hover:translate-x-0.5 group-hover:text-amber-900"
             aria-hidden="true"
           />
         </button>
@@ -267,21 +276,21 @@ export function LiveInsightsPanel({
         <button
           type="button"
           onClick={() => onNavigateTab('ask')}
-          className="glass-card group flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-colors hover:border-neon-violet/45"
+          className={`${theme.rects.ask} group flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-all hover:-translate-y-0.5`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neon-violet/15 text-neon-violet-bright ring-1 ring-neon-violet/30">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/85 text-violet-800 ring-1 ring-violet-700/35">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-white">Ask Match AI</p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="text-xs font-bold text-slate-950">Ask Match AI</p>
+              <p className="truncate text-[11px] font-medium text-slate-700">
                 Check top scorers or chase math
               </p>
             </div>
           </div>
           <Target
-            className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-neon-violet-bright"
+            className="h-4 w-4 shrink-0 text-slate-700 transition-transform group-hover:translate-x-0.5 group-hover:text-violet-900"
             aria-hidden="true"
           />
         </button>

@@ -162,18 +162,18 @@ export function RunBreakdownChart({
   return (
     <section
       aria-label={`Run breakdown chart for ${innings.battingTeam}`}
-      className="glass-card flex h-full flex-col rounded-2xl p-4"
+      className="kb-rect-lavender flex h-full flex-col rounded-2xl p-4"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-950">
             <PieChartIcon
-              className="h-4 w-4 text-neon-violet-bright"
+              className="h-4 w-4 text-violet-800"
               aria-hidden="true"
             />
             Run Composition
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] font-medium text-slate-700">
             {innings.shortName} · Inn {innings.inningsNumber}
           </p>
         </div>
@@ -181,7 +181,7 @@ export function RunBreakdownChart({
         {dotInfo && (
           <span
             title={`Based on ${dotInfo.sampleSize} legal deliveries`}
-            className="rounded-full border border-stadium-border bg-stadium-deep/75 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300 tabular-nums-strict"
+            className="rounded-full border border-slate-900/15 bg-white/80 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-800 tabular-nums-strict"
           >
             {dotInfo.isRecentSubset ? 'Recent dot' : 'Dot'}{' '}
             {dotInfo.pct.toFixed(0)}%
@@ -190,12 +190,12 @@ export function RunBreakdownChart({
       </div>
 
       {activeSlices.length === 0 ? (
-        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-stadium-border bg-stadium-deep/45 px-4 text-center sm:h-68">
+        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-slate-900/15 bg-white/60 px-4 text-center sm:h-68">
           <PieChartIcon
-            className="mb-2 h-6 w-6 text-slate-500"
+            className="mb-2 h-6 w-6 text-slate-600"
             aria-hidden="true"
           />
-          <p className="text-xs font-medium text-slate-300">
+          <p className="text-xs font-semibold text-slate-700">
             No runs scored yet in innings {innings.inningsNumber}
           </p>
         </div>
@@ -226,10 +226,10 @@ export function RunBreakdownChart({
 
             {/* Centered Metric Overlay */}
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="font-display text-2xl font-bold text-white tabular-nums-strict">
+              <span className="font-display text-2xl font-bold text-slate-950 tabular-nums-strict">
                 {innings.runs}
               </span>
-              <span className="font-mono text-[10px] font-semibold text-neon-emerald-bright tabular-nums-strict">
+              <span className="font-mono text-[10px] font-bold text-emerald-800 tabular-nums-strict">
                 {boundaryPct.toFixed(0)}% Bnd
               </span>
             </div>
@@ -239,9 +239,9 @@ export function RunBreakdownChart({
             {slices.map((slice) => (
               <li
                 key={slice.name}
-                className="flex items-center justify-between gap-1.5 rounded-lg border border-stadium-border/70 bg-stadium-deep/55 px-2.5 py-1.5"
+                className="flex items-center justify-between gap-1.5 rounded-lg border border-slate-900/15 bg-white/75 px-2.5 py-1.5"
               >
-                <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-300">
+                <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-800">
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
                     style={{ backgroundColor: slice.fill }}
@@ -249,9 +249,9 @@ export function RunBreakdownChart({
                   />
                   <span className="truncate">{slice.name}</span>
                 </span>
-                <span className="shrink-0 font-mono text-[11px] font-semibold text-white tabular-nums-strict">
+                <span className="shrink-0 font-mono text-[11px] font-bold text-slate-950 tabular-nums-strict">
                   {slice.value}
-                  <span className="ml-1 text-[10px] font-normal text-slate-400">
+                  <span className="ml-1 text-[10px] font-medium text-slate-600">
                     ({slice.pct.toFixed(0)}%)
                   </span>
                 </span>

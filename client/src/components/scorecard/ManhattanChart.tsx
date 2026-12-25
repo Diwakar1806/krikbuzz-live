@@ -41,9 +41,9 @@ interface ManhattanDatum {
 
 function getTeamHex(shortName: string): string {
   const code = shortName.trim().toUpperCase();
-  if (code === 'MM') return '#0ea5e9';
-  if (code === 'CC') return '#fbbf24';
-  return '#10b981';
+  if (code === 'MM') return '#1d4ed8';
+  if (code === 'CC') return '#b45309';
+  return '#047857';
 }
 
 function isManhattanDatum(value: unknown): value is ManhattanDatum {
@@ -74,9 +74,9 @@ function ManhattanBarShape(props: BarShapeProps) {
       width={width}
       height={Math.max(height, 2)}
       fill={resolvedFill}
-      fillOpacity={isActive ? 1 : 0.88}
-      stroke={hasWicket ? '#f43f5e' : isActive ? '#e2e8f0' : 'none'}
-      strokeWidth={hasWicket ? 1.8 : isActive ? 1 : 0}
+      fillOpacity={isActive ? 1 : 0.9}
+      stroke={hasWicket ? '#be123c' : isActive ? '#0f172a' : 'none'}
+      strokeWidth={hasWicket ? 1.8 : isActive ? 1.2 : 0}
       radius={[6, 6, 0, 0]}
     />
   );
@@ -201,24 +201,21 @@ export function ManhattanChart({
   return (
     <section
       aria-label={`Runs per over chart for ${teamName}`}
-      className="glass-card flex h-full flex-col rounded-2xl p-4"
+      className="kb-rect-mint flex h-full flex-col rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
-            <BarChart3
-              className="h-4 w-4 text-neon-sky-bright"
-              aria-hidden="true"
-            />
+          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-950">
+            <BarChart3 className="h-4 w-4 text-blue-800" aria-hidden="true" />
             Manhattan — Runs / Over
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] font-medium text-slate-700">
             {teamName} · Inn {selectedInnings} ({data.length} / {oversPerInnings}{' '}
             ov)
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold text-slate-800">
           <span className="inline-flex items-center gap-1">
             <span
               className="h-2 w-2 rounded-xs"
@@ -229,20 +226,20 @@ export function ManhattanChart({
           </span>
           <span className="inline-flex items-center gap-1">
             <span
-              className="h-2 w-2 rounded-xs bg-neon-amber"
+              className="h-2 w-2 rounded-xs bg-amber-600"
               aria-hidden="true"
             />
             12+ Big
           </span>
           <span className="inline-flex items-center gap-1">
             <span
-              className="h-2 w-2 rounded-full bg-neon-crimson"
+              className="h-2 w-2 rounded-full bg-rose-700"
               aria-hidden="true"
             />
             Wicket
           </span>
           {totalLegalBalls >= 6 && (
-            <span className="font-mono text-slate-400 tabular-nums-strict">
+            <span className="font-mono text-slate-700 tabular-nums-strict">
               Avg {avgRpo.toFixed(1)}
             </span>
           )}
@@ -250,12 +247,12 @@ export function ManhattanChart({
       </div>
 
       {data.length === 0 ? (
-        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-stadium-border bg-stadium-deep/45 px-4 text-center sm:h-68">
+        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-slate-900/15 bg-white/60 px-4 text-center sm:h-68">
           <BarChart3
-            className="mb-2 h-6 w-6 text-slate-500"
+            className="mb-2 h-6 w-6 text-slate-600"
             aria-hidden="true"
           />
-          <p className="text-xs font-medium text-slate-300">
+          <p className="text-xs font-semibold text-slate-700">
             No overs bowled yet for {teamName}
           </p>
         </div>
@@ -270,13 +267,13 @@ export function ManhattanChart({
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
-                stroke="rgba(148,163,184,0.12)"
+                stroke="rgba(15,23,42,0.14)"
               />
               <XAxis
                 dataKey="over"
                 tickFormatter={(v: number) => `Ov ${v}`}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
-                axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+                tick={{ fill: '#334155', fontSize: 11 }}
+                axisLine={{ stroke: 'rgba(15,23,42,0.24)' }}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
@@ -284,26 +281,27 @@ export function ManhattanChart({
                 allowDecimals={false}
                 width={30}
                 domain={[0, Math.ceil(maxRuns * 1.2)]}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
+                tick={{ fill: '#334155', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               {totalLegalBalls >= 6 && (
                 <ReferenceLine
                   y={avgRpo}
-                  stroke="#38bdf8"
+                  stroke="#1d4ed8"
                   strokeDasharray="4 4"
-                  strokeOpacity={0.7}
+                  strokeOpacity={0.85}
                   label={{
                     value: `Avg ${avgRpo.toFixed(1)}`,
                     position: 'insideTopRight',
-                    fill: '#7dd3fc',
+                    fill: '#1e3a8a',
                     fontSize: 10,
+                    fontWeight: 700,
                   }}
                 />
               )}
               <Tooltip
-                cursor={{ fill: 'rgba(56,189,248,0.08)' }}
+                cursor={{ fill: 'rgba(29,78,216,0.08)' }}
                 content={ManhattanTooltip}
                 isAnimationActive="auto"
               />

@@ -27,33 +27,29 @@ const FILTER_OPTIONS: FilterOption[] = [
     key: 'all',
     label: 'All',
     icon: ListFilter,
-    activeClass:
-      'border-neon-sky-bright/70 bg-neon-sky/20 text-white shadow-[0_0_16px_rgba(14,165,233,0.18)]',
-    badgeClass: 'bg-neon-sky/25 text-neon-sky-bright',
+    activeClass: 'border-blue-700 bg-blue-700 text-white shadow-xs',
+    badgeClass: 'bg-white/25 text-white',
   },
   {
     key: 'boundaries',
     label: '4s & 6s',
     icon: Zap,
-    activeClass:
-      'border-neon-emerald-bright/70 bg-neon-emerald/20 text-white shadow-[0_0_16px_rgba(16,185,129,0.18)]',
-    badgeClass: 'bg-neon-emerald/25 text-neon-emerald-bright',
+    activeClass: 'border-emerald-700 bg-emerald-700 text-white shadow-xs',
+    badgeClass: 'bg-white/25 text-white',
   },
   {
     key: 'wickets',
     label: 'Wickets',
     icon: Flame,
-    activeClass:
-      'border-neon-crimson/70 bg-neon-crimson/20 text-white shadow-[0_0_16px_rgba(244,63,94,0.2)]',
-    badgeClass: 'bg-neon-crimson/30 text-rose-100',
+    activeClass: 'border-rose-700 bg-rose-700 text-white shadow-xs',
+    badgeClass: 'bg-white/25 text-white',
   },
   {
     key: 'extras',
     label: 'Extras',
     icon: PlusCircle,
-    activeClass:
-      'border-neon-violet-bright/70 bg-neon-violet/20 text-white shadow-[0_0_16px_rgba(139,92,246,0.2)]',
-    badgeClass: 'bg-neon-violet/30 text-neon-violet-bright',
+    activeClass: 'border-violet-700 bg-violet-700 text-white shadow-xs',
+    badgeClass: 'bg-white/25 text-white',
   },
 ];
 
@@ -69,7 +65,7 @@ export function BallFilterBar({
 }: BallFilterBarProps) {
   return (
     <div
-      className="glass-card flex items-center justify-between gap-2 rounded-2xl px-3 py-2"
+      className="kb-rect-ivory flex items-center justify-between gap-2 rounded-2xl px-3 py-2"
       role="toolbar"
       aria-label="Filter deliveries"
     >
@@ -83,10 +79,10 @@ export function BallFilterBar({
               type="button"
               onClick={() => onFilterChange(option.key)}
               aria-pressed={isActive}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors ${
                 isActive
                   ? option.activeClass
-                  : 'border-stadium-border bg-stadium-deep/55 text-slate-300 hover:border-slate-500/70 hover:text-white'
+                  : 'border-slate-900/18 bg-white/80 text-slate-800 hover:border-slate-900/35 hover:bg-white'
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden={true} />
@@ -95,7 +91,7 @@ export function BallFilterBar({
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums-strict ${
                   isActive
                     ? option.badgeClass
-                    : 'bg-stadium-elevated text-slate-400'
+                    : 'bg-slate-900/10 text-slate-700'
                 }`}
               >
                 {counts[option.key]}
@@ -109,10 +105,10 @@ export function BallFilterBar({
             type="button"
             onClick={onToggleInningsScope}
             aria-pressed={activeInningsOnly}
-            className={`inline-flex min-h-[38px] shrink-0 items-center rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex min-h-[38px] shrink-0 items-center rounded-xl border px-2.5 text-xs font-bold transition-colors ${
               activeInningsOnly
-                ? 'border-neon-amber/60 bg-neon-amber/18 text-neon-gold'
-                : 'border-stadium-border bg-stadium-deep/55 text-slate-300 hover:border-neon-amber/40 hover:text-white'
+                ? 'border-amber-700 bg-amber-600 text-white'
+                : 'border-slate-900/18 bg-white/80 text-slate-800 hover:border-amber-700/50 hover:bg-white'
             }`}
           >
             {activeInningsOnly ? `Inn ${activeInningsNumber} Only` : 'All Inns'}
@@ -120,7 +116,7 @@ export function BallFilterBar({
         )}
       </div>
 
-      <span className="hidden shrink-0 font-mono text-[11px] text-slate-400 tabular-nums-strict sm:inline">
+      <span className="hidden shrink-0 font-mono text-[11px] font-bold text-slate-700 tabular-nums-strict sm:inline">
         {totalVisibleBalls} {totalVisibleBalls === 1 ? 'ball' : 'balls'}
       </span>
     </div>

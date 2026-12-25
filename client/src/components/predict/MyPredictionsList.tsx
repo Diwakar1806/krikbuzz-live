@@ -76,15 +76,15 @@ export function MyPredictionsList({
     return (
       <section
         aria-label="My predictions sign in prompt"
-        className="glass-card flex flex-col items-center rounded-2xl px-5 py-8 text-center"
+        className="kb-rect-ivory flex flex-col items-center rounded-2xl px-5 py-8 text-center"
       >
-        <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-neon-sky/15 text-neon-sky-bright ring-1 ring-neon-sky/35">
+        <span className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-blue-800 ring-1 ring-sky-600/35">
           <LockKeyhole className="h-5 w-5" aria-hidden="true" />
         </span>
-        <h3 className="font-display text-base font-bold text-white">
+        <h3 className="font-display text-base font-bold text-slate-950">
           Track your picks &amp; points
         </h3>
-        <p className="mt-1 max-w-sm text-xs text-slate-400">
+        <p className="mt-1 max-w-sm text-xs font-medium text-slate-700">
           Sign in to save over predictions, watch pending overs settle live, and
           build your score across match cycles.
         </p>
@@ -97,7 +97,7 @@ export function MyPredictionsList({
                 'Sign in to track your predictions and points.'
               )
             }
-            className="min-h-[40px] rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-4 text-xs font-bold text-stadium-deep transition-opacity hover:opacity-90"
+            className="min-h-[40px] rounded-xl bg-slate-950 px-4 text-xs font-bold text-white transition-colors hover:bg-slate-800"
           >
             Sign In
           </button>
@@ -109,7 +109,7 @@ export function MyPredictionsList({
                 'Create a fan account to start predicting overs.'
               )
             }
-            className="min-h-[40px] rounded-xl border border-stadium-border bg-stadium-deep/70 px-4 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-emerald/45 hover:text-white"
+            className="min-h-[40px] rounded-xl border border-slate-900/20 bg-white px-4 text-xs font-semibold text-slate-900 transition-colors hover:border-emerald-600 hover:bg-emerald-50"
           >
             Create Account
           </button>
@@ -121,23 +121,23 @@ export function MyPredictionsList({
   return (
     <section
       aria-label="My predictions history"
-      className="glass-card rounded-2xl p-4"
+      className="kb-rect-ivory rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
-            <Target className="h-4 w-4 text-neon-sky-bright" aria-hidden="true" />
+          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-950">
+            <Target className="h-4 w-4 text-blue-800" aria-hidden="true" />
             My Predictions
           </h3>
           {summary.isCapped && (
-            <span className="rounded-full border border-stadium-border bg-stadium-deep/75 px-2 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums-strict">
+            <span className="rounded-full border border-slate-900/15 bg-white/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700 tabular-nums-strict">
               Showing latest {summary.allCount} of {summary.totalCount ?? '200+'}
             </span>
           )}
         </div>
 
         <div
-          className="flex items-center gap-1 rounded-xl border border-stadium-border bg-stadium-deep/70 p-0.5"
+          className="flex items-center gap-1 rounded-xl border border-slate-900/15 bg-white/75 p-0.5"
           role="group"
           aria-label="Filter predictions"
         >
@@ -153,10 +153,10 @@ export function MyPredictionsList({
               type="button"
               onClick={() => setFilter(item.key)}
               aria-pressed={filter === item.key}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors tabular-nums-strict ${
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors tabular-nums-strict ${
                 filter === item.key
-                  ? 'bg-neon-sky/20 text-neon-sky-bright'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-700 hover:text-slate-950'
               }`}
             >
               {item.label} ({item.count})
@@ -167,25 +167,29 @@ export function MyPredictionsList({
 
       {/* Mini KPI Bar */}
       <div className="mb-3 grid grid-cols-3 gap-2 text-center font-mono tabular-nums-strict">
-        <div className="rounded-xl border border-neon-amber/30 bg-neon-amber/10 px-2 py-2">
-          <p className="text-lg font-bold text-neon-gold">
+        <div className="rounded-xl border border-amber-600/35 bg-amber-100/80 px-2 py-2">
+          <p className="text-lg font-bold text-amber-950">
             <CountUp value={summary.totalPoints} />
           </p>
-          <p className="font-sans text-[10px] text-amber-100/80">Total Points</p>
+          <p className="font-sans text-[10px] font-semibold text-amber-900">
+            Total Points
+          </p>
         </div>
-        <div className="rounded-xl border border-neon-emerald/30 bg-neon-emerald/10 px-2 py-2">
-          <p className="text-lg font-bold text-neon-emerald-bright">
+        <div className="rounded-xl border border-emerald-600/35 bg-emerald-100/80 px-2 py-2">
+          <p className="text-lg font-bold text-emerald-950">
             <CountUp value={summary.exactHits} />
           </p>
-          <p className="font-sans text-[10px] text-emerald-100/80">
+          <p className="font-sans text-[10px] font-semibold text-emerald-900">
             Exact (+10)
           </p>
         </div>
-        <div className="rounded-xl border border-neon-sky/30 bg-neon-sky/10 px-2 py-2">
-          <p className="text-lg font-bold text-neon-sky-bright">
+        <div className="rounded-xl border border-sky-600/35 bg-sky-100/80 px-2 py-2">
+          <p className="text-lg font-bold text-sky-950">
             <CountUp value={summary.pendingCount} />
           </p>
-          <p className="font-sans text-[10px] text-sky-100/80">Pending</p>
+          <p className="font-sans text-[10px] font-semibold text-sky-900">
+            Pending
+          </p>
         </div>
       </div>
 
@@ -197,26 +201,26 @@ export function MyPredictionsList({
       ) : predictionsQuery.isError && !predictionsQuery.data ? (
         <div
           role="alert"
-          className="rounded-xl border border-neon-crimson/40 bg-neon-crimson/10 p-4 text-center"
+          className="rounded-xl border border-rose-600/40 bg-rose-100 p-4 text-center"
         >
           <AlertCircle
-            className="mx-auto mb-1.5 h-5 w-5 text-neon-crimson"
+            className="mx-auto mb-1.5 h-5 w-5 text-rose-700"
             aria-hidden="true"
           />
-          <p className="text-xs text-rose-100">
+          <p className="text-xs font-semibold text-rose-950">
             Could not load your predictions.
           </p>
           <button
             type="button"
             onClick={() => void predictionsQuery.refetch()}
-            className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-neon-crimson/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-neon-crimson/30"
+            className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             Retry
           </button>
         </div>
       ) : summary.visible.length === 0 ? (
-        <p className="rounded-xl border border-stadium-border bg-stadium-deep/45 px-4 py-6 text-center text-xs text-slate-400">
+        <p className="rounded-xl border border-slate-900/15 bg-white/70 px-4 py-6 text-center text-xs font-medium text-slate-700">
           {summary.allCount === 0
             ? 'No predictions yet — pick an upcoming over above!'
             : `No ${filter} predictions right now.`}
@@ -229,33 +233,33 @@ export function MyPredictionsList({
               currentCycle !== null &&
               pred.cycle < currentCycle;
             const outcomeClass = isUnplayedPastCycle
-              ? 'border-stadium-border bg-stadium-elevated/60 text-slate-400'
+              ? 'border-slate-400 bg-slate-200 text-slate-700'
               : !pred.settled
-                ? 'border-neon-sky/35 bg-neon-sky/14 text-neon-sky-bright'
+                ? 'border-sky-600/45 bg-sky-100 text-sky-950'
                 : pred.points === 10
-                  ? 'border-neon-emerald/45 bg-neon-emerald/16 text-neon-emerald-bright'
+                  ? 'border-emerald-700/45 bg-emerald-100 text-emerald-950'
                   : pred.points === 3
-                    ? 'border-neon-sky/45 bg-neon-sky/16 text-neon-sky-bright'
-                    : 'border-neon-crimson/30 bg-neon-crimson/10 text-rose-200';
+                    ? 'border-blue-700/45 bg-blue-100 text-blue-950'
+                    : 'border-rose-600/40 bg-rose-100 text-rose-950';
 
             return (
               <li
                 key={pred.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stadium-border bg-stadium-deep/60 px-3 py-2.5"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2.5"
               >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="rounded-lg border border-stadium-border bg-stadium-card px-2 py-0.5 font-mono text-[11px] font-bold text-white tabular-nums-strict">
+                  <span className="rounded-lg border border-slate-900/15 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-950 tabular-nums-strict">
                     Inn {pred.innings} · Ov {pred.over}
                   </span>
                   {summary.showCycleBadge && (
-                    <span className="rounded bg-stadium-elevated px-1.5 py-0.5 font-mono text-[10px] text-slate-300 tabular-nums-strict">
+                    <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-800 tabular-nums-strict">
                       C{pred.cycle}
                     </span>
                   )}
-                  <span className="rounded-full bg-neon-violet/18 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-violet-bright tabular-nums-strict">
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-900 tabular-nums-strict">
                     Predicted: {pred.bucket}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-600">
                     <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                     {formatClockTime(pred.createdAt)}
                   </span>
@@ -269,7 +273,7 @@ export function MyPredictionsList({
                   ) : !pred.settled ? (
                     <>
                       <span
-                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-sky-bright"
+                        className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-700"
                         aria-hidden="true"
                       />
                       Pending

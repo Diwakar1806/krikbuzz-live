@@ -15,6 +15,7 @@ import {
   getTeamAccent,
 } from '../../lib/format';
 import type { MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { CountUp } from '../ui/CountUp';
 import { BattingTable } from './BattingTable';
 import { BowlingTable } from './BowlingTable';
@@ -75,16 +76,16 @@ export function ScorecardSection({
     return (
       <section
         role="alert"
-        className="rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 p-6 text-center"
+        className="kb-rect-rose rounded-2xl p-6 text-center"
       >
         <AlertCircle
-          className="mx-auto mb-2 h-6 w-6 text-neon-crimson"
+          className="mx-auto mb-2 h-6 w-6 text-rose-700"
           aria-hidden="true"
         />
-        <h2 className="font-display text-base font-bold text-white">
+        <h2 className="font-display text-base font-bold text-slate-950">
           Unable to load match scorecard
         </h2>
-        <p className="mt-1 text-xs text-rose-200/85">
+        <p className="mt-1 text-xs text-rose-900">
           {scorecardQuery.error instanceof Error
             ? scorecardQuery.error.message
             : 'Please check your connection and try again.'}
@@ -92,7 +93,7 @@ export function ScorecardSection({
         <button
           type="button"
           onClick={() => void scorecardQuery.refetch()}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-neon-crimson/50 bg-neon-crimson/20 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-neon-crimson/30"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-rose-700/40 bg-rose-700 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-800"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Retry
@@ -103,13 +104,18 @@ export function ScorecardSection({
 
   if (!scorecard || scorecard.innings.length === 0) {
     return (
-      <section className="glass-card rounded-2xl px-6 py-12 text-center">
-        <p className="text-sm font-semibold text-slate-200">
+      <section className="kb-rect-ivory rounded-2xl px-6 py-12 text-center">
+        <p className="text-sm font-semibold text-slate-800">
           Scorecard data will appear once the match starts.
         </p>
       </section>
     );
   }
+
+  const theme = getBroadcastTheme(
+    scorecard.format ?? match?.format,
+    match?.ballType
+  );
 
   const defaultInnings = scorecard.currentInnings || 1;
   const selectedExists =
@@ -152,7 +158,7 @@ export function ScorecardSection({
         label: 'Result',
         primary: 'Final',
         detail: scorecard.result,
-        accent: 'text-neon-gold',
+        accent: 'text-amber-800',
       };
     }
     if (scorecard.status === 'innings_break' && scorecard.target !== null) {
@@ -160,7 +166,7 @@ export function ScorecardSection({
         label: 'Target Set',
         primary: String(scorecard.target),
         detail: `To win in ${scorecard.oversPerInnings} ov`,
-        accent: 'text-neon-violet-bright',
+        accent: 'text-violet-800',
       };
     }
     if (scorecard.chase) {
@@ -172,26 +178,28 @@ export function ScorecardSection({
         label: 'Chase Equation',
         primary: `${scorecard.chase.runsNeeded} off ${scorecard.chase.ballsRemaining}`,
         detail: `Target ${scorecard.chase.target} · ${rrr}`,
-        accent: 'text-neon-sky-bright',
+        accent: 'text-sky-900',
       };
     }
     return {
       label: 'Current RR',
       primary: formatRunRate(inn1?.runRate ?? 0),
       detail: `${inn1?.overs ?? '0.0'} / ${scorecard.oversPerInnings}.0 ov`,
-      accent: 'text-neon-emerald-bright',
+      accent: 'text-emerald-900',
     };
   })();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className={`flex flex-col gap-4 ${theme.rootClass}`}>
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="font-display text-lg font-bold text-white sm:text-xl">
+          <h2
+            className={`${theme.headingFontClass} text-lg font-bold text-white sm:text-xl`}
+          >
             Scorecard &amp; Analytics
           </h2>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-300">
             Live stats auto-sync · Updated every 10s
           </p>
         </div>
@@ -213,80 +221,92 @@ export function ScorecardSection({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-4">
-        <div className="glass-card rounded-2xl p-3.5">
-          <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-neon-emerald-bright uppercase">
+        <div className="kb-rect-mint rounded-2xl p-3.5">
+          <p className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-emerald-900 uppercase">
             <Award className="h-3 w-3" aria-hidden="true" />
             Top Batter
           </p>
           {scorecard.topScorer ? (
             <>
-              <p className="mt-1.5 flex items-baseline gap-1 font-display text-2xl font-bold text-white tabular-nums-strict">
+              <p
+                className={`mt-1.5 flex items-baseline gap-1 ${theme.scoreFontClass} text-2xl font-bold text-slate-950 tabular-nums-strict`}
+              >
                 <CountUp value={scorecard.topScorer.runs} />
-                <span className="font-mono text-xs font-normal text-slate-400">
+                <span className="font-mono text-xs font-medium text-slate-700">
                   ({scorecard.topScorer.balls}b)
                 </span>
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-300">
+              <p className="mt-0.5 truncate text-xs font-medium text-slate-800">
                 {scorecard.topScorer.name} · SR{' '}
                 {formatStrikeRate(scorecard.topScorer.strikeRate)}
               </p>
             </>
           ) : (
-            <p className="mt-2 text-xs text-slate-400">Building innings…</p>
+            <p className="mt-2 text-xs font-medium text-slate-700">
+              Building innings…
+            </p>
           )}
         </div>
 
-        <div className="glass-card rounded-2xl p-3.5">
-          <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-neon-violet-bright uppercase">
+        <div className="kb-rect-lavender rounded-2xl p-3.5">
+          <p className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-violet-900 uppercase">
             <Target className="h-3 w-3" aria-hidden="true" />
             Top Bowler
           </p>
           {scorecard.topWicketTaker ? (
             <>
-              <p className="mt-1.5 flex items-baseline gap-1 font-display text-2xl font-bold text-white tabular-nums-strict">
+              <p
+                className={`mt-1.5 flex items-baseline gap-1 ${theme.scoreFontClass} text-2xl font-bold text-slate-950 tabular-nums-strict`}
+              >
                 <span>
                   {scorecard.topWicketTaker.wickets}/
                   {scorecard.topWicketTaker.runsConceded}
                 </span>
-                <span className="font-mono text-xs font-normal text-slate-400">
+                <span className="font-mono text-xs font-medium text-slate-700">
                   ({scorecard.topWicketTaker.overs})
                 </span>
               </p>
-              <p className="mt-0.5 truncate text-xs text-slate-300">
+              <p className="mt-0.5 truncate text-xs font-medium text-slate-800">
                 {scorecard.topWicketTaker.name} · Ec{' '}
                 {formatRunRate(scorecard.topWicketTaker.economy)}
               </p>
             </>
           ) : (
-            <p className="mt-2 text-xs text-slate-400">No wickets yet</p>
+            <p className="mt-2 text-xs font-medium text-slate-700">
+              No wickets yet
+            </p>
           )}
         </div>
 
-        <div className="glass-card rounded-2xl p-3.5">
-          <p className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-neon-gold uppercase">
+        <div className="kb-rect-sun rounded-2xl p-3.5">
+          <p className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-amber-900 uppercase">
             <Zap className="h-3 w-3" aria-hidden="true" />
             Boundaries
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold text-white tabular-nums-strict">
+          <p
+            className={`mt-1.5 ${theme.scoreFontClass} text-2xl font-bold text-slate-950 tabular-nums-strict`}
+          >
             <CountUp value={totalFours + totalSixes} />
           </p>
-          <p className="mt-0.5 font-mono text-[11px] text-slate-300 tabular-nums-strict">
-            <span className="text-neon-emerald-bright">{totalFours} fours</span>{' '}
-            · <span className="text-neon-gold">{totalSixes} sixes</span>
+          <p className="mt-0.5 font-mono text-[11px] font-semibold text-slate-800 tabular-nums-strict">
+            <span className="text-emerald-800">{totalFours} fours</span> ·{' '}
+            <span className="text-amber-900">{totalSixes} sixes</span>
           </p>
         </div>
 
-        <div className="glass-card rounded-2xl p-3.5">
+        <div className="kb-rect-sky rounded-2xl p-3.5">
           <p
-            className={`flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase ${contextCard.accent}`}
+            className={`flex items-center gap-1 text-[10px] font-bold tracking-wider uppercase ${contextCard.accent}`}
           >
             <Flame className="h-3 w-3" aria-hidden="true" />
             {contextCard.label}
           </p>
-          <p className="mt-1.5 truncate font-display text-xl font-bold text-white tabular-nums-strict sm:text-2xl">
+          <p
+            className={`mt-1.5 truncate ${theme.scoreFontClass} text-xl font-bold text-slate-950 tabular-nums-strict sm:text-2xl`}
+          >
             {contextCard.primary}
           </p>
-          <p className="mt-0.5 truncate text-[11px] text-slate-300 tabular-nums-strict">
+          <p className="mt-0.5 truncate text-[11px] font-medium text-slate-800 tabular-nums-strict">
             {contextCard.detail}
           </p>
         </div>

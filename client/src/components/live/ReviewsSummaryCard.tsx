@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Scale } from 'lucide-react';
 import type { MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 
 interface ReviewsSummaryCardProps {
   match: MatchSummary | null;
@@ -57,32 +58,35 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
       el.scrollHeight - el.scrollTop - el.clientHeight < 96;
   };
 
+  const theme = getBroadcastTheme(match?.format, match?.ballType);
   return (
-    <div className="glass-card rounded-2xl p-3.5">
+    <div className={`${theme.rootClass} ${theme.rects.reviews} rounded-2xl p-3.5`}>
       <button
         type="button"
         onClick={handleToggle}
         aria-expanded={isOpen}
         className="flex w-full items-center justify-between gap-2 text-left"
       >
-        <span className="flex items-center gap-1.5 font-display text-xs font-bold tracking-wider text-slate-200 uppercase">
+        <span
+          className={`${theme.headingFontClass} flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-950 uppercase`}
+        >
           <Scale
-            className="h-3.5 w-3.5 text-neon-emerald-bright"
+            className="h-3.5 w-3.5 text-emerald-800"
             aria-hidden="true"
           />
           <span>Reviews Summary</span>
-          <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300 normal-case">
+          <span className="rounded border border-emerald-700/40 bg-emerald-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-900 normal-case">
             {drs.maxReviewsPerInnings} / inn
           </span>
         </span>
 
         <span className="flex items-center gap-2">
-          <span className="rounded-full border border-stadium-border bg-stadium-deep/80 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 tabular-nums-strict">
+          <span className="rounded-full border border-slate-900/20 bg-white/85 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-950 tabular-nums-strict">
             {reviews.length}
           </span>
           <ChevronDown
-            className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${
-              isOpen ? 'rotate-180 text-neon-emerald-bright' : ''
+            className={`h-4 w-4 text-slate-700 transition-transform duration-200 ${
+              isOpen ? 'rotate-180 text-emerald-800' : ''
             }`}
             aria-hidden="true"
           />
@@ -91,21 +95,21 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
 
       {/* Compact preview of the most recent review while collapsed */}
       {!isOpen && (
-        <div className="mt-2.5 border-t border-stadium-border/70 pt-2.5">
+        <div className="mt-2.5 border-t border-slate-900/15 pt-2.5">
           {latestReview ? (
-            <div className="flex flex-col gap-1.5 rounded-xl border border-stadium-border/80 bg-stadium-deep/55 px-3 py-2">
+            <div className="flex flex-col gap-1.5 rounded-xl border border-slate-900/15 bg-white/75 px-3 py-2">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="font-mono text-[10px] font-semibold text-slate-300 tabular-nums-strict">
+                <span className="font-mono text-[10px] font-semibold text-slate-700 tabular-nums-strict">
                   Inn {latestReview.innings} · Ov {latestReview.overLabel} ·{' '}
-                  <strong className="text-white">
+                  <strong className="text-slate-950">
                     {latestReview.takenByShort}
                   </strong>
                 </span>
                 <span
                   className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
                     latestReview.outcome === 'successful'
-                      ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                      : 'border-rose-400/50 bg-rose-500/15 text-rose-300'
+                      ? 'border-emerald-700/45 bg-emerald-100 text-emerald-900'
+                      : 'border-rose-700/45 bg-rose-100 text-rose-900'
                   }`}
                 >
                   {latestReview.outcome === 'successful'
@@ -113,16 +117,16 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                     : 'Unsuccessful'}
                 </span>
               </div>
-              <p className="truncate text-[11px] text-slate-300">
-                <span className="text-slate-400">
+              <p className="truncate text-[11px] text-slate-800">
+                <span className="text-slate-600">
                   {latestReview.beforeStatement}
                 </span>{' '}
                 →{' '}
                 <span
                   className={
                     latestReview.outcome === 'successful'
-                      ? 'font-medium text-emerald-300'
-                      : 'text-slate-200'
+                      ? 'font-bold text-emerald-800'
+                      : 'font-semibold text-slate-900'
                   }
                 >
                   {latestReview.afterStatement}
@@ -130,7 +134,7 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
               </p>
             </div>
           ) : (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs font-medium text-slate-700">
               No reviews taken yet in this match
             </p>
           )}
@@ -139,15 +143,15 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
 
       {/* Expanded downward chronological history (#1 top -> #N bottom, auto-scrolled to #N) */}
       {isOpen && (
-        <div className="mt-3 border-t border-stadium-border/75 pt-3">
+        <div className="mt-3 border-t border-slate-900/15 pt-3">
           {reviews.length === 0 ? (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs font-medium text-slate-700">
               No reviews taken yet in this match
             </p>
           ) : (
             <>
               {reviews.length > 1 && (
-                <p className="mb-2 text-center font-mono text-[10px] text-slate-400">
+                <p className="mb-2 text-center font-mono text-[10px] font-semibold text-slate-700">
                   ↑ Scroll up for earlier reviews · #1 to #{reviews.length}
                 </p>
               )}
@@ -162,13 +166,13 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                   return (
                     <article
                       key={`${review.reviewNumber}-${review.seq}`}
-                      className="flex flex-col gap-2 rounded-xl border border-stadium-border/80 bg-stadium-deep/65 p-3 text-xs"
+                      className="flex flex-col gap-2 rounded-xl border border-slate-900/15 bg-white/80 p-3 text-xs"
                     >
                       {/* 1. Review # & Timing */}
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-mono text-[11px] font-bold text-white tabular-nums-strict">
+                        <span className="font-mono text-[11px] font-bold text-slate-950 tabular-nums-strict">
                           Review #{review.reviewNumber}
-                          <span className="font-medium text-slate-400">
+                          <span className="font-medium text-slate-700">
                             {' '}
                             · Inn {review.innings} · Ov {review.overLabel}
                           </span>
@@ -178,8 +182,8 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
                             isSuccess
-                              ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-300'
-                              : 'border-rose-400/55 bg-rose-500/15 text-rose-300'
+                              ? 'border-emerald-700/45 bg-emerald-100 text-emerald-900'
+                              : 'border-rose-700/45 bg-rose-100 text-rose-900'
                           }`}
                         >
                           {isSuccess
@@ -189,10 +193,10 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                       </div>
 
                       {/* 2. Taken By & 3. Matchup */}
-                      <div className="flex flex-col gap-0.5 text-[11px] text-slate-300">
+                      <div className="flex flex-col gap-0.5 text-[11px] text-slate-700">
                         <p>
-                          <span className="text-slate-400">Taken by:</span>{' '}
-                          <strong className="font-semibold text-white">
+                          <span className="text-slate-600">Taken by:</span>{' '}
+                          <strong className="font-bold text-slate-950">
                             {review.takenByTeam} (
                             {review.takenByRole === 'batting'
                               ? 'Batting'
@@ -201,21 +205,21 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                           </strong>
                         </p>
                         <p>
-                          <span className="text-slate-400">Batting:</span>{' '}
-                          <strong className="font-medium text-slate-100">
+                          <span className="text-slate-600">Batting:</span>{' '}
+                          <strong className="font-semibold text-slate-950">
                             {review.batter}
                           </strong>{' '}
-                          · <span className="text-slate-400">Bowling:</span>{' '}
-                          <strong className="font-medium text-slate-100">
+                          · <span className="text-slate-600">Bowling:</span>{' '}
+                          <strong className="font-semibold text-slate-950">
                             {review.bowler}
                           </strong>
                         </p>
                       </div>
 
                       {/* 5. Umpire Statements (Before & After) */}
-                      <div className="flex flex-col gap-1 rounded-lg border border-stadium-border/70 bg-stadium-card/65 px-2.5 py-2 text-[11px]">
-                        <p className="text-slate-300">
-                          <span className="font-semibold text-slate-400">
+                      <div className="flex flex-col gap-1 rounded-lg border border-slate-900/12 bg-slate-900/5 px-2.5 py-2 text-[11px]">
+                        <p className="text-slate-800">
+                          <span className="font-bold text-slate-700">
                             Before Review (On-Field):
                           </span>{' '}
                           {review.beforeStatement}
@@ -223,13 +227,13 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
                         <p
                           className={
                             isSuccess
-                              ? 'font-medium text-emerald-300'
-                              : 'text-rose-200/90'
+                              ? 'font-bold text-emerald-800'
+                              : 'font-semibold text-rose-800'
                           }
                         >
                           <span
-                            className={`font-semibold ${
-                              isSuccess ? 'text-emerald-200' : 'text-rose-300'
+                            className={`font-bold ${
+                              isSuccess ? 'text-emerald-900' : 'text-rose-900'
                             }`}
                           >
                             After Review (Umpire Statement):

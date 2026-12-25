@@ -2,10 +2,9 @@ import { useEffect, useRef } from 'react';
 import { CircleDot, Flame, ShieldCheck, Target, Trophy } from 'lucide-react';
 import { formatRunRate, getTeamAccent } from '../../lib/format';
 import type { BallType, InningsSummary, MatchSummary } from '../../types/cricket';
-import { AuroraBackdrop } from '../ui/AuroraBackdrop';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { CountUp } from '../ui/CountUp';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
-import { ShinyText } from '../ui/ShinyText';
 import { ReviewCircles } from './ReviewCircles';
 
 interface ScoreboardHeaderProps {
@@ -65,7 +64,10 @@ export function ScoreboardHeader({
       : '';
   const prevScoreKeyRef = useRef(scoreAnimKey);
 
-  // Trigger CSS pop pulse directly on the DOM node so <CountUp> stays mounted and eases smoothly
+  const ballType = match ? deriveBallType(match) : undefined;
+  const theme = getBroadcastTheme(match?.format, ballType);
+
+  // Trigger format-specific CSS pop pulse directly on the DOM node so <CountUp> stays mounted
   useEffect(() => {
     if (!scoreAnimKey || prevScoreKeyRef.current === scoreAnimKey) {
       prevScoreKeyRef.current = scoreAnimKey;
@@ -74,27 +76,26 @@ export function ScoreboardHeader({
     prevScoreKeyRef.current = scoreAnimKey;
     const el = scorePopRef.current;
     if (!el) return;
-    el.classList.remove('animate-score-pop');
+    el.classList.remove('animate-score-pop', 'kb-score-pop-t20');
     void el.offsetWidth;
-    el.classList.add('animate-score-pop');
-  }, [scoreAnimKey]);
+    el.classList.add(theme.scorePopClass);
+  }, [scoreAnimKey, theme.scorePopClass]);
 
   if (isLoading || !match) {
     return (
       <section
         aria-label="Scoreboard loading"
-        className="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-6"
+        className="kb-rect-sky relative overflow-hidden rounded-2xl p-4 sm:p-6"
       >
-        <AuroraBackdrop intensity="subtle" />
         <div className="relative flex flex-col gap-4">
-          <div className="h-5 w-40 animate-shimmer rounded-full" />
-          <div className="h-7 w-72 max-w-full animate-shimmer rounded-lg" />
+          <div className="h-5 w-40 animate-pulse rounded-full bg-slate-900/12" />
+          <div className="h-7 w-72 max-w-full animate-pulse rounded-lg bg-slate-900/12" />
           <div className="grid grid-cols-2 gap-3">
-            <div className="h-20 animate-shimmer rounded-xl" />
-            <div className="h-20 animate-shimmer rounded-xl" />
+            <div className="h-20 animate-pulse rounded-xl bg-slate-900/10" />
+            <div className="h-20 animate-pulse rounded-xl bg-slate-900/10" />
           </div>
-          <div className="h-14 animate-shimmer rounded-xl" />
-          <div className="h-10 animate-shimmer rounded-xl" />
+          <div className="h-14 animate-pulse rounded-xl bg-slate-900/10" />
+          <div className="h-10 animate-pulse rounded-xl bg-slate-900/10" />
         </div>
       </section>
     );
@@ -102,19 +103,19 @@ export function ScoreboardHeader({
 
   const totalBallsInInnings = Math.max(1, match.oversPerInnings * 6);
 
-  const statusTone =
-    match.status === 'completed'
-      ? 'gold'
-      : match.status === 'innings_break'
-        ? 'violet'
-        : 'emerald';
-
   const statusLabel =
     match.status === 'completed'
       ? 'FINAL RESULT'
       : match.status === 'innings_break'
         ? 'INNINGS BREAK'
         : 'LIVE MATCH CENTER';
+
+  const statusPillClass =
+    match.status === 'completed'
+      ? 'border-amber-700/45 bg-amber-100 text-amber-950'
+      : match.status === 'innings_break'
+        ? 'border-violet-700/45 bg-violet-100 text-violet-950'
+        : 'border-emerald-700/45 bg-emerald-100 text-emerald-950';
 
   // Guard chase math cleanly against zero remaining balls or completed targets
   const isLiveChase =
@@ -144,57 +145,74 @@ export function ScoreboardHeader({
   const strikerLabel = match.striker ? `${match.striker}*` : 'Between overs';
   const nonStrikerLabel = match.nonStriker || 'Setting crease';
   const bowlerLabel = match.bowler || 'Between overs';
-  const ballType = deriveBallType(match);
-  const ballTitle = `${BALL_TYPE_LABEL[ballType]} · ${match.format}`;
+  const resolvedBallType = ballType ?? deriveBallType(match);
+  const ballTitle = `${BALL_TYPE_LABEL[resolvedBallType]} · ${match.format}`;
+  const burstRingClass =
+    latestBurst === 'four'
+      ? 'ring-2 ring-emerald-600/80'
+      : latestBurst === 'six'
+        ? 'ring-2 ring-amber-600/85'
+        : latestBurst === 'wicket'
+          ? 'ring-2 ring-rose-600/85'
+          : '';
 
   return (
     <section
       aria-label="Live scoreboard"
-      className="glass-card relative overflow-hidden rounded-2xl p-4 shadow-[0_18px_60px_rgba(2,6,23,0.55)] sm:p-6"
+      className={`${theme.rootClass} ${theme.rects.outer} ${burstRingClass} relative overflow-hidden rounded-2xl p-4 sm:p-6`}
     >
-      <AuroraBackdrop intensity={latestBurst === 'none' ? 'subtle' : 'vivid'} />
-
       <div className="relative flex flex-col gap-4">
         {/* Match Identity Row */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold tracking-wider uppercase ${statusPillClass}`}
+            >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   match.status === 'completed'
-                    ? 'bg-neon-gold'
+                    ? 'bg-amber-700'
                     : match.status === 'innings_break'
-                      ? 'bg-neon-violet-bright'
-                      : 'animate-pulse bg-neon-emerald-bright'
+                      ? 'bg-violet-700'
+                      : 'animate-pulse bg-emerald-700'
                 }`}
                 aria-hidden="true"
               />
-              <ShinyText text={statusLabel} tone={statusTone} />
+              <span>{statusLabel}</span>
             </span>
-            <span className="rounded-full border border-stadium-border bg-stadium-deep/55 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-300 tabular-nums-strict">
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${theme.badgeClass}`}
+            >
+              {theme.badgeLabel}
+            </span>
+            <span className="rounded-full border border-slate-900/20 bg-white/75 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-900 tabular-nums-strict">
               {match.format} · {match.oversPerInnings} ov
             </span>
-            <span className="rounded-full border border-stadium-border bg-stadium-deep/55 px-2.5 py-0.5 font-mono text-[11px] font-medium text-neon-sky-bright tabular-nums-strict">
+            <span className="rounded-full border border-blue-700/30 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-blue-800 tabular-nums-strict">
               Cycle #{match.cycle}
             </span>
-            <span className="hidden rounded-full border border-stadium-border bg-stadium-deep/55 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-400 tabular-nums-strict sm:inline-block">
+            <span className="hidden rounded-full border border-slate-900/20 bg-white/70 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700 tabular-nums-strict sm:inline-block">
               Seq #{lastSeq}
             </span>
           </div>
         </div>
 
         <div>
-          <h1 className="font-display text-lg font-bold tracking-tight text-white sm:text-2xl">
+          <h1
+            className={`${theme.headingFontClass} text-lg font-bold tracking-tight text-slate-950 sm:text-2xl`}
+          >
             {match.title}
           </h1>
           {match.tossText && (
-            <p className="mt-0.5 text-xs text-slate-400">{match.tossText}</p>
+            <p className="mt-0.5 text-xs font-medium text-slate-700">
+              {match.tossText}
+            </p>
           )}
         </div>
 
         {/* Team Score Duel Grid */}
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-          {match.teams.slice(0, 2).map((team) => {
+          {match.teams.slice(0, 2).map((team, idx) => {
             const accent = getTeamAccent(team.shortName);
             const teamInnings = findTeamInnings(match.innings, team.name);
             const isBattingNow =
@@ -207,39 +225,42 @@ export function ScoreboardHeader({
                   teamInnings.wickets > 0 ||
                   isBattingNow)
             );
+            const rectClass = idx === 0 ? theme.rects.teamA : theme.rects.teamB;
 
             return (
               <div
                 key={team.shortName}
-                className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition-colors sm:p-3.5 ${
-                  isBattingNow
-                    ? `${accent.borderClass} ${accent.bgSoftClass}`
-                    : 'border-stadium-border bg-stadium-deep/55'
+                className={`${rectClass} flex items-center justify-between gap-2 rounded-xl p-2.5 transition-all sm:p-3.5 ${
+                  isBattingNow ? 'ring-2 ring-emerald-700/70' : ''
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-xs font-bold text-stadium-deep shadow-sm sm:h-10 sm:w-10 sm:text-sm ${accent.gradientClass}`}
+                    className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br font-display text-xs font-bold text-slate-950 shadow-sm ring-1 ring-slate-900/15 sm:h-10 sm:w-10 sm:text-sm ${accent.gradientClass}`}
                   >
                     {team.shortName}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-display text-xs font-bold text-white sm:hidden">
+                    <p
+                      className={`${theme.headingFontClass} truncate text-xs font-bold text-slate-950 sm:hidden`}
+                    >
                       {team.shortName}
                     </p>
-                    <p className="hidden truncate font-display text-sm font-bold text-white sm:block">
+                    <p
+                      className={`${theme.headingFontClass} hidden truncate text-sm font-bold text-slate-950 sm:block`}
+                    >
                       {team.name}
                     </p>
                     {isBattingNow ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-neon-emerald-bright">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800">
                         <span
-                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-emerald-bright"
+                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-700"
                           aria-hidden="true"
                         />
                         Batting
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[10px] font-medium text-slate-700">
                         {hasStarted ? 'Completed' : 'Yet to bat'}
                       </span>
                     )}
@@ -249,15 +270,17 @@ export function ScoreboardHeader({
                 <div className="shrink-0 text-right font-mono tabular-nums-strict">
                   {hasStarted && teamInnings ? (
                     <>
-                      <p className="text-sm font-bold text-white sm:text-base">
+                      <p
+                        className={`${theme.scoreFontClass} text-sm font-bold text-slate-950 sm:text-base`}
+                      >
                         {teamInnings.runs}/{teamInnings.wickets}
                       </p>
-                      <p className="text-[10px] text-slate-400 sm:text-[11px]">
+                      <p className="text-[10px] font-semibold text-slate-700 sm:text-[11px]">
                         {teamInnings.overs} ov
                       </p>
                     </>
                   ) : (
-                    <p className="text-[11px] font-medium text-slate-500">—</p>
+                    <p className="text-[11px] font-semibold text-slate-600">—</p>
                   )}
                 </div>
               </div>
@@ -267,64 +290,73 @@ export function ScoreboardHeader({
 
         {/* Primary Active Score Block */}
         {activeInnings && (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-stadium-border/90 bg-stadium-deep/65 px-4 py-3.5 sm:px-5 sm:py-4">
-            <div className="flex flex-wrap items-baseline gap-3">
+          <div
+            className={`${theme.rects.mainScore} ${theme.animClass} flex flex-wrap items-center justify-between gap-4 rounded-xl px-4 py-3.5 sm:px-5 sm:py-4`}
+          >
+            <div className="relative z-10 flex flex-wrap items-baseline gap-3">
               <div
                 ref={scorePopRef}
                 aria-live="polite"
-                className="inline-flex items-baseline gap-1 font-display text-4xl font-bold tracking-tight text-white tabular-nums-strict sm:text-5xl"
+                className={`${theme.scoreFontClass} inline-flex items-baseline gap-1 text-4xl font-bold tracking-tight text-slate-950 tabular-nums-strict sm:text-5xl`}
               >
                 <CountUp
                   key={`${match.cycle}-${match.currentInnings}`}
                   value={activeInnings.runs}
-                  className="bg-gradient-to-b from-white to-neon-emerald-bright bg-clip-text text-transparent"
+                  className="text-slate-950"
                 />
-                <span className="text-2xl font-semibold text-slate-400 sm:text-3xl">
+                <span className="text-2xl font-bold text-slate-700 sm:text-3xl">
                   /{activeInnings.wickets}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums-strict">
-                <span className="rounded-lg border border-stadium-border bg-stadium-elevated/80 px-2.5 py-1 text-slate-200">
-                  <span className="text-slate-400">OV </span>
-                  <strong className="font-semibold text-white">
+                <span className="rounded-lg border border-slate-900/20 bg-white/80 px-2.5 py-1 text-slate-800">
+                  <span className="text-slate-600">OV </span>
+                  <strong className="font-bold text-slate-950">
                     {activeInnings.overs}
                   </strong>
                 </span>
-                <span className="rounded-lg border border-stadium-border bg-stadium-elevated/80 px-2.5 py-1 text-slate-200">
-                  <span className="text-slate-400">CRR </span>
-                  <strong className="font-semibold text-neon-emerald-bright">
+                <span className="rounded-lg border border-emerald-700/30 bg-white/85 px-2.5 py-1 text-slate-800">
+                  <span className="text-slate-600">CRR </span>
+                  <strong className="font-bold text-emerald-800">
                     {formatRunRate(activeInnings.runRate)}
                   </strong>
                 </span>
                 {match.currentInnings === 2 && match.target !== null && (
-                  <span className="rounded-lg border border-neon-amber/35 bg-neon-amber/12 px-2.5 py-1 text-neon-gold">
-                    <span className="text-amber-200/80">TGT </span>
+                  <span className="rounded-lg border border-amber-700/35 bg-amber-100/90 px-2.5 py-1 text-amber-950">
+                    <span className="text-amber-800">TGT </span>
                     <strong className="font-bold">{match.target}</strong>
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="relative z-10 flex items-center gap-2.5 sm:gap-3">
               {match.drs?.enabled && match.drs.maxReviewsPerInnings > 0 && (
                 <ReviewCircles
                   remaining={match.drs.battingRemaining}
                   total={match.drs.maxReviewsPerInnings}
                   label="DRS"
+                  lightSurface
                   ariaLabel={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining} of ${match.drs.maxReviewsPerInnings} remaining`}
                   title={`${activeInnings.battingTeam} batting reviews: ${match.drs.battingRemaining}/${match.drs.maxReviewsPerInnings}`}
                 />
               )}
               <div className="hidden sm:flex">
-                <CricketBallBadge
-                  size="md"
-                  spinning={match.status === 'live'}
-                  burst={latestBurst}
-                  variant={ballType}
-                  title={ballTitle}
-                  ariaLabel={ballTitle}
-                />
+                <span
+                  className={
+                    resolvedBallType === 'white' ? 'kb-ball-contrast-halo' : ''
+                  }
+                >
+                  <CricketBallBadge
+                    size="md"
+                    spinning={match.status === 'live'}
+                    burst={latestBurst}
+                    variant={resolvedBallType}
+                    title={ballTitle}
+                    ariaLabel={ballTitle}
+                  />
+                </span>
               </div>
             </div>
           </div>
@@ -332,11 +364,13 @@ export function ScoreboardHeader({
 
         {/* Dynamic Chase / Status Bar */}
         {isLiveChase && (
-          <div className="flex flex-col gap-2 rounded-xl border border-neon-emerald/30 bg-neon-emerald/10 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-emerald-100 tabular-nums-strict">
+          <div
+            className={`${theme.rects.progress} flex flex-col gap-2 rounded-xl px-3.5 py-2.5`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-900 tabular-nums-strict">
               <span className="inline-flex items-center gap-1.5">
                 <Target
-                  className="h-3.5 w-3.5 text-neon-emerald-bright"
+                  className="h-3.5 w-3.5 text-emerald-800"
                   aria-hidden="true"
                 />
                 Need <strong>{runsNeeded}</strong>{' '}
@@ -344,13 +378,13 @@ export function ScoreboardHeader({
                 <strong>{ballsRemaining}</strong>{' '}
                 {ballsRemaining === 1 ? 'ball' : 'balls'}
               </span>
-              <span className="font-mono text-[11px] font-semibold text-neon-sky-bright">
+              <span className="font-mono text-[11px] font-bold text-blue-900">
                 RRR {formatRunRate(requiredRunRate)}
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-stadium-deep/80">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-neon-emerald to-neon-sky-bright transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-700 to-blue-700 transition-all duration-500"
                 style={{ width: `${chaseProgressPct}%` }}
               />
             </div>
@@ -358,9 +392,11 @@ export function ScoreboardHeader({
         )}
 
         {match.status === 'innings_break' && match.target !== null && (
-          <div className="flex items-center gap-2 rounded-xl border border-neon-violet/40 bg-neon-violet/14 px-3.5 py-2.5 text-xs font-semibold text-violet-100">
+          <div
+            className={`${theme.rects.progress} flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-violet-950`}
+          >
             <ShieldCheck
-              className="h-4 w-4 shrink-0 text-neon-violet-bright"
+              className="h-4 w-4 shrink-0 text-violet-800"
               aria-hidden="true"
             />
             <span>Target set: {match.target} runs</span>
@@ -368,9 +404,11 @@ export function ScoreboardHeader({
         )}
 
         {match.status === 'completed' && match.result && (
-          <div className="flex items-center gap-2 rounded-xl border border-neon-gold/45 bg-neon-amber/15 px-3.5 py-2.5 text-xs font-bold text-amber-100">
+          <div
+            className={`${theme.rects.progress} flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-amber-950`}
+          >
             <Trophy
-              className="h-4 w-4 shrink-0 text-neon-gold"
+              className="h-4 w-4 shrink-0 text-amber-800"
               aria-hidden="true"
             />
             <span>{match.result}</span>
@@ -378,16 +416,18 @@ export function ScoreboardHeader({
         )}
 
         {match.status === 'live' && match.currentInnings === 1 && activeInnings && (
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between font-mono text-[10px] text-slate-400 tabular-nums-strict">
+          <div
+            className={`${theme.rects.progress} flex flex-col gap-1.5 rounded-xl px-3.5 py-2`}
+          >
+            <div className="flex items-center justify-between font-mono text-[10px] font-bold text-slate-800 tabular-nums-strict">
               <span>1st Innings Progress</span>
               <span>
                 {activeInnings.overs} / {match.oversPerInnings}.0 ov
               </span>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-stadium-deep/80">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-900/15">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald-bright transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-blue-700 to-emerald-700 transition-all duration-500"
                 style={{ width: `${innings1ProgressPct}%` }}
               />
             </div>
@@ -396,12 +436,14 @@ export function ScoreboardHeader({
 
         {/* Active Crease Strip (hidden once match finishes) */}
         {match.status === 'completed' ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-stadium-border bg-stadium-deep/55 px-3.5 py-2.5 text-xs text-slate-300">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-neon-gold">
+          <div
+            className={`${theme.rects.striker} flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs text-slate-900`}
+          >
+            <span className="inline-flex items-center gap-1.5 font-bold text-amber-900">
               <Trophy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Final Summary
             </span>
-            <span className="font-mono text-[11px] text-slate-300 tabular-nums-strict">
+            <span className="font-mono text-[11px] font-bold text-slate-900 tabular-nums-strict">
               {match.innings
                 .map((inn) => `${inn.shortName} ${inn.runs}/${inn.wickets} (${inn.overs})`)
                 .join(' · ')}
@@ -409,46 +451,52 @@ export function ScoreboardHeader({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="flex items-center gap-2 rounded-xl border border-neon-sky/30 bg-stadium-deep/55 px-3 py-2">
+            <div
+              className={`${theme.rects.striker} flex items-center gap-2 rounded-xl px-3 py-2`}
+            >
               <Flame
-                className="h-3.5 w-3.5 shrink-0 text-neon-sky-bright"
+                className="h-3.5 w-3.5 shrink-0 text-blue-800"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold tracking-wider text-neon-sky-bright uppercase">
+                <p className="text-[10px] font-bold tracking-wider text-blue-900 uppercase">
                   Striker
                 </p>
-                <p className="truncate text-xs font-semibold text-white">
+                <p className="truncate text-xs font-bold text-slate-950">
                   {strikerLabel}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-stadium-border bg-stadium-deep/55 px-3 py-2">
+            <div
+              className={`${theme.rects.nonStriker} flex items-center gap-2 rounded-xl px-3 py-2`}
+            >
               <CircleDot
-                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                className="h-3.5 w-3.5 shrink-0 text-slate-700"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                <p className="text-[10px] font-bold tracking-wider text-slate-700 uppercase">
                   Non-Striker
                 </p>
-                <p className="truncate text-xs font-medium text-slate-200">
+                <p className="truncate text-xs font-bold text-slate-950">
                   {nonStrikerLabel}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-neon-violet/30 bg-stadium-deep/55 px-3 py-2">
+            <div
+              className={`${theme.rects.bowler} flex items-center gap-2 rounded-xl px-3 py-2`}
+            >
               <Target
-                className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright"
+                className="h-3.5 w-3.5 shrink-0 text-violet-800"
                 aria-hidden="true"
               />
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold tracking-wider text-neon-violet-bright uppercase">
+                <p className="text-[10px] font-bold tracking-wider text-violet-900 uppercase">
                   Bowler
                 </p>
-                <p className="truncate text-xs font-semibold text-white">
+                <p className="truncate text-xs font-bold text-slate-950">
                   {bowlerLabel}
                 </p>
               </div>

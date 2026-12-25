@@ -6,6 +6,7 @@ interface ReviewCirclesProps {
   label?: string;
   ariaLabel?: string;
   title?: string;
+  lightSurface?: boolean;
 }
 
 export function ReviewCircles({
@@ -14,6 +15,7 @@ export function ReviewCircles({
   label,
   ariaLabel,
   title,
+  lightSurface = false,
 }: ReviewCirclesProps) {
   const safeTotal = Math.max(0, Math.floor(total));
   if (safeTotal <= 0) {
@@ -39,12 +41,24 @@ export function ReviewCircles({
       }`}
     >
       {label && (
-        <span className="mr-0.5 font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+        <span
+          className={`mr-0.5 font-mono text-[10px] font-bold tracking-wider uppercase ${
+            lightSurface ? 'text-slate-800' : 'text-slate-400'
+          }`}
+        >
           {label}
         </span>
       )}
       {Array.from({ length: safeTotal }).map((_, index) => {
         const available = index < safeRemaining;
+        const circleTone = lightSurface
+          ? available
+            ? 'border-emerald-700 bg-emerald-100 text-emerald-800 shadow-xs'
+            : 'border-rose-700 bg-rose-100 text-rose-800 shadow-xs'
+          : available
+            ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-400'
+            : 'border-rose-400/60 bg-rose-500/15 text-rose-400';
+
         return (
           <span
             key={index}
@@ -53,11 +67,7 @@ export function ReviewCircles({
               isCompact
                 ? 'h-5 w-5 sm:h-6 sm:w-6'
                 : 'h-6 w-6 sm:h-7 sm:w-7'
-            } ${
-              available
-                ? 'border-emerald-400/60 bg-emerald-500/15 text-emerald-400'
-                : 'border-rose-400/60 bg-rose-500/15 text-rose-400'
-            }`}
+            } ${circleTone}`}
           >
             {available ? (
               <Check

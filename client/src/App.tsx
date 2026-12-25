@@ -37,6 +37,7 @@ import {
   preloadTab,
 } from './lib/lazyTabs';
 import { unlockSixAudio } from './lib/sixSound';
+import { getBroadcastTheme } from './utils/broadcastTheme';
 import type {
   AppTab,
   MatchSummary,
@@ -691,6 +692,8 @@ export default function App() {
       </ErrorBoundary>
     ) : undefined;
 
+  const activeMatchTheme = getBroadcastTheme(match?.format, match?.ballType);
+
   return (
     <>
       {overlays}
@@ -714,6 +717,7 @@ export default function App() {
         onOpenChatRail={() => setChatRailOpen(true)}
         topContent={topContent}
         rightRail={rightRail}
+        matchTabsThemeClass={activeMatchTheme.rects.outer}
       >
         {effectiveTab === 'live' ? (
           <LiveFeedSection

@@ -38,9 +38,9 @@ interface WormPoint {
 
 function getTeamHex(shortName: string): string {
   const code = shortName.trim().toUpperCase();
-  if (code === 'MM') return '#0ea5e9';
-  if (code === 'CC') return '#fbbf24';
-  return '#10b981';
+  if (code === 'MM') return '#1d4ed8';
+  if (code === 'CC') return '#b45309';
+  return '#047857';
 }
 
 function isWormPoint(value: unknown): value is WormPoint {
@@ -98,7 +98,7 @@ export function WormChart({
     const secondRaw = getTeamHex(teamColors.inn2Short);
     // Keep both worm lines visually distinct even if two teams share a fallback color
     const second =
-      first === secondRaw ? (first === '#0ea5e9' ? '#fbbf24' : '#10b981') : secondRaw;
+      first === secondRaw ? (first === '#1d4ed8' ? '#b45309' : '#047857') : secondRaw;
     return { inn1: first, inn2: second };
   }, [teamColors.inn1Short, teamColors.inn2Short]);
 
@@ -269,18 +269,18 @@ export function WormChart({
   return (
     <section
       aria-label="Cumulative worm chart comparing both innings"
-      className="glass-card rounded-2xl p-4"
+      className="kb-rect-ivory rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-white">
+          <h3 className="flex items-center gap-1.5 font-display text-sm font-bold text-slate-950">
             <TrendingUp
-              className="h-4 w-4 text-neon-emerald-bright"
+              className="h-4 w-4 text-emerald-800"
               aria-hidden="true"
             />
             Worm — Cumulative Progression
           </h3>
-          <p className="mt-0.5 text-[11px] text-slate-400">
+          <p className="mt-0.5 text-[11px] font-medium text-slate-700">
             Crimson ringed markers indicate overs where a wicket fell
           </p>
         </div>
@@ -293,8 +293,8 @@ export function WormChart({
               aria-pressed={showInn1}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-opacity ${
                 showInn1
-                  ? 'border-stadium-border bg-stadium-deep/80 text-white'
-                  : 'border-stadium-border/60 bg-stadium-deep/40 text-slate-500 opacity-60'
+                  ? 'border-slate-900/20 bg-white text-slate-950 shadow-xs'
+                  : 'border-slate-900/15 bg-white/50 text-slate-500 opacity-65'
               }`}
             >
               <span
@@ -312,8 +312,8 @@ export function WormChart({
               aria-pressed={showInn2}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-opacity ${
                 showInn2
-                  ? 'border-stadium-border bg-stadium-deep/80 text-white'
-                  : 'border-stadium-border/60 bg-stadium-deep/40 text-slate-500 opacity-60'
+                  ? 'border-slate-900/20 bg-white text-slate-950 shadow-xs'
+                  : 'border-slate-900/15 bg-white/50 text-slate-500 opacity-65'
               }`}
             >
               <span
@@ -328,12 +328,12 @@ export function WormChart({
       </div>
 
       {data.length === 0 ? (
-        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-stadium-border bg-stadium-deep/45 px-4 text-center sm:h-68">
+        <div className="flex h-60 flex-col items-center justify-center rounded-xl border border-slate-900/15 bg-white/60 px-4 text-center sm:h-68">
           <TrendingUp
-            className="mb-2 h-6 w-6 text-slate-500"
+            className="mb-2 h-6 w-6 text-slate-600"
             aria-hidden="true"
           />
-          <p className="text-xs font-medium text-slate-300">
+          <p className="text-xs font-semibold text-slate-700">
             Waiting for the first over to plot score progression
           </p>
         </div>
@@ -348,33 +348,33 @@ export function WormChart({
               <CartesianGrid
                 strokeDasharray="3 3"
                 vertical={false}
-                stroke="rgba(148,163,184,0.12)"
+                stroke="rgba(15,23,42,0.14)"
               />
               <XAxis
                 dataKey="over"
                 tickFormatter={(v: number) => `Ov ${v}`}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
-                axisLine={{ stroke: 'rgba(148,163,184,0.2)' }}
+                tick={{ fill: '#334155', fontSize: 11 }}
+                axisLine={{ stroke: 'rgba(15,23,42,0.24)' }}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
                 width={34}
                 domain={[0, maxY]}
-                tick={{ fill: '#94a3b8', fontSize: 11 }}
+                tick={{ fill: '#334155', fontSize: 11 }}
                 axisLine={false}
                 tickLine={false}
               />
               {target !== null && (
                 <ReferenceLine
                   y={target}
-                  stroke="#fbbf24"
+                  stroke="#b45309"
                   strokeDasharray="5 5"
-                  strokeOpacity={0.85}
+                  strokeOpacity={0.9}
                   label={{
                     value: `Target ${target}`,
                     position: 'insideTopRight',
-                    fill: '#fde68a',
+                    fill: '#78350f',
                     fontSize: 10,
                     fontWeight: 700,
                   }}

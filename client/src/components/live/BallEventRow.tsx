@@ -14,13 +14,13 @@ const COMMENTARY_SHIMMER_WINDOW_MS = 15_000;
 function getLeftAccentClass(category: ReturnType<typeof getBallVisualMeta>['category']): string {
   switch (category) {
     case 'four':
-      return 'border-l-neon-emerald-bright';
+      return 'border-l-emerald-700';
     case 'six':
-      return 'border-l-neon-gold';
+      return 'border-l-amber-600';
     case 'wicket':
-      return 'border-l-neon-crimson';
+      return 'border-l-rose-700';
     case 'extra':
-      return 'border-l-neon-violet-bright';
+      return 'border-l-violet-700';
     default:
       return 'border-l-transparent';
   }
@@ -65,33 +65,43 @@ function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
             : `${ball.bowler} to ${ball.batter}`;
 
   const headlineColor = ball.isWicket
-    ? 'text-neon-crimson'
+    ? 'text-rose-800'
     : ball.runsOffBat === 6
-      ? 'text-neon-gold'
+      ? 'text-amber-800'
       : ball.runsOffBat === 4
-        ? 'text-neon-emerald-bright'
+        ? 'text-emerald-800'
         : ball.extraType !== 'none'
-          ? 'text-neon-violet-bright'
-          : 'text-slate-100';
+          ? 'text-violet-800'
+          : 'text-slate-950';
+
+  const outcomePillTone = ball.isWicket
+    ? 'bg-rose-700 text-white'
+    : ball.runsOffBat === 6
+      ? 'bg-amber-600 text-white'
+      : ball.runsOffBat === 4
+        ? 'bg-emerald-700 text-white'
+        : ball.extraType !== 'none'
+          ? 'bg-violet-700 text-white'
+          : 'bg-slate-900/85 text-white';
 
   const showShimmer = !ball.commentary && isLatest && !shimmerTimedOut;
 
   return (
     <li
       data-ball-index={indexInOver}
-      className={`flex items-start gap-3 border-b border-l-2 border-stadium-border/60 px-3 py-3 transition-colors last:border-b-0 sm:px-4 ${leftAccent} ${
+      className={`flex items-start gap-3 border-b border-l-4 border-slate-900/12 px-3 py-3 transition-colors last:border-b-0 sm:px-4 ${leftAccent} ${
         isLatest
-          ? 'animate-banner-enter bg-neon-sky/6'
-          : 'hover:bg-stadium-elevated/35'
+          ? 'animate-banner-enter bg-white/80'
+          : 'bg-white/45 hover:bg-white/75'
       }`}
     >
       {/* Overs Label + Outcome Pill */}
       <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 pt-0.5">
-        <span className="font-mono text-[11px] font-medium text-slate-300 tabular-nums-strict">
+        <span className="font-mono text-[11px] font-bold text-slate-800 tabular-nums-strict">
           {ball.overLabel}
         </span>
         <span
-          className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 font-mono text-xs tabular-nums-strict ${meta.badgeClass} ${meta.ringClass}`}
+          className={`inline-flex h-8 min-w-8 items-center justify-center rounded-full px-1.5 font-mono text-xs font-bold tabular-nums-strict shadow-xs ${outcomePillTone}`}
         >
           {meta.shortLabel}
         </span>
@@ -106,38 +116,38 @@ function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
             </p>
 
             {ball.isWicket && (
-              <span className="rounded-full bg-neon-crimson/20 px-2 py-0.5 text-[10px] font-semibold text-rose-200 ring-1 ring-neon-crimson/40">
+              <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-900 ring-1 ring-rose-700/35">
                 {getDismissalShort(ball.dismissalType)}
               </span>
             )}
 
             {ball.extraType === 'wide' && (
-              <span className="rounded-full bg-neon-violet/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-violet-bright ring-1 ring-neon-violet/35 tabular-nums-strict">
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-900 ring-1 ring-violet-700/30 tabular-nums-strict">
                 wd +{ball.runs} {runUnit}
               </span>
             )}
 
             {ball.extraType === 'noball' && (
-              <span className="rounded-full bg-neon-violet/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-violet-bright ring-1 ring-neon-violet/35 tabular-nums-strict">
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 font-mono text-[10px] font-bold text-violet-900 ring-1 ring-violet-700/30 tabular-nums-strict">
                 nb +{ball.runs} {runUnit}
               </span>
             )}
           </div>
 
-          <span className="font-mono text-[10px] text-slate-500 tabular-nums-strict">
+          <span className="font-mono text-[10px] font-semibold text-slate-700 tabular-nums-strict">
             {ball.scoreAfter.runs}/{ball.scoreAfter.wickets} · #{ball.seq}
           </span>
         </div>
 
         {isSpecialHeadline && (
-          <p className="mt-0.5 text-xs text-slate-300">
+          <p className="mt-0.5 text-xs text-slate-800">
             <span>
               {ball.bowler} to{' '}
-              <strong className="font-semibold text-slate-100">
+              <strong className="font-bold text-slate-950">
                 {ball.batter}
               </strong>
             </span>
-            <span className="ml-2 font-mono text-[11px] text-slate-400 tabular-nums-strict">
+            <span className="ml-2 font-mono text-[11px] font-semibold text-slate-700 tabular-nums-strict">
               +{ball.runs} {runUnit}
             </span>
           </p>
@@ -147,14 +157,14 @@ function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
         <div className="mt-1.5">
           {ball.commentary ? (
             <div className="flex flex-wrap items-start gap-2">
-              <p className="min-w-0 flex-1 text-xs leading-relaxed text-slate-300">
+              <p className="min-w-0 flex-1 text-xs leading-relaxed font-medium text-slate-800">
                 {ball.commentary}
               </p>
               <span
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                   ball.commentarySource === 'groq'
-                    ? 'bg-neon-violet/20 text-neon-violet-bright ring-1 ring-neon-violet/35'
-                    : 'bg-stadium-elevated/90 text-slate-400 ring-1 ring-stadium-border'
+                    ? 'bg-violet-100 text-violet-900 ring-1 ring-violet-700/35'
+                    : 'bg-white/80 text-slate-700 ring-1 ring-slate-900/20'
                 }`}
               >
                 {ball.commentarySource === 'groq' && (
@@ -166,11 +176,11 @@ function BallEventRowInner({ ball, isLatest, indexInOver }: BallEventRowProps) {
           ) : showShimmer ? (
             <div className="flex flex-col gap-1.5 py-0.5">
               <span className="sr-only">Generating commentary...</span>
-              <div className="h-2.5 w-11/12 animate-shimmer rounded" />
-              <div className="h-2.5 w-2/3 animate-shimmer rounded" />
+              <div className="h-2.5 w-11/12 animate-pulse rounded bg-slate-900/15" />
+              <div className="h-2.5 w-2/3 animate-pulse rounded bg-slate-900/15" />
             </div>
           ) : (
-            <p className="text-[11px] text-slate-500">Live delivery logged</p>
+            <p className="text-[11px] font-medium text-slate-600">Live delivery logged</p>
           )}
         </div>
       </div>

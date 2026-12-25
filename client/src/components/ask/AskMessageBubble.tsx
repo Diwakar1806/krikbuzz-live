@@ -64,10 +64,10 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
     <div className="flex flex-col gap-2.5">
       {/* User Question */}
       <div className="flex flex-col items-end gap-1">
-        <div className="max-w-[88%] rounded-2xl rounded-tr-md border border-neon-sky/35 bg-neon-sky/16 px-3.5 py-2.5 text-sm text-white sm:max-w-[78%]">
+        <div className="max-w-[88%] rounded-2xl rounded-tr-md border border-sky-500 bg-sky-200/95 px-3.5 py-2.5 text-sm font-medium text-slate-950 shadow-xs sm:max-w-[78%]">
           <p className="break-words">{entry.question}</p>
         </div>
-        <span className="font-mono text-[10px] text-slate-500 tabular-nums-strict">
+        <span className="font-mono text-[10px] font-medium text-slate-600 tabular-nums-strict">
           {formatClockTime(entry.createdAt)}
         </span>
       </div>
@@ -76,15 +76,15 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
       <div className="flex items-start gap-2.5">
         <span
           aria-hidden="true"
-          className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neon-violet/20 text-neon-violet-bright ring-1 ring-neon-violet/40"
+          className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-700 text-white shadow-xs"
         >
           <Sparkles className="h-4 w-4" />
         </span>
 
-        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-neon-violet/30 bg-stadium-elevated/75 p-3.5">
+        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-md border border-violet-400/75 bg-white/95 p-3.5 shadow-xs">
           {entry.isLoading ? (
             <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-neon-violet-bright">
+              <p className="text-xs font-semibold text-violet-800">
                 Checking live match stats…
               </p>
               <div className="h-2.5 w-11/12 animate-shimmer rounded" />
@@ -93,9 +93,9 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
             </div>
           ) : entry.error ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-xs text-rose-200">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-900">
                 <AlertCircle
-                  className="h-4 w-4 shrink-0 text-neon-crimson"
+                  className="h-4 w-4 shrink-0 text-rose-700"
                   aria-hidden="true"
                 />
                 <span>{entry.error}</span>
@@ -104,7 +104,7 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                 <button
                   type="button"
                   onClick={() => onRetry(entry.id, entry.question)}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-neon-crimson/45 bg-neon-crimson/18 px-2.5 text-xs font-semibold text-white hover:bg-neon-crimson/30"
+                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-rose-700 px-2.5 text-xs font-semibold text-white hover:bg-rose-800"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   Retry
@@ -114,13 +114,13 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
           ) : entry.answer ? (
             <div className="flex flex-col gap-2.5">
               {/* Source + Grounding Badges + Copy */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stadium-border/70 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-900/10 pb-2">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ${
                       entry.source === 'groq'
-                        ? 'bg-neon-violet/20 text-neon-violet-bright ring-neon-violet/40'
-                        : 'bg-stadium-deep/80 text-slate-300 ring-stadium-border'
+                        ? 'bg-violet-100 text-violet-900 ring-violet-500/40'
+                        : 'bg-slate-100 text-slate-800 ring-slate-400/50'
                     }`}
                   >
                     {entry.source === 'groq' ? (
@@ -132,13 +132,13 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                   </span>
 
                   {entry.isRefusal ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-neon-amber/15 px-2 py-0.5 text-[10px] font-semibold text-neon-gold ring-1 ring-neon-amber/35">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 ring-1 ring-amber-600/40">
                       <Info className="h-2.5 w-2.5" aria-hidden="true" />
                       No match data
                     </span>
                   ) : (
                     entry.grounded && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-neon-emerald/15 px-2 py-0.5 text-[10px] font-semibold text-neon-emerald-bright ring-1 ring-neon-emerald/35">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-900 ring-1 ring-emerald-600/40">
                         <ShieldCheck
                           className="h-2.5 w-2.5"
                           aria-hidden="true"
@@ -153,15 +153,15 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                   type="button"
                   onClick={() => void handleCopy()}
                   aria-label={copied ? 'Answer copied' : 'Copy answer'}
-                  className="inline-flex items-center gap-1 rounded-lg border border-stadium-border bg-stadium-deep/65 px-2 py-1 text-[10px] font-medium text-slate-300 transition-colors hover:border-neon-violet/45 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-900/15 bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-800 transition-colors hover:border-violet-500 hover:bg-violet-50"
                 >
                   {copied ? (
                     <>
                       <Check
-                        className="h-3 w-3 text-neon-emerald-bright"
+                        className="h-3 w-3 text-emerald-700"
                         aria-hidden="true"
                       />
-                      <span className="text-neon-emerald-bright">Copied</span>
+                      <span className="text-emerald-800">Copied</span>
                     </>
                   ) : (
                     <>
@@ -172,7 +172,7 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                 </button>
               </div>
 
-              <FormattedAnswer text={entry.answer} />
+              <FormattedAnswer text={entry.answer} lightSurface />
             </div>
           ) : null}
         </div>

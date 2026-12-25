@@ -47,27 +47,24 @@ const BUCKET_VISUAL: Record<
 > = {
   '0-5': {
     icon: Shield,
-    idleClass:
-      'border-stadium-border bg-stadium-deep/70 hover:border-neon-emerald/50',
+    idleClass: 'kb-rect-mint opacity-90 hover:opacity-100',
     activeClass:
-      'border-neon-emerald-bright bg-neon-emerald/18 shadow-[0_0_22px_rgba(16,185,129,0.26)]',
-    iconClass: 'text-neon-emerald-bright bg-neon-emerald/15',
+      'kb-rect-mint ring-2 ring-emerald-700 shadow-md',
+    iconClass: 'text-emerald-900 bg-white/80',
   },
   '6-10': {
     icon: Target,
-    idleClass:
-      'border-stadium-border bg-stadium-deep/70 hover:border-neon-sky/50',
+    idleClass: 'kb-rect-sky opacity-90 hover:opacity-100',
     activeClass:
-      'border-neon-sky-bright bg-neon-sky/18 shadow-[0_0_22px_rgba(14,165,233,0.26)]',
-    iconClass: 'text-neon-sky-bright bg-neon-sky/15',
+      'kb-rect-sky ring-2 ring-blue-700 shadow-md',
+    iconClass: 'text-blue-900 bg-white/80',
   },
   '11+': {
     icon: Flame,
-    idleClass:
-      'border-stadium-border bg-stadium-deep/70 hover:border-neon-amber/50',
+    idleClass: 'kb-rect-peach opacity-90 hover:opacity-100',
     activeClass:
-      'border-neon-gold bg-neon-amber/18 shadow-[0_0_22px_rgba(245,158,11,0.28)]',
-    iconClass: 'text-neon-gold bg-neon-amber/15',
+      'kb-rect-peach ring-2 ring-orange-700 shadow-md',
+    iconClass: 'text-orange-900 bg-white/80',
   },
 };
 
@@ -163,7 +160,7 @@ export function PredictionComposer({
   return (
     <section
       aria-label="Lock in over prediction"
-      className="glass-card rounded-2xl p-4"
+      className="kb-rect-sun rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -172,7 +169,7 @@ export function PredictionComposer({
           >
             {teamShort}
           </span>
-          <h3 className="font-display text-sm font-bold text-white">
+          <h3 className="font-display text-sm font-bold text-slate-950">
             {isCompleted
               ? 'All overs locked'
               : selectedOver !== null
@@ -182,7 +179,7 @@ export function PredictionComposer({
         </div>
 
         {isCompleted && (
-          <span className="rounded-full bg-neon-amber/15 px-2.5 py-0.5 text-[10px] font-semibold text-neon-gold ring-1 ring-neon-amber/35">
+          <span className="rounded-full bg-white/85 px-2.5 py-0.5 text-[10px] font-bold text-amber-950 ring-1 ring-amber-700/40">
             Next cycle starts automatically
           </span>
         )}
@@ -201,7 +198,7 @@ export function PredictionComposer({
               type="button"
               onClick={() => setSelectedBucket(bucket.value)}
               aria-pressed={isSelected}
-              className={`relative flex min-h-[76px] items-center justify-between gap-2 rounded-xl border p-3 text-left transition-all sm:flex-col sm:items-start sm:justify-between ${
+              className={`relative flex min-h-[76px] items-center justify-between gap-2 rounded-xl p-3 text-left transition-all sm:flex-col sm:items-start sm:justify-between ${
                 isSelected ? visual.activeClass : visual.idleClass
               }`}
             >
@@ -214,8 +211,8 @@ export function PredictionComposer({
                 <span
                   className={`inline-flex h-5 w-5 items-center justify-center rounded-full border transition-colors ${
                     isSelected
-                      ? 'border-white bg-white text-stadium-deep'
-                      : 'border-stadium-border bg-stadium-deep/60 text-transparent'
+                      ? 'border-slate-950 bg-slate-950 text-white'
+                      : 'border-slate-900/25 bg-white/70 text-transparent'
                   }`}
                   aria-hidden="true"
                 >
@@ -224,10 +221,10 @@ export function PredictionComposer({
               </div>
 
               <div className="sm:mt-2">
-                <p className="font-mono text-base font-bold text-white tabular-nums-strict">
+                <p className="font-mono text-base font-bold text-slate-950 tabular-nums-strict">
                   {bucket.value}
                 </p>
-                <p className="text-[11px] text-slate-300">
+                <p className="text-[11px] font-medium text-slate-700">
                   {bucket.description}
                 </p>
               </div>
@@ -247,7 +244,7 @@ export function PredictionComposer({
             isCompleted ||
             createMutation.isPending)
         }
-        className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-4 text-sm font-bold text-stadium-deep shadow-md transition-opacity hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-bold text-white shadow-md transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {!isAuthenticated ? (
           <>
@@ -277,26 +274,26 @@ export function PredictionComposer({
         <div
           role="status"
           aria-live="polite"
-          className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+          className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
             feedback.kind === 'success'
-              ? 'border-neon-emerald/45 bg-neon-emerald/14 text-emerald-100'
+              ? 'border-emerald-700/45 bg-emerald-100 text-emerald-950'
               : feedback.kind === 'conflict'
-                ? 'border-neon-amber/45 bg-neon-amber/14 text-amber-100'
-                : 'border-neon-crimson/45 bg-neon-crimson/14 text-rose-100'
+                ? 'border-amber-700/45 bg-white/90 text-amber-950'
+                : 'border-rose-700/45 bg-rose-100 text-rose-950'
           }`}
         >
           <span className="flex min-w-0 items-center gap-2">
             {feedback.kind === 'success' ? (
               <CheckCircle2
-                className="h-4 w-4 shrink-0 text-neon-emerald-bright"
+                className="h-4 w-4 shrink-0 text-emerald-700"
                 aria-hidden="true"
               />
             ) : (
               <AlertTriangle
                 className={`h-4 w-4 shrink-0 ${
                   feedback.kind === 'conflict'
-                    ? 'text-neon-gold'
-                    : 'text-neon-crimson'
+                    ? 'text-amber-700'
+                    : 'text-rose-700'
                 }`}
                 aria-hidden="true"
               />
@@ -312,7 +309,7 @@ export function PredictionComposer({
                 onConflictChange?.(false);
                 onConflictPickNext();
               }}
-              className="shrink-0 rounded-lg bg-neon-amber/25 px-2.5 py-1 text-[11px] font-bold text-neon-gold transition-colors hover:bg-neon-amber/35"
+              className="shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-amber-800"
             >
               Pick next open over
             </button>

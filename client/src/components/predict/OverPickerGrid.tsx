@@ -44,7 +44,7 @@ export function OverPickerGrid({
   return (
     <section
       aria-label="Select upcoming over"
-      className="glass-card rounded-2xl p-4"
+      className="kb-rect-periwinkle rounded-2xl p-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         {/* Innings Switcher */}
@@ -68,10 +68,10 @@ export function OverPickerGrid({
                 type="button"
                 onClick={() => onSelectInnings(innNum)}
                 aria-pressed={isSelected}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                   isSelected
-                    ? `${accent.borderClass} ${accent.bgSoftClass} text-white`
-                    : 'border-stadium-border bg-stadium-deep/55 text-slate-300 hover:border-slate-500/60 hover:text-white'
+                    ? 'border-indigo-700 bg-white text-slate-950 shadow-xs'
+                    : 'border-slate-900/15 bg-white/55 text-slate-800 hover:border-indigo-500/60 hover:bg-white/85'
                 }`}
               >
                 <span
@@ -81,7 +81,7 @@ export function OverPickerGrid({
                 </span>
                 <span>Inn {innNum}</span>
                 {showPreChase && (
-                  <span className="hidden rounded bg-neon-violet/20 px-1.5 py-0.5 text-[9px] font-semibold text-neon-violet-bright sm:inline">
+                  <span className="hidden rounded bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-900 sm:inline">
                     Pre-chase open
                   </span>
                 )}
@@ -94,9 +94,9 @@ export function OverPickerGrid({
           <button
             type="button"
             onClick={onJumpToNextOpen}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-neon-emerald/40 bg-neon-emerald/15 px-3 text-[11px] font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/25"
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-emerald-700/45 bg-emerald-100 px-3 text-[11px] font-bold text-emerald-950 transition-colors hover:bg-emerald-200"
           >
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <Sparkles className="h-3 w-3 text-emerald-800" aria-hidden="true" />
             <span>Next open</span>
           </button>
         )}
@@ -124,16 +124,16 @@ export function OverPickerGrid({
                   disabled
                   title={`Predicted ${pred.bucket}${settledTag}`}
                   aria-label={`Over ${slot.over}, predicted ${pred.bucket}${settledTag}`}
-                  className="flex min-h-[54px] cursor-not-allowed flex-col items-center justify-center gap-0.5 rounded-xl border border-neon-violet/45 bg-neon-violet/16 px-1.5 py-1.5 text-center"
+                  className="flex min-h-[54px] cursor-not-allowed flex-col items-center justify-center gap-0.5 rounded-xl border border-violet-600/50 bg-violet-100 px-1.5 py-1.5 text-center"
                 >
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-white tabular-nums-strict">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-violet-950 tabular-nums-strict">
                     <CheckCircle2
-                      className="h-3 w-3 text-neon-violet-bright"
+                      className="h-3 w-3 text-violet-700"
                       aria-hidden="true"
                     />
                     Ov {slot.over}
                   </span>
-                  <span className="font-mono text-[10px] font-semibold text-neon-violet-bright tabular-nums-strict">
+                  <span className="font-mono text-[10px] font-bold text-violet-800 tabular-nums-strict">
                     {pred.bucket}
                     {pred.settled ? ` · ${pred.points}p` : ''}
                   </span>
@@ -153,13 +153,13 @@ export function OverPickerGrid({
                   disabled
                   title={`Over ${slot.over} — ${reason}`}
                   aria-label={`Over ${slot.over} ${reason}`}
-                  className="flex min-h-[54px] cursor-not-allowed flex-col items-center justify-center gap-0.5 rounded-xl border border-stadium-border/70 bg-stadium-deep/55 px-1.5 py-1.5 text-center opacity-55"
+                  className="flex min-h-[54px] cursor-not-allowed flex-col items-center justify-center gap-0.5 rounded-xl border border-slate-900/15 bg-white/45 px-1.5 py-1.5 text-center opacity-75"
                 >
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-slate-400 tabular-nums-strict">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-600 tabular-nums-strict">
                     <Lock className="h-3 w-3" aria-hidden="true" />
                     Ov {slot.over}
                   </span>
-                  <span className="text-[9px] text-slate-500">
+                  <span className="text-[9px] font-medium text-slate-600">
                     {slot.state === 'completed' ? 'Ended' : 'Locked'}
                   </span>
                 </button>
@@ -175,18 +175,16 @@ export function OverPickerGrid({
                 aria-label={`Select Innings ${slot.innings} Over ${slot.over}`}
                 className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center transition-all ${
                   isSelected
-                    ? 'border-neon-sky-bright bg-neon-sky/22 text-white shadow-[0_0_20px_rgba(14,165,233,0.3)]'
-                    : 'border-stadium-border bg-stadium-deep/75 text-slate-200 hover:border-neon-emerald/55 hover:bg-neon-emerald/10 hover:text-white'
+                    ? 'border-blue-800 bg-blue-700 text-white shadow-md'
+                    : 'border-slate-900/15 bg-white/85 text-slate-950 hover:border-emerald-600 hover:bg-emerald-50'
                 }`}
               >
                 <span className="font-mono text-xs font-bold tabular-nums-strict">
                   Ov {slot.over}
                 </span>
                 <span
-                  className={`text-[9px] font-semibold uppercase ${
-                    isSelected
-                      ? 'text-neon-sky-bright'
-                      : 'text-neon-emerald-bright/85'
+                  className={`text-[9px] font-bold uppercase ${
+                    isSelected ? 'text-sky-100' : 'text-emerald-800'
                   }`}
                 >
                   {isSelected ? 'Selected' : 'Open'}
@@ -198,24 +196,24 @@ export function OverPickerGrid({
       )}
 
       {/* Color Key Row */}
-      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-stadium-border/70 pt-2.5 text-[10px] text-slate-400">
+      <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-slate-900/15 pt-2.5 text-[10px] font-semibold text-slate-700">
         <span className="inline-flex items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 rounded border border-neon-sky-bright bg-neon-sky/25"
+            className="h-2.5 w-2.5 rounded border border-blue-800 bg-blue-700"
             aria-hidden="true"
           />
           Open
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 rounded border border-neon-violet-bright/70 bg-neon-violet/25"
+            className="h-2.5 w-2.5 rounded border border-violet-600 bg-violet-200"
             aria-hidden="true"
           />
           Predicted
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
-            className="h-2.5 w-2.5 rounded border border-stadium-border bg-stadium-deep opacity-65"
+            className="h-2.5 w-2.5 rounded border border-slate-400 bg-white/60"
             aria-hidden="true"
           />
           Locked

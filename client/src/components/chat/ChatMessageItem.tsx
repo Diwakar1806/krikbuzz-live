@@ -85,7 +85,7 @@ function ChatMessageItemInner({
             }`}
           >
             <span
-              className={`truncate font-semibold text-slate-200 ${
+              className={`truncate font-bold text-slate-950 ${
                 compact ? 'max-w-32 text-[11px]' : 'max-w-36 text-xs'
               }`}
             >
@@ -93,19 +93,19 @@ function ChatMessageItemInner({
             </span>
 
             {isAdmin && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-neon-amber/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-neon-gold uppercase ring-1 ring-neon-amber/35">
+              <span className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-950 uppercase ring-1 ring-amber-600/45">
                 <Shield className="h-2.5 w-2.5" aria-hidden="true" />
                 ADMIN
               </span>
             )}
 
             {isOwn && (
-              <span className="rounded bg-neon-sky/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-neon-sky-bright">
+              <span className="rounded bg-blue-700 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
                 You
               </span>
             )}
 
-            <span className="font-mono text-[10px] text-slate-500 tabular-nums-strict">
+            <span className="font-mono text-[10px] font-medium text-slate-600 tabular-nums-strict">
               {formatClockTime(message.createdAt)}
             </span>
           </div>
@@ -113,14 +113,14 @@ function ChatMessageItemInner({
       )}
 
       <div
-        className={`rounded-2xl border ${sideOffset} ${
+        className={`rounded-2xl border shadow-xs ${sideOffset} ${
           compact
             ? 'max-w-[86%] px-2.5 py-1.5'
             : 'max-w-[85%] px-3.5 py-2 sm:max-w-[78%]'
         } ${
           isOwn
-            ? 'rounded-tr-md border-neon-sky/40 bg-neon-sky/16 text-slate-50'
-            : 'rounded-tl-md border-stadium-border bg-stadium-elevated/80 text-slate-100'
+            ? 'rounded-tr-md border-sky-500 bg-sky-200/95 text-slate-950'
+            : 'rounded-tl-md border-slate-900/15 bg-white/90 text-slate-950'
         }`}
       >
         <p

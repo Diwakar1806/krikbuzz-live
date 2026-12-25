@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { getBallVisualMeta } from '../../lib/format';
 import type { LiveBall } from '../../hooks/useMatchSocket';
 import type { MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { ReviewCircles } from '../scoreboard/ReviewCircles';
 
 interface CurrentOverStripProps {
@@ -111,30 +112,33 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
     match?.teams.find((t) => t.name === activeInnSummary?.bowlingTeam)
       ?.shortName || 'BOWLING';
 
+  const theme = getBroadcastTheme(match?.format, match?.ballType);
   const stripSection = (
     <section
       aria-label={overData.isLastOver ? 'Last over summary' : 'Current over strip'}
-      className={`glass-card rounded-2xl px-3.5 py-3 sm:px-4 ${
+      className={`${theme.rootClass} ${theme.rects.thisOver} rounded-2xl px-3.5 py-3 sm:px-4 ${
         hasDrs ? 'min-w-0 flex-1' : ''
       }`}
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-display text-xs font-bold tracking-wider text-slate-200 uppercase">
+          <span
+            className={`${theme.headingFontClass} text-xs font-bold tracking-wider text-slate-950 uppercase`}
+          >
             {overData.isLastOver ? 'Last Over' : 'This Over'}
           </span>
-          <span className="rounded-md border border-neon-sky/35 bg-neon-sky/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-neon-sky-bright tabular-nums-strict">
+          <span className="rounded-md border border-blue-700/35 bg-white/80 px-2 py-0.5 font-mono text-[11px] font-bold text-blue-900 tabular-nums-strict">
             Inn {overData.innings} · Ov {overData.overNumber}
           </span>
-          <span className="truncate text-xs text-slate-400">
+          <span className="truncate text-xs font-semibold text-slate-700">
             {overData.bowlerName}
           </span>
         </div>
 
-        <span className="rounded-full border border-stadium-border bg-stadium-deep/75 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-slate-200 tabular-nums-strict">
+        <span className="rounded-full border border-slate-900/20 bg-white/85 px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-950 tabular-nums-strict">
           {overData.totalRuns} {overData.totalRuns === 1 ? 'run' : 'runs'}
           {overData.totalWickets > 0 && (
-            <span className="text-neon-crimson">
+            <span className="text-rose-700">
               {' '}
               · {overData.totalWickets}{' '}
               {overData.totalWickets === 1 ? 'wkt' : 'wkts'}
@@ -152,16 +156,26 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
           const meta = getBallVisualMeta(ball);
           const isNewest = ball.seq === overData.latestSeqInOver;
           const label = buildBallAriaLabel(ball);
+          const highContrastPill =
+            ball.isWicket
+              ? 'bg-rose-700 text-white'
+              : ball.runsOffBat === 6
+                ? 'bg-amber-600 text-white'
+                : ball.runsOffBat === 4
+                  ? 'bg-emerald-700 text-white'
+                  : ball.extraType !== 'none'
+                    ? 'bg-violet-700 text-white'
+                    : 'bg-slate-900/85 text-white';
           return (
             <div
               key={ball.seq}
               role="listitem"
               title={label}
               aria-label={label}
-              className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 font-mono text-xs tabular-nums-strict transition-transform ${meta.badgeClass} ${
+              className={`inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 font-mono text-xs font-bold tabular-nums-strict shadow-xs transition-transform ${highContrastPill} ${
                 isNewest
-                  ? 'ring-2 ring-white/75 ring-offset-1 ring-offset-stadium-card'
-                  : meta.ringClass
+                  ? 'ring-2 ring-slate-950 ring-offset-2 ring-offset-white/80'
+                  : ''
               }`}
             >
               {meta.shortLabel}
@@ -173,14 +187,14 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
           <div
             key={`pending-${overData.overNumber}-${idx}`}
             aria-hidden="true"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-dashed border-stadium-border bg-stadium-deep/35 text-[10px] text-slate-600"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-700/45 bg-white/55 text-[10px] font-bold text-slate-600"
           >
             ·
           </div>
         ))}
 
         {overData.overBalls.length === 0 && overData.remainingLegal === 0 && (
-          <p className="text-xs text-slate-400">
+          <p className="text-xs font-medium text-slate-700">
             Waiting for deliveries in this over…
           </p>
         )}
@@ -199,13 +213,16 @@ export function CurrentOverStrip({ match, balls }: CurrentOverStripProps) {
     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
       {stripSection}
 
-      <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 sm:w-auto sm:min-w-[148px] sm:flex-col sm:justify-center">
-        <span className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+      <div
+        className={`${theme.rects.bowlingDrs} flex shrink-0 items-center justify-between gap-1.5 rounded-2xl px-3.5 py-2.5 sm:w-auto sm:min-w-[148px] sm:flex-col sm:justify-center`}
+      >
+        <span className="font-mono text-[10px] font-bold tracking-wider text-slate-800 uppercase">
           {bowlingTeamShort} Reviews
         </span>
         <ReviewCircles
           remaining={match.drs.bowlingRemaining}
           total={maxReviews}
+          lightSurface
           ariaLabel={`${bowlingTeamName} bowling reviews: ${match.drs.bowlingRemaining} of ${maxReviews} remaining`}
           title={`${bowlingTeamName} bowling reviews: ${match.drs.bowlingRemaining}/${maxReviews}`}
         />

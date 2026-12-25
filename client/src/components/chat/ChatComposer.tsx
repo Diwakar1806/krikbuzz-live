@@ -125,12 +125,12 @@ export function ChatComposer({
         className={
           compact
             ? 'flex flex-col gap-2.5'
-            : 'glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4'
+            : 'kb-rect-ivory flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4'
         }
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-neon-sky/15 text-neon-sky-bright ring-1 ring-neon-sky/35 ${
+            className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-white/85 text-blue-800 ring-1 ring-sky-600/35 ${
               compact ? 'h-8 w-8' : 'h-10 w-10'
             }`}
           >
@@ -141,13 +141,13 @@ export function ChatComposer({
           </span>
           <div className="min-w-0">
             <p
-              className={`font-semibold text-white ${
+              className={`font-bold text-slate-950 ${
                 compact ? 'text-xs' : 'text-sm'
               }`}
             >
               Sign in to join the live fan chat
             </p>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] font-medium text-slate-700">
               AI-moderated banter with real-time updates
             </p>
           </div>
@@ -168,7 +168,7 @@ export function ChatComposer({
             }
             className={`${
               compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-4'
-            } rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-xs font-bold text-stadium-deep transition-opacity hover:opacity-90`}
+            } rounded-xl bg-slate-950 text-xs font-bold text-white transition-colors hover:bg-slate-800`}
           >
             Sign In
           </button>
@@ -182,7 +182,7 @@ export function ChatComposer({
             }
             className={`${
               compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-3.5'
-            } rounded-xl border border-stadium-border bg-stadium-deep/70 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white`}
+            } rounded-xl border border-slate-900/20 bg-white text-xs font-semibold text-slate-900 transition-colors hover:border-blue-600 hover:bg-sky-50`}
           >
             Create Account
           </button>
@@ -196,7 +196,7 @@ export function ChatComposer({
       className={
         compact
           ? 'flex flex-col gap-2'
-          : 'glass-card flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5'
+          : 'kb-rect-ivory flex flex-col gap-2.5 rounded-2xl p-3 sm:p-3.5'
       }
     >
       {/* Quick Cheer Chips (populate input only to prevent accidental 429 bursts) */}
@@ -213,7 +213,7 @@ export function ChatComposer({
               compact
                 ? 'min-h-[28px] px-2.5 text-[10px]'
                 : 'min-h-[32px] px-3 text-[11px]'
-            } shrink-0 rounded-full border border-stadium-border bg-stadium-deep/70 font-medium text-slate-300 transition-colors hover:border-neon-emerald/45 hover:bg-neon-emerald/12 hover:text-white`}
+            } shrink-0 rounded-full border border-slate-900/15 bg-white/85 font-semibold text-slate-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-950`}
           >
             {cheer}
           </button>
@@ -225,10 +225,10 @@ export function ChatComposer({
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 rounded-xl border border-neon-amber/45 bg-neon-amber/14 px-3 py-2 text-xs font-medium text-amber-100"
+          className="flex items-center gap-2 rounded-xl border border-amber-700/45 bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-950"
         >
           <Clock
-            className="h-4 w-4 shrink-0 text-neon-gold"
+            className="h-4 w-4 shrink-0 text-amber-800"
             aria-hidden="true"
           />
           <span className="tabular-nums-strict">
@@ -244,24 +244,26 @@ export function ChatComposer({
           aria-live="polite"
           className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
             notice.kind === 'moderation'
-              ? 'border-neon-crimson/55 bg-neon-crimson/16 text-rose-100'
-              : 'border-neon-crimson/40 bg-neon-crimson/12 text-rose-100'
+              ? 'border-rose-700/55 bg-rose-100 text-rose-950'
+              : 'border-rose-600/45 bg-rose-50 text-rose-950'
           }`}
         >
           {notice.kind === 'moderation' ? (
             <ShieldAlert
-              className="mt-0.5 h-4 w-4 shrink-0 text-neon-crimson"
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
               aria-hidden="true"
             />
           ) : (
             <AlertTriangle
-              className="mt-0.5 h-4 w-4 shrink-0 text-neon-crimson"
+              className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
               aria-hidden="true"
             />
           )}
           <div className="min-w-0">
-            <p className="font-bold text-white">{notice.title}</p>
-            <p className="text-[11px] text-rose-100/90">{notice.detail}</p>
+            <p className="font-bold text-rose-950">{notice.title}</p>
+            <p className="text-[11px] font-medium text-rose-900">
+              {notice.detail}
+            </p>
           </div>
         </div>
       )}
@@ -286,7 +288,7 @@ export function ChatComposer({
             aria-label="Chat message"
             maxLength={maxLength}
             disabled={sendMutation.isPending}
-            className={`w-full resize-none rounded-xl border border-stadium-border bg-stadium-deep/85 text-white placeholder-slate-500 transition-colors focus:border-neon-sky-bright disabled:opacity-60 ${
+            className={`w-full resize-none rounded-xl border border-slate-900/20 bg-white text-slate-950 placeholder-slate-500 transition-colors focus:border-blue-700 focus:outline-none disabled:opacity-60 ${
               compact
                 ? 'max-h-24 min-h-[40px] py-2 pr-14 pl-3 text-[13px]'
                 : 'max-h-28 min-h-[44px] py-2.5 pr-16 pl-3.5 text-sm'
@@ -294,13 +296,13 @@ export function ChatComposer({
           />
           <span
             aria-live="off"
-            className={`pointer-events-none absolute right-2.5 font-mono text-[10px] tabular-nums-strict ${
+            className={`pointer-events-none absolute right-2.5 font-mono text-[10px] font-semibold tabular-nums-strict ${
               compact ? 'bottom-2' : 'right-3 bottom-2.5'
             } ${
               text.length >= maxLength
-                ? 'font-bold text-neon-crimson'
+                ? 'font-bold text-rose-700'
                 : nearLimit
-                  ? 'text-neon-gold'
+                  ? 'text-amber-700'
                   : 'text-slate-500'
             }`}
           >
@@ -312,7 +314,7 @@ export function ChatComposer({
           type="submit"
           disabled={!canSend}
           aria-label="Send chat message"
-          className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45 ${
+          className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45 ${
             compact
               ? 'h-[40px] min-w-[40px] px-2.5'
               : 'h-[44px] min-w-[44px] px-3.5'

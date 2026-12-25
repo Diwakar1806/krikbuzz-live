@@ -19,6 +19,7 @@ import { useCooldownTimer } from '../../hooks/useCooldownTimer';
 import { useAskMatchMutation } from '../../hooks/useCricketQueries';
 import { ApiError } from '../../lib/api';
 import type { MatchSummary } from '../../types/cricket';
+import { getBroadcastTheme } from '../../utils/broadcastTheme';
 import { ShinyText } from '../ui/ShinyText';
 import { AskMessageBubble, type AskEntry } from './AskMessageBubble';
 
@@ -188,6 +189,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
     question.length <= QUESTION_MAX_LENGTH &&
     !askMutation.isPending &&
     !isCoolingDown;
+  const theme = getBroadcastTheme(match?.format, match?.ballType);
 
   return (
     <div className="flex flex-col gap-3">
@@ -256,21 +258,21 @@ export function AskSection({ matchId, match }: AskSectionProps) {
         role="log"
         aria-live="polite"
         aria-label="Ask the match conversation"
-        className="glass-card h-[46vh] max-h-[500px] min-h-[280px] overflow-y-auto rounded-2xl p-3.5 sm:h-[52vh] sm:p-4"
+        className={`${theme.rects.ask} h-[46vh] max-h-[500px] min-h-[280px] overflow-y-auto rounded-2xl p-3.5 sm:h-[52vh] sm:p-4`}
       >
         {entries.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center px-4 text-center">
-            <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-neon-violet/15 text-neon-violet-bright ring-1 ring-neon-violet/35">
+            <div className="mb-3 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-white/85 text-violet-800 ring-1 ring-violet-500/40 shadow-xs">
               <ShieldCheck className="h-7 w-7" aria-hidden="true" />
             </div>
-            <h3 className="flex items-center gap-1.5 font-display text-base font-bold text-white">
+            <h3 className="flex items-center gap-1.5 font-display text-base font-bold text-slate-950">
               <Sparkles
-                className="h-4 w-4 text-neon-violet-bright"
+                className="h-4 w-4 text-violet-700"
                 aria-hidden="true"
               />
               Zero-Hallucination Match Analyst
             </h3>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-400">
+            <p className="mt-1.5 max-w-md text-xs font-medium leading-relaxed text-slate-700">
               Ask about scores, batters, bowlers, overs, or chase math —
               out-of-scope guesses like weather, umpires, or career stats are
               honestly refused.
@@ -294,10 +296,10 @@ export function AskSection({ matchId, match }: AskSectionProps) {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center gap-2 rounded-xl border border-neon-amber/45 bg-neon-amber/14 px-3.5 py-2 text-xs font-medium text-amber-100"
+          className="kb-rect-sun flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-amber-950"
         >
           <Clock
-            className="h-4 w-4 shrink-0 text-neon-gold"
+            className="h-4 w-4 shrink-0 text-amber-800"
             aria-hidden="true"
           />
           <span className="tabular-nums-strict">
@@ -309,7 +311,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
       {/* Composer Form */}
       <form
         onSubmit={handleFormSubmit}
-        className="glass-card flex items-end gap-2 rounded-2xl p-3"
+        className="kb-rect-ivory flex items-end gap-2 rounded-2xl p-3"
       >
         <div className="relative min-w-0 flex-1">
           <textarea
@@ -321,15 +323,15 @@ export function AskSection({ matchId, match }: AskSectionProps) {
             aria-label="Ask a question about the match"
             maxLength={QUESTION_MAX_LENGTH}
             disabled={askMutation.isPending}
-            className="max-h-28 min-h-[44px] w-full resize-none rounded-xl border border-stadium-border bg-stadium-deep/85 py-2.5 pr-16 pl-3.5 text-sm text-white placeholder-slate-500 transition-colors focus:border-neon-violet-bright disabled:opacity-60"
+            className="max-h-28 min-h-[44px] w-full resize-none rounded-xl border border-slate-900/20 bg-white py-2.5 pr-16 pl-3.5 text-sm text-slate-950 placeholder-slate-500 transition-colors focus:border-violet-700 focus:outline-none disabled:opacity-60"
           />
           <span
             aria-live="off"
-            className={`pointer-events-none absolute right-3 bottom-2.5 font-mono text-[10px] tabular-nums-strict ${
+            className={`pointer-events-none absolute right-3 bottom-2.5 font-mono text-[10px] font-semibold tabular-nums-strict ${
               question.length >= QUESTION_MAX_LENGTH
-                ? 'font-bold text-neon-crimson'
+                ? 'font-bold text-rose-700'
                 : nearLimit
-                  ? 'text-neon-gold'
+                  ? 'text-amber-700'
                   : 'text-slate-500'
             }`}
           >
@@ -341,7 +343,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
           type="submit"
           disabled={!canSubmit}
           aria-label="Submit question"
-          className="inline-flex h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-violet to-neon-sky px-3.5 text-white shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl bg-violet-700 px-3.5 text-white shadow-sm transition-colors hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-45"
         >
           {askMutation.isPending ? (
             <Loader2 className="h-4.5 w-4.5 animate-spin" aria-hidden="true" />

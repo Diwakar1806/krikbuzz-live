@@ -890,3 +890,263 @@
   transform-box: fill-box;
   transform-origin: center;
 }
+
+/* =====================================================================
+   12-Color Light High-Contrast Rectangle System & Format Broadcast Skins
+   ===================================================================== */
+
+.kb-rect-sky,
+.kb-rect-mint,
+.kb-rect-peach,
+.kb-rect-lavender,
+.kb-rect-sun,
+.kb-rect-rose,
+.kb-rect-aqua,
+.kb-rect-periwinkle,
+.kb-rect-lime,
+.kb-rect-orchid,
+.kb-rect-ivory,
+.kb-rect-coral {
+  color: #0b1220;
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.kb-rect-sky {
+  background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+  border: 1px solid #38bdf8;
+}
+
+.kb-rect-mint {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  border: 1px solid #34d399;
+}
+
+.kb-rect-peach {
+  background: linear-gradient(135deg, #ffedd5 0%, #fed7aa 100%);
+  border: 1px solid #fb923c;
+}
+
+.kb-rect-lavender {
+  background: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%);
+  border: 1px solid #a78bfa;
+}
+
+.kb-rect-sun {
+  background: linear-gradient(135deg, #fef9c3 0%, #fde68a 100%);
+  border: 1px solid #f59e0b;
+}
+
+.kb-rect-rose {
+  background: linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%);
+  border: 1px solid #fb7185;
+}
+
+.kb-rect-aqua {
+  background: linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%);
+  border: 1px solid #2dd4bf;
+}
+
+.kb-rect-periwinkle {
+  background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+  border: 1px solid #818cf8;
+}
+
+.kb-rect-lime {
+  background: linear-gradient(135deg, #ecfccb 0%, #d9f99d 100%);
+  border: 1px solid #84cc16;
+}
+
+.kb-rect-orchid {
+  background: linear-gradient(135deg, #fae8ff 0%, #f5d0fe 100%);
+  border: 1px solid #e879f9;
+}
+
+.kb-rect-ivory {
+  background: linear-gradient(135deg, #fefce8 0%, #f5f5f4 100%);
+  border: 1px solid #d6d3d1;
+}
+
+.kb-rect-coral {
+  background: linear-gradient(135deg, #fee2e2 0%, #ffedd5 100%);
+  border: 1px solid #f87171;
+}
+
+/* Format Broadcast Typography Helpers */
+.kb-font-t20 {
+  font-family: 'Chakra Petch', 'Oxanium', ui-sans-serif, system-ui, sans-serif;
+}
+
+.kb-font-odi {
+  font-family: 'Rajdhani', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+.kb-font-test {
+  font-family: 'Cinzel', 'Newsreader', Georgia, serif;
+}
+
+.kb-font-news {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.kb-font-jakarta {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+.kb-font-grotesk {
+  font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+}
+
+.kb-broadcast-t20 {
+  font-family: 'Chakra Petch', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kb-broadcast-odi {
+  font-family: 'Plus Jakarta Sans', 'Rajdhani', system-ui, sans-serif;
+}
+
+.kb-broadcast-test,
+.kb-broadcast-pink {
+  font-family: 'Newsreader', 'Plus Jakarta Sans', Georgia, serif;
+}
+
+/* Dark circular halo ensures white cricket balls pop sharply on light surfaces */
+.kb-ball-contrast-halo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 2px;
+  background: #0f172a;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.35);
+}
+
+/* Signature Broadcast Format Animations */
+@keyframes kb-t20-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  52% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes kb-score-pop-t20 {
+  0% {
+    transform: scale(1);
+  }
+  32% {
+    transform: scale(1.1);
+  }
+  65% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes kb-odi-wipe {
+  0% {
+    background-position: -160% 0;
+  }
+  100% {
+    background-position: 260% 0;
+  }
+}
+
+@keyframes kb-test-gleam {
+  0%,
+  100% {
+    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.34), inset 0 2px 0 rgba(180, 83, 9, 0.38);
+  }
+  50% {
+    box-shadow: 0 12px 34px rgba(180, 83, 9, 0.24), inset 0 2px 0 rgba(217, 119, 6, 0.72);
+  }
+}
+
+@keyframes kb-pink-gleam {
+  0%,
+  100% {
+    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.34), inset 0 2px 0 rgba(225, 29, 72, 0.38);
+  }
+  50% {
+    box-shadow: 0 12px 34px rgba(236, 72, 153, 0.32), inset 0 2px 0 rgba(244, 63, 94, 0.78);
+  }
+}
+
+.kb-anim-t20-pulse {
+  position: relative;
+  overflow: hidden;
+}
+
+.kb-anim-t20-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: kb-t20-sheen 4.4s ease-in-out infinite;
+}
+
+.kb-score-pop-t20 {
+  animation: kb-score-pop-t20 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kb-anim-odi-wipe {
+  position: relative;
+  overflow: hidden;
+}
+
+.kb-anim-odi-wipe::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.42) 48%,
+    rgba(56, 189, 248, 0.25) 55%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: kb-odi-wipe 5.4s linear infinite;
+}
+
+.kb-anim-test-gleam {
+  animation: kb-test-gleam 4.8s ease-in-out infinite;
+}
+
+.kb-anim-pink-gleam {
+  animation: kb-pink-gleam 4.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-anim-t20-pulse::after,
+  .kb-anim-odi-wipe::after,
+  .kb-score-pop-t20,
+  .kb-anim-test-gleam,
+  .kb-anim-pink-gleam {
+    animation: none !important;
+  }
+
+  .kb-anim-t20-pulse::after,
+  .kb-anim-odi-wipe::after {
+    display: none;
+  }
+}

@@ -2,12 +2,16 @@ import { normalizeMatchText, parseInlineBold } from '../../lib/format';
 
 interface FormattedAnswerProps {
   text: string;
+  lightSurface?: boolean;
 }
 
-function renderBoldSegments(line: string) {
+function renderBoldSegments(line: string, lightSurface: boolean) {
   return parseInlineBold(line).map((segment, idx) =>
     segment.bold ? (
-      <strong key={idx} className="font-semibold text-white">
+      <strong
+        key={idx}
+        className={`font-semibold ${lightSurface ? 'text-slate-950' : 'text-white'}`}
+      >
         {segment.text}
       </strong>
     ) : (
@@ -21,7 +25,10 @@ function renderBoldSegments(line: string) {
  * normalizes GPT-OSS narrow/non-breaking spaces, turns simple "- " / "* " lines
  * into bullets, and converts **bold** spans into real <strong> elements.
  */
-export function FormattedAnswer({ text }: FormattedAnswerProps) {
+export function FormattedAnswer({
+  text,
+  lightSurface = false,
+}: FormattedAnswerProps) {
   const normalized = normalizeMatchText(text);
   const rawLines = normalized.split(/\r?\n/);
 
@@ -46,19 +53,27 @@ export function FormattedAnswer({ text }: FormattedAnswerProps) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5 text-sm leading-relaxed text-slate-200">
+    <div
+      className={`flex flex-col gap-1.5 text-sm leading-relaxed ${
+        lightSurface ? 'text-slate-800' : 'text-slate-200'
+      }`}
+    >
       {blocks.map((block, idx) =>
         block.type === 'bullet' ? (
           <div key={idx} className="flex items-start gap-2 pl-1">
             <span
               aria-hidden="true"
-              className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-neon-violet-bright"
+              className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${
+                lightSurface ? 'bg-violet-700' : 'bg-neon-violet-bright'
+              }`}
             />
-            <p className="min-w-0 flex-1">{renderBoldSegments(block.content)}</p>
+            <p className="min-w-0 flex-1">
+              {renderBoldSegments(block.content, lightSurface)}
+            </p>
           </div>
         ) : (
           <p key={idx} className="break-words">
-            {renderBoldSegments(block.content)}
+            {renderBoldSegments(block.content, lightSurface)}
           </p>
         )
       )}

@@ -41,6 +41,7 @@ interface AppShellProps {
   onOpenChatRail: () => void;
   topContent?: ReactNode;
   rightRail?: ReactNode;
+  matchTabsThemeClass?: string;
   children: ReactNode;
 }
 
@@ -147,6 +148,7 @@ export function AppShell({
   onOpenChatRail,
   topContent,
   rightRail,
+  matchTabsThemeClass,
   children,
 }: AppShellProps) {
   const { user, isAuthenticated, isAdmin, isBootstrapping, openAuthModal, logout } =
@@ -533,11 +535,32 @@ export function AppShell({
               role="tablist"
               aria-label="Match center sections"
               onKeyDown={handleTabListKeyDown}
-              className="glass-card no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5"
+              className={`${matchTabsThemeClass ?? 'glass-card'} no-scrollbar flex items-center gap-1.5 overflow-x-auto rounded-2xl p-1.5`}
             >
               {visibleTabs.map((item) => {
                 const Icon = item.icon;
                 const isActive = currentTab === item.id;
+                const useLightTabs = Boolean(matchTabsThemeClass);
+                const lightActiveClass =
+                  item.id === 'live'
+                    ? 'border-emerald-700 bg-white text-emerald-950 shadow-sm'
+                    : item.id === 'scorecard'
+                      ? 'border-blue-700 bg-white text-blue-950 shadow-sm'
+                      : item.id === 'predict'
+                        ? 'border-amber-700 bg-white text-amber-950 shadow-sm'
+                        : item.id === 'chat'
+                          ? 'border-emerald-700 bg-white text-emerald-950 shadow-sm'
+                          : 'border-violet-700 bg-white text-violet-950 shadow-sm';
+                const lightIconActiveClass =
+                  item.id === 'live'
+                    ? 'text-emerald-700'
+                    : item.id === 'scorecard'
+                      ? 'text-blue-700'
+                      : item.id === 'predict'
+                        ? 'text-amber-700'
+                        : item.id === 'chat'
+                          ? 'text-emerald-700'
+                          : 'text-violet-700';
                 return (
                   <button
                     key={item.id}
@@ -553,20 +576,34 @@ export function AppShell({
                     onClick={() => onTabChange(item.id)}
                     onMouseEnter={() => onPrefetchTab?.(item.id)}
                     onFocus={() => onPrefetchTab?.(item.id)}
-                    className={`inline-flex min-h-[42px] shrink-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright sm:px-3.5 sm:text-sm ${
-                      isActive
-                        ? item.activeClass
-                        : 'border-transparent text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
+                    className={`inline-flex min-h-[42px] shrink-0 flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 sm:px-3.5 sm:text-sm ${
+                      useLightTabs
+                        ? isActive
+                          ? lightActiveClass
+                          : 'border-transparent text-slate-800 hover:bg-white/60 hover:text-slate-950'
+                        : isActive
+                          ? item.activeClass
+                          : 'border-transparent text-slate-300 hover:bg-stadium-elevated/70 hover:text-white'
                     }`}
                   >
                     <Icon
                       className={`h-4 w-4 shrink-0 ${
-                        isActive ? item.iconActiveClass : 'text-slate-400'
+                        useLightTabs
+                          ? isActive
+                            ? lightIconActiveClass
+                            : 'text-slate-700'
+                          : isActive
+                            ? item.iconActiveClass
+                            : 'text-slate-400'
                       }`}
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>
-                    <span className="hidden text-[11px] font-normal text-slate-400 xl:inline">
+                    <span
+                      className={`hidden text-[11px] font-medium xl:inline ${
+                        useLightTabs ? 'text-slate-600' : 'text-slate-400'
+                      }`}
+                    >
                       {item.subLabel}
                     </span>
                   </button>
