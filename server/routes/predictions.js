@@ -111,21 +111,32 @@ router.post('/:id/predictions', requireAuth, async (req, res) => {
       bucket,
     });
 
-    // Narrow TOCTOU guard: if the simulator bowled ball 1 concurrently during Prediction.create,
-    // retract the unsettled pick and reject with 409 so no late prediction slips through
-    if (innings === match.currentInnings) {
-      const startedConcurrently = await Ball.exists({
-        matchId: id,
-        cycle: match.cycle,
-        innings,
-        over,
+    // Narrow TOCTOU guard: re-check both match lifecycle (cycle reset / innings transition)
+    // and whether the simulator bowled ball 1 concurrently during Prediction.create
+    const [latestMatch, startedConcurrently] = await Promise.all([
+      Match.findOne({ id }).select('cycle currentInnings status').lean(),
+      innings === match.currentInnings
+        ? Ball.exists({ matchId: id, cycle: match.cycle, innings, over })
+        : Promise.resolve(false),
+    ]);
+
+    if (
+      !latestMatch ||
+      latestMatch.cycle !== match.cycle ||
+      latestMatch.currentInnings !== match.currentInnings ||
+      latestMatch.status !== match.status
+    ) {
+      await Prediction.deleteOne({ _id: prediction._id, settled: false });
+      return res.status(409).json({
+        error: 'Match state changed while placing prediction; please retry for the current over.',
       });
-      if (startedConcurrently) {
-        await Prediction.deleteOne({ _id: prediction._id, settled: false });
-        return res.status(409).json({
-          error: 'Over has already started and is locked',
-        });
-      }
+    }
+
+    if (startedConcurrently) {
+      await Prediction.deleteOne({ _id: prediction._id, settled: false });
+      return res.status(409).json({
+        error: 'Over has already started and is locked',
+      });
     }
 
     return res.status(201).json({

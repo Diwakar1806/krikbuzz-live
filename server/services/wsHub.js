@@ -4,8 +4,10 @@ import Match from '../models/Match.js';
 import { serializeBall } from '../utils/scorecard.js';
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
+const MAX_REPLAY_BATCH = 500;
 const MAX_REPLAY_BUFFER = 500;
 const MAX_EVENT_BUFFER = 200;
+const MAX_WS_BUFFERED_BYTES = 1_048_576;
 const MATCH_CACHE_TTL_MS = 60_000;
 const NEGATIVE_MATCH_CACHE_TTL_MS = 10_000;
 const MAX_MATCH_CACHE_ENTRIES = 500;
@@ -43,6 +45,24 @@ function removeSocketFromRoom(ws) {
 function discardBuffers(ws) {
   ws.replayBuffer = [];
   ws.eventBuffer = [];
+}
+
+/**
+ * Guard against slow consumers accumulating unbounded write buffers in memory.
+ */
+function safeSend(ws, payload) {
+  if (ws.readyState !== WebSocket.OPEN) {
+    return false;
+  }
+  if (ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+    discardBuffers(ws);
+    ws.mode = 'closing';
+    removeSocketFromRoom(ws);
+    ws.close(1008, 'slow_consumer');
+    return false;
+  }
+  ws.send(payload);
+  return true;
 }
 
 function parseSinceParam(rawValue) {
@@ -161,9 +181,13 @@ export function initWsHub(wss, { getMatchSummary }) {
       addSocketToRoom(matchId, ws);
 
       if (hasSince) {
-        // Fetch missed balls and current snapshot while live arrivals accumulate in buffers
-        const [missedDocs, matchSummary] = await Promise.all([
-          Ball.find({ matchId, seq: { $gt: since } }).sort({ seq: 1 }).lean(),
+        // Fetch capped replay window (+1 sentinel to detect truncation without a count query)
+        // while live arrivals accumulate in per-socket buffers
+        const [rawMissedDocs, matchSummary] = await Promise.all([
+          Ball.find({ matchId, seq: { $gt: since } })
+            .sort({ seq: -1 })
+            .limit(MAX_REPLAY_BATCH + 1)
+            .lean(),
           getMatchSummary(matchId),
         ]);
 
@@ -172,6 +196,11 @@ export function initWsHub(wss, { getMatchSummary }) {
           return;
         }
 
+        const truncated = rawMissedDocs.length > MAX_REPLAY_BATCH;
+        const missedDocs = (
+          truncated ? rawMissedDocs.slice(0, MAX_REPLAY_BATCH) : rawMissedDocs
+        ).reverse();
+
         // Clamp stale future cursors (e.g., DB reset or ?since=99999) so live balls aren't dropped
         if (matchSummary && ws.lastSentSeq > matchSummary.lastSeq) {
           ws.lastSentSeq = matchSummary.lastSeq;
@@ -179,13 +208,11 @@ export function initWsHub(wss, { getMatchSummary }) {
 
         // 1. Send persisted missed balls strictly in ascending seq order
         for (const doc of missedDocs) {
-          if (ws.readyState !== WebSocket.OPEN) {
-            discardBuffers(ws);
-            return;
-          }
           const ball = serializeBall(doc);
           if (ball.seq > ws.lastSentSeq) {
-            ws.send(JSON.stringify({ type: 'ball', ...ball }));
+            if (!safeSend(ws, JSON.stringify({ type: 'ball', ...ball }))) {
+              return;
+            }
             ws.lastSentSeq = ball.seq;
           }
         }
@@ -202,39 +229,42 @@ export function initWsHub(wss, { getMatchSummary }) {
           pending.sort((a, b) => a.seq - b.seq);
 
           for (const event of pending) {
-            if (ws.readyState !== WebSocket.OPEN) {
-              discardBuffers(ws);
-              return;
-            }
             if (event.seq > ws.lastSentSeq) {
-              ws.send(JSON.stringify(event));
+              if (!safeSend(ws, JSON.stringify(event))) {
+                return;
+              }
               ws.lastSentSeq = event.seq;
             }
           }
         }
 
-        if (ws.readyState !== WebSocket.OPEN) {
-          discardBuffers(ws);
+        if (
+          !safeSend(
+            ws,
+            JSON.stringify({
+              type: 'replay_done',
+              matchId,
+              lastSeq: ws.lastSentSeq,
+              ...(truncated ? { truncated: true } : {}),
+            })
+          )
+        ) {
           return;
         }
 
-        ws.send(
-          JSON.stringify({
-            type: 'replay_done',
-            matchId,
-            lastSeq: ws.lastSentSeq,
-          })
-        );
-
-        // Never report a snapshot lastSeq below already-drained live balls (avoids client reset)
-        const snapshotLastSeq = Math.max(matchSummary?.lastSeq ?? 0, ws.lastSentSeq);
-        ws.send(
-          JSON.stringify({
-            type: 'snapshot',
-            match: matchSummary,
-            lastSeq: snapshotLastSeq,
-          })
-        );
+        // Report exact ws.lastSentSeq so clients never persist a cursor past an unbroadcast ball
+        if (
+          !safeSend(
+            ws,
+            JSON.stringify({
+              type: 'snapshot',
+              match: matchSummary,
+              lastSeq: ws.lastSentSeq,
+            })
+          )
+        ) {
+          return;
+        }
 
         ws.mode = 'live';
         ws.replayBuffer = [];
@@ -244,11 +274,9 @@ export function initWsHub(wss, { getMatchSummary }) {
           const pendingEvents = ws.eventBuffer;
           ws.eventBuffer = [];
           for (const serializedEvent of pendingEvents) {
-            if (ws.readyState !== WebSocket.OPEN) {
-              discardBuffers(ws);
+            if (!safeSend(ws, serializedEvent)) {
               return;
             }
-            ws.send(serializedEvent);
           }
         }
       } else {
@@ -259,13 +287,18 @@ export function initWsHub(wss, { getMatchSummary }) {
         }
 
         ws.lastSentSeq = matchSummary?.lastSeq ?? 0;
-        ws.send(
-          JSON.stringify({
-            type: 'snapshot',
-            match: matchSummary,
-            lastSeq: ws.lastSentSeq,
-          })
-        );
+        if (
+          !safeSend(
+            ws,
+            JSON.stringify({
+              type: 'snapshot',
+              match: matchSummary,
+              lastSeq: ws.lastSentSeq,
+            })
+          )
+        ) {
+          return;
+        }
 
         // Drain balls received during getMatchSummary strictly after snapshot.lastSeq
         while (ws.replayBuffer.length > 0) {
@@ -278,12 +311,10 @@ export function initWsHub(wss, { getMatchSummary }) {
           pending.sort((a, b) => a.seq - b.seq);
 
           for (const event of pending) {
-            if (ws.readyState !== WebSocket.OPEN) {
-              discardBuffers(ws);
-              return;
-            }
             if (event.seq > ws.lastSentSeq) {
-              ws.send(JSON.stringify(event));
+              if (!safeSend(ws, JSON.stringify(event))) {
+                return;
+              }
               ws.lastSentSeq = event.seq;
             }
           }
@@ -302,11 +333,9 @@ export function initWsHub(wss, { getMatchSummary }) {
           const pendingEvents = ws.eventBuffer;
           ws.eventBuffer = [];
           for (const serializedEvent of pendingEvents) {
-            if (ws.readyState !== WebSocket.OPEN) {
-              discardBuffers(ws);
+            if (!safeSend(ws, serializedEvent)) {
               return;
             }
-            ws.send(serializedEvent);
           }
         }
       }
@@ -389,8 +418,9 @@ export function broadcastBall(matchId, ballObj, matchSummary) {
       continue;
     }
     if (ws.mode === 'live' && ballObj.seq > ws.lastSentSeq) {
-      ws.lastSentSeq = ballObj.seq;
-      ws.send(serialized);
+      if (safeSend(ws, serialized)) {
+        ws.lastSentSeq = ballObj.seq;
+      }
     }
   }
 }
@@ -422,7 +452,7 @@ export function broadcastEvent(matchId, eventObj) {
       continue;
     }
     if (ws.mode === 'live') {
-      ws.send(serialized);
+      safeSend(ws, serialized);
     }
   }
 }

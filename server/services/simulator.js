@@ -852,11 +852,11 @@ function createDefaultDrs(enabled = true, maxReviewsPerInnings = 2) {
 const locks = new Map();
 // Hold brief innings_break pause (~2 auto ticks = 6s); cleared on restart or admin /simulate
 const inningsBreakTicks = new Map();
+const inFlightMatches = new Set();
 const ballListeners = [];
 const overListeners = [];
 
 let simulatorTimer = null;
-let tickInFlight = false;
 
 function withLock(matchId, fn) {
   const previous = locks.get(matchId) || Promise.resolve();
@@ -1050,28 +1050,46 @@ async function ensureSecondaryMatch(cfg) {
       }
     }
   } else {
-    // Auto-sync existing DB docs on boot (e.g., upgrading Test matches from 2 -> 3 reviews)
+    // Auto-sync existing DB docs on boot across all dynamic DRS quotas (0 / 1 / 2 / 3)
     let dirty = false;
     if (!doc.leagueName && cfg.leagueName) {
       doc.leagueName = cfg.leagueName;
       dirty = true;
     }
-    if (
-      targetMaxReviews === 3 &&
-      doc.drs?.enabled !== false &&
-      (doc.drs?.maxReviewsPerInnings ?? 2) === 2
-    ) {
-      const current = resolveMatchDrs(doc);
-      doc.drs = {
-        ...current,
-        enabled: true,
-        maxReviewsPerInnings: 3,
-        battingRemaining: Math.min(3, current.battingRemaining + 1),
-        bowlingRemaining: Math.min(3, current.bowlingRemaining + 1),
-      };
+
+    const targetEnabled = cfg.drsEnabled !== false && targetMaxReviews > 0;
+    const rawDrs = doc.drs;
+    const dbMaxRaw = rawDrs?.maxReviewsPerInnings;
+    const dbEnabled = rawDrs?.enabled !== false && dbMaxRaw !== 0;
+    const dbMax =
+      typeof dbMaxRaw === 'number' && Number.isFinite(dbMaxRaw)
+        ? Math.floor(dbMaxRaw)
+        : dbEnabled
+          ? 2
+          : 0;
+
+    if (!rawDrs || dbEnabled !== targetEnabled || dbMax !== targetMaxReviews) {
+      if (!targetEnabled) {
+        doc.drs = createDefaultDrs(false, 0);
+      } else {
+        const normalized = resolveMatchDrs(doc);
+        const maxReviews = Math.min(5, Math.floor(targetMaxReviews));
+        doc.drs = {
+          ...normalized,
+          enabled: true,
+          maxReviewsPerInnings: maxReviews,
+          battingRemaining: !dbEnabled
+            ? maxReviews
+            : Math.max(0, Math.min(maxReviews, normalized.battingRemaining)),
+          bowlingRemaining: !dbEnabled
+            ? maxReviews
+            : Math.max(0, Math.min(maxReviews, normalized.bowlingRemaining)),
+        };
+      }
       doc.markModified('drs');
       dirty = true;
     }
+
     if (dirty) {
       await doc.save();
     }
@@ -1085,6 +1103,156 @@ async function ensureSecondaryMatch(cfg) {
   }
 
   return doc;
+}
+
+function createSeededRandom(seedText) {
+  let state = 2166136261;
+  for (let i = 0; i < seedText.length; i += 1) {
+    state ^= seedText.charCodeAt(i);
+    state = Math.imul(state, 16777619);
+  }
+  return () => {
+    state += 0x6d2b79f5;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Deterministically synthesize opening deliveries starting from 0/0 (0.0) so that
+ * completed-match Ball documents reconcile 1:1 with the final scoreboard totals.
+ */
+function generateOpeningDeliveries(spec, innIdx, innSpec) {
+  const targetLegal = innSpec.startLegalBalls;
+  const targetWickets = innSpec.startWickets;
+  const targetWides = innSpec.startExtras?.wides ?? 0;
+  const targetNoballs = innSpec.startExtras?.noballs ?? 0;
+  const targetBatRuns = innSpec.startRuns - targetWides - targetNoballs;
+  const rand = createSeededRandom(`${spec.id}-inn-${innIdx + 1}`);
+
+  // Pick evenly distributed wicket slots, leaving the opening ball and final 2 balls wicket-free
+  const wicketSlots = new Set();
+  if (targetWickets > 0) {
+    const span = Math.max(1, targetLegal - 3);
+    for (let w = 0; w < targetWickets; w += 1) {
+      let idx = 1 + Math.floor(((w + 0.55) / targetWickets) * span);
+      idx = Math.max(1, Math.min(targetLegal - 3, idx));
+      while (wicketSlots.has(idx) && idx < targetLegal - 2) idx += 1;
+      while (wicketSlots.has(idx) && idx > 1) idx -= 1;
+      wicketSlots.add(idx);
+    }
+  }
+
+  // Distribute exact bat runs across non-wicket legal balls with realistic cricket scoring weights
+  const legalRuns = new Array(targetLegal).fill(0);
+  const scoringSlots = [];
+  for (let i = 0; i < targetLegal; i += 1) {
+    if (!wicketSlots.has(i)) {
+      scoringSlots.push(i);
+    }
+  }
+
+  let remainingRuns = Math.max(0, targetBatRuns);
+  let cursor = 0;
+  const maxAllowed = scoringSlots.length * 6;
+  if (remainingRuns > maxAllowed) {
+    throw new Error(`Impossible opening score target for ${spec.id} inn ${innIdx + 1}`);
+  }
+
+  const runPalette =
+    targetBatRuns / Math.max(1, targetLegal) >= 1.15
+      ? [4, 2, 1, 6, 1, 2, 4, 1, 0, 1, 2, 4, 1, 0]
+      : [1, 0, 2, 0, 4, 0, 1, 0, 0, 1, 0, 2, 0, 4];
+
+  // Pass 1: realistic clusters (0/1/2/4/6) without exceeding remaining runs or cap of 6 per ball
+  let guard = 0;
+  while (remainingRuns > 0 && guard < targetLegal * 40) {
+    guard += 1;
+    const slotIdx = scoringSlots[cursor % scoringSlots.length];
+    cursor += 1 + Math.floor(rand() * 3);
+    const headroom = 6 - legalRuns[slotIdx];
+    if (headroom <= 0) continue;
+
+    const preferred = runPalette[Math.floor(rand() * runPalette.length)];
+    if (preferred === 0 && remainingRuns < scoringSlots.length * 2) continue;
+    const delta = Math.min(headroom, remainingRuns, preferred || 1);
+    legalRuns[slotIdx] += delta;
+    remainingRuns -= delta;
+  }
+
+  // Pass 2: deterministic fill for any leftover runs
+  for (let i = 0; i < scoringSlots.length && remainingRuns > 0; i += 1) {
+    const slotIdx = scoringSlots[i];
+    const add = Math.min(6 - legalRuns[slotIdx], remainingRuns);
+    legalRuns[slotIdx] += add;
+    remainingRuns -= add;
+  }
+
+  // Map each prefix over to a valid rotating bowler without back-to-back overs
+  const prefixOvers = Math.ceil(targetLegal / 6);
+  const firstTailBowler = innSpec.deliveries[0]?.bowlerIdx;
+  const overBowlers = [];
+  let prevBowler = -1;
+  for (let ov = 0; ov < prefixOvers; ov += 1) {
+    const isLastPrefixOver = ov === prefixOvers - 1;
+    const candidates = BOWLER_INDICES.filter(
+      (idx) => idx !== prevBowler && (!isLastPrefixOver || idx !== firstTailBowler)
+    );
+    const chosen = candidates[ov % candidates.length] ?? BOWLER_INDICES[0];
+    overBowlers.push(chosen);
+    prevBowler = chosen;
+  }
+
+  // Build extra delivery positions spread across non-final overs
+  const extrasAtLegal = new Map();
+  const totalExtras = targetWides + targetNoballs;
+  const extraQueue = [];
+  for (let i = 0; i < targetWides; i += 1) extraQueue.push('wide');
+  for (let i = 0; i < targetNoballs; i += 1) extraQueue.push('noball');
+
+  for (let i = 0; i < extraQueue.length; i += 1) {
+    const slot = Math.min(
+      Math.max(1, targetLegal - 6),
+      Math.floor(((i + 0.5) / Math.max(1, totalExtras)) * Math.max(2, targetLegal - 6))
+    );
+    const list = extrasAtLegal.get(slot) || [];
+    list.push(extraQueue[i]);
+    extrasAtLegal.set(slot, list);
+  }
+
+  const deliveries = [];
+  for (let i = 0; i < targetLegal; i += 1) {
+    const bowlerIdx = overBowlers[Math.floor(i / 6)];
+    const pendingExtras = extrasAtLegal.get(i);
+    if (pendingExtras) {
+      for (const extraType of pendingExtras) {
+        deliveries.push({
+          runsOffBat: 0,
+          extraType,
+          extraRuns: 1,
+          bowlerIdx,
+        });
+      }
+    }
+
+    if (wicketSlots.has(i)) {
+      deliveries.push({
+        runsOffBat: 0,
+        isWicket: true,
+        dismissalType: DISMISSAL_TYPES[(i + innIdx) % DISMISSAL_TYPES.length],
+        bowlerIdx,
+      });
+    } else {
+      deliveries.push({
+        runsOffBat: legalRuns[i],
+        bowlerIdx,
+      });
+    }
+  }
+
+  return deliveries;
 }
 
 function buildCompletedMatchPayload(spec) {
@@ -1110,18 +1278,22 @@ function buildCompletedMatchPayload(spec) {
       };
     }
 
-    let runs = innSpec.startRuns;
-    let wickets = innSpec.startWickets;
-    let legalBalls = innSpec.startLegalBalls;
-    let wides = innSpec.startExtras.wides;
-    let noballs = innSpec.startExtras.noballs;
-    let strikerIndex = innSpec.strikerIndex;
-    let nonStrikerIndex = innSpec.nonStrikerIndex;
-    let nextBatterIndex = innSpec.nextBatterIndex;
+    // Start every archived innings from 0/0 (0.0) so Ball docs reconcile 1:1 with Match totals
+    const openingDeliveries = generateOpeningDeliveries(spec, innIdx, innSpec);
+    const fullDeliveries = [...openingDeliveries, ...innSpec.deliveries];
+
+    let runs = 0;
+    let wickets = 0;
+    let legalBalls = 0;
+    let wides = 0;
+    let noballs = 0;
+    let strikerIndex = 0;
+    let nonStrikerIndex = 1;
+    let nextBatterIndex = 2;
     let lastBowlerIndex = innSpec.bowlerIndex;
 
-    for (let i = 0; i < innSpec.deliveries.length; i += 1) {
-      const d = innSpec.deliveries[i];
+    for (let i = 0; i < fullDeliveries.length; i += 1) {
+      const d = fullDeliveries[i];
       const extraType = d.extraType || 'none';
       const extraRuns = d.extraRuns || 0;
       const runsOffBat = d.runsOffBat || 0;
@@ -1152,7 +1324,7 @@ function buildCompletedMatchPayload(spec) {
       if (extraType === 'noball') noballs += extraRuns;
 
       let drsNote = '';
-      const ts = new Date(baseTimeMs + seq * 30000);
+      const ts = new Date(baseTimeMs + seq * 10000);
       lastTimestamp = ts;
 
       if (d.review && drsState.enabled) {
@@ -1190,7 +1362,7 @@ function buildCompletedMatchPayload(spec) {
       }
 
       const overCompleted = isLegal && legalBalls % 6 === 0;
-      const isLastBallOfInnings = i === innSpec.deliveries.length - 1;
+      const isLastBallOfInnings = i === fullDeliveries.length - 1;
       const inningsCompleted = isLastBallOfInnings;
       const matchCompleted = isLastBallOfInnings && inningsNumber === 2;
 
@@ -1206,17 +1378,21 @@ function buildCompletedMatchPayload(spec) {
         ? `WICKET (${dismissalType})${d.review ? ' · DRS' : ''}`
         : extraType === 'wide'
           ? 'WIDE'
-          : runsOffBat === 6
-            ? 'SIX'
-            : runsOffBat === 4
-              ? 'FOUR'
-              : runsOffBat === 0
-                ? d.review
-                  ? d.review.outcome === 'successful'
-                    ? 'DRS NOT OUT (overturned)'
-                    : 'dot ball · DRS upheld'
-                  : 'dot ball'
-                : `${runsOffBat} ${runsOffBat === 1 ? 'run' : 'runs'}`;
+          : extraType === 'noball'
+            ? runsOffBat > 0
+              ? `NO BALL + ${runsOffBat}`
+              : 'NO BALL'
+            : runsOffBat === 6
+              ? 'SIX'
+              : runsOffBat === 4
+                ? 'FOUR'
+                : runsOffBat === 0
+                  ? d.review
+                    ? d.review.outcome === 'successful'
+                      ? 'DRS NOT OUT (overturned)'
+                      : 'dot ball · DRS upheld'
+                    : 'dot ball'
+                  : `${runsOffBat} ${runsOffBat === 1 ? 'run' : 'runs'}`;
 
       const ballDoc = {
         matchId: spec.id,
@@ -1298,25 +1474,61 @@ function buildCompletedMatchPayload(spec) {
 export async function seedCompletedMatches() {
   for (const spec of COMPLETED_MATCH_SPECS) {
     try {
-      const existing = await Match.findOne({ id: spec.id }).select('id').lean();
+      const { matchDoc, ballDocs } = buildCompletedMatchPayload(spec);
+      const expectedCount = ballDocs.length;
+      const existing = await Match.findOne({ id: spec.id }).lean();
+
       if (existing) {
-        const ballCount = await Ball.countDocuments({ matchId: spec.id });
-        if (ballCount === 0) {
-          const { ballDocs } = buildCompletedMatchPayload(spec);
-          await Ball.insertMany(ballDocs, { ordered: false });
+        const [existingBallCount, firstBall, latestBall] = await Promise.all([
+          Ball.countDocuments({ matchId: spec.id }),
+          Ball.findOne({ matchId: spec.id }).sort({ seq: 1 }).select('seq').lean(),
+          Ball.findOne({ matchId: spec.id }).sort({ seq: -1 }).select('seq').lean(),
+        ]);
+
+        const expectedInn1 = matchDoc.innings[0];
+        const expectedInn2 = matchDoc.innings[1];
+        const existingInn1 = existing.innings?.[0];
+        const existingInn2 = existing.innings?.[1];
+        const summaryMatches =
+          existing.lastSeq === expectedCount &&
+          existing.target === matchDoc.target &&
+          existing.result === matchDoc.result &&
+          existingInn1?.runs === expectedInn1.runs &&
+          existingInn1?.wickets === expectedInn1.wickets &&
+          existingInn1?.legalBalls === expectedInn1.legalBalls &&
+          existingInn2?.runs === expectedInn2.runs &&
+          existingInn2?.wickets === expectedInn2.wickets &&
+          existingInn2?.legalBalls === expectedInn2.legalBalls;
+
+        const isCompleteArchive =
+          existingBallCount === expectedCount &&
+          firstBall?.seq === 1 &&
+          latestBall?.seq === expectedCount &&
+          summaryMatches;
+
+        if (isCompleteArchive) {
+          continue;
         }
+
+        // Repair partial or legacy archives (e.g., old 14–19 ball mid-innings seeds)
+        await Ball.deleteMany({ matchId: spec.id });
+        await Ball.insertMany(ballDocs, { ordered: true });
+        await Match.replaceOne({ id: spec.id }, matchDoc, { upsert: true });
+        console.log(
+          `Repaired completed match archive ${spec.id} (${expectedCount} balls)`
+        );
         continue;
       }
 
-      const { matchDoc, ballDocs } = buildCompletedMatchPayload(spec);
       try {
         await Match.create(matchDoc);
       } catch (err) {
         if (err?.code !== 11000) throw err;
       }
       const ballCount = await Ball.countDocuments({ matchId: spec.id });
-      if (ballCount === 0) {
-        await Ball.insertMany(ballDocs, { ordered: false });
+      if (ballCount !== expectedCount) {
+        await Ball.deleteMany({ matchId: spec.id });
+        await Ball.insertMany(ballDocs, { ordered: true });
       }
     } catch (err) {
       console.error(`Failed to seed completed match ${spec.id}:`, err.message);
@@ -1397,10 +1609,10 @@ export async function bowlNextBall(
       return { reset: false, ball: null, match: computeMatchSummary(match) };
     }
 
-    // Brief innings break between innings 1 & 2 on auto ticks; admin /simulate starts immediately
+    // Brief innings break between innings 1 & 2 (~6s / 2 auto ticks); admin /simulate starts immediately
     if (match.status === 'innings_break') {
       const remaining = inningsBreakTicks.get(matchId) ?? 0;
-      if (fromTimer && remaining > 0) {
+      if (fromTimer && remaining > 1) {
         inningsBreakTicks.set(matchId, remaining - 1);
         return {
           reset: false,
@@ -1479,9 +1691,16 @@ export async function bowlNextBall(
     const now = new Date();
     match.lastBallAt = now;
 
-    // Evaluate DRS BEFORE mutating batter/bowler/innings totals so scorecard stays 100% consistent
+    // Evaluate DRS BEFORE mutating batter/bowler/innings totals so scorecard stays 100% consistent.
+    // Exclude run-outs so they are never rewritten into LBW/Caught-Behind appeals.
     let drsNote = '';
-    if (drsState.enabled && outcome.isWicket && drsState.battingRemaining > 0 && Math.random() < 0.35) {
+    if (
+      drsState.enabled &&
+      outcome.isWicket &&
+      outcome.dismissalType !== 'runout' &&
+      drsState.battingRemaining > 0 &&
+      Math.random() < 0.35
+    ) {
       const appealType = Math.random() < 0.5 ? 'lbw' : 'caught';
       const isSuccessful = Math.random() < 0.45;
       const beforeStatement =
@@ -1699,17 +1918,21 @@ export async function bowlNextBall(
           .sort({ seq: -1 })
           .select('seq')
           .lean();
-        if (latestBall && latestBall.seq >= match.lastSeq) {
-          await Match.updateOne(
-            { id: matchId, lastSeq: { $lt: latestBall.seq } },
-            { $set: { lastSeq: latestBall.seq } }
-          );
-          console.warn(
-            `Simulator reconciled lastSeq for ${matchId} to ${latestBall.seq} after E11000`
-          );
-        }
+        const reconciledBase = Math.max(match.lastSeq, latestBall?.seq ?? 0);
+        const nextSeq = reconciledBase + 1;
+        await Match.updateOne(
+          { id: matchId, lastSeq: { $lt: reconciledBase } },
+          { $set: { lastSeq: reconciledBase } }
+        );
+        match.lastSeq = nextSeq;
+        ballPayload.seq = nextSeq;
+        console.warn(
+          `Simulator reconciled lastSeq for ${matchId} to ${reconciledBase} after E11000; retrying once with seq ${nextSeq}`
+        );
+        ballDoc = await Ball.create(ballPayload);
+      } else {
+        throw err;
       }
-      throw err;
     }
 
     if (drsChanged) {
@@ -1752,31 +1975,35 @@ export async function bowlNextBall(
   });
 }
 
+function runMatchTick(matchId) {
+  if (inFlightMatches.has(matchId)) {
+    return Promise.resolve();
+  }
+  inFlightMatches.add(matchId);
+  return bowlNextBall(matchId, { fromTimer: true })
+    .catch((err) => {
+      console.error(`Simulator tick error (${matchId}):`, err.message);
+    })
+    .finally(() => {
+      inFlightMatches.delete(matchId);
+    });
+}
+
 export function startSimulator() {
   if (simulatorTimer) {
     return;
   }
 
-  simulatorTimer = setInterval(async () => {
-    if (tickInFlight) {
-      return;
-    }
-    tickInFlight = true;
-    try {
-      // Always tick the primary `demo` match; tick secondary matches only with active viewers
-      const activeIds = [
-        DEMO_MATCH_ID,
-        ...SECONDARY_MATCH_IDS.filter((id) => getRoomSize(id) > 0),
-      ];
-      for (const id of activeIds) {
-        try {
-          await bowlNextBall(id, { fromTimer: true });
-        } catch (err) {
-          console.error(`Simulator tick error (${id}):`, err.message);
-        }
-      }
-    } finally {
-      tickInFlight = false;
+  simulatorTimer = setInterval(() => {
+    // Give `demo` its own non-starvable execution path so slow secondary matches
+    // can never delay its <= 3s live delivery cadence
+    void runMatchTick(DEMO_MATCH_ID);
+
+    const activeSecondaryIds = SECONDARY_MATCH_IDS.filter(
+      (id) => getRoomSize(id) > 0
+    );
+    if (activeSecondaryIds.length > 0) {
+      void Promise.allSettled(activeSecondaryIds.map((id) => runMatchTick(id)));
     }
   }, TICK_INTERVAL_MS);
 }
