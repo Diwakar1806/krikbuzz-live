@@ -47,6 +47,19 @@ const DEFAULT_STARTER_PROMPTS: readonly string[] = [
   'Stadiums in Australia',
 ];
 
+const STADIUM_CAPTION_CYCLE = [
+  'kb-rect-sky',
+  'kb-rect-sun',
+  'kb-rect-peach',
+  'kb-rect-lavender',
+  'kb-rect-aqua',
+  'kb-rect-rose',
+  'kb-rect-lime',
+  'kb-rect-coral',
+  'kb-rect-periwinkle',
+  'kb-rect-orchid',
+] as const;
+
 function getInitials(text: string): string {
   const parts = text.trim().split(/[\s,]+/).filter(Boolean);
   if (parts.length === 0) return 'CS';
@@ -447,27 +460,27 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
       className="flex w-full flex-col gap-5 pb-8"
     >
       {/* Header, Search & 2-Mode Filter Controls */}
-      <div className="glass-card flex flex-col gap-4 rounded-2xl p-4 sm:p-5">
+      <div className="kb-rect-mint flex flex-col gap-4 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-neon-sky/25 to-neon-emerald/20 text-neon-emerald-bright ring-1 ring-neon-emerald/35">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/85 text-emerald-800 ring-1 ring-emerald-700/30 shadow-xs">
               <Globe2 className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="font-mono text-[10px] font-bold tracking-wider text-neon-sky-bright uppercase">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-emerald-900 uppercase">
                 Global Venues Guide
               </p>
-              <h1 className="font-display text-lg font-extrabold text-white sm:text-xl">
+              <h1 className="kb-font-grotesk text-lg font-extrabold text-slate-950 sm:text-xl">
                 Cricket Stadiums
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-medium text-slate-700">
                 Click any ground to search on Google in a new tab, or pin it to
                 Ask Stadiums AI
               </p>
             </div>
           </div>
 
-          <span className="rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 font-mono text-[11px] font-semibold text-slate-300 tabular-nums-strict">
+          <span className="kb-font-odi rounded-full border border-slate-900/15 bg-white/85 px-3 py-1 text-xs font-bold text-slate-800 tabular-nums-strict">
             Showing {filteredStadiums.length} of {stadiums.length} stadiums
           </span>
         </div>
@@ -475,7 +488,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
         {/* Search Input */}
         <div className="relative flex items-center">
           <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-neon-emerald-bright"
+            className="pointer-events-none absolute left-3.5 h-4 w-4 text-emerald-800"
             aria-hidden="true"
           />
           <input
@@ -484,14 +497,14 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search stadiums by name, city, or country..."
             aria-label="Search stadiums by name, city, or country"
-            className="h-11 w-full rounded-xl border border-stadium-border bg-stadium-deep/80 pr-10 pl-10 text-sm text-white placeholder-slate-400 transition-colors focus:border-neon-emerald-bright/60 focus:outline-none"
+            className="h-11 w-full rounded-xl border border-slate-900/20 bg-white pr-10 pl-10 text-sm text-slate-950 placeholder-slate-500 transition-colors focus:border-emerald-700 focus:outline-none"
           />
           {searchQuery.length > 0 && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear stadium search"
-              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
+              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -503,7 +516,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
           <div
             role="group"
             aria-label="Stadium filter mode"
-            className="inline-flex rounded-full border border-stadium-border bg-stadium-deep/75 p-1"
+            className="inline-flex rounded-full border border-slate-900/15 bg-white/75 p-1"
           >
             <button
               type="button"
@@ -511,8 +524,8 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               onClick={handleSelectAllMode}
               className={`min-h-[36px] rounded-full px-4 text-xs font-bold transition-colors ${
                 filterMode === 'all'
-                  ? 'bg-neon-emerald/20 text-white shadow-[0_0_16px_rgba(16,185,129,0.2)]'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-emerald-800 text-white'
+                  : 'text-slate-800 hover:text-slate-950'
               }`}
             >
               All
@@ -523,8 +536,8 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               onClick={handleSelectCountryMode}
               className={`min-h-[36px] rounded-full px-4 text-xs font-bold transition-colors ${
                 filterMode === 'country'
-                  ? 'bg-neon-sky/22 text-white shadow-[0_0_16px_rgba(14,165,233,0.2)]'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-blue-700 text-white'
+                  : 'text-slate-800 hover:text-slate-950'
               }`}
             >
               Select Country
@@ -539,10 +552,10 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                 setSelectedCountry(event.target.value);
                 setScopeAllStadiums(false);
               }}
-              className="h-[44px] min-w-[200px] rounded-xl border border-neon-sky/45 bg-stadium-deep/90 px-3.5 text-xs font-semibold text-white transition-colors focus:border-neon-emerald-bright/65 focus:outline-none"
+              className="h-[44px] min-w-[200px] rounded-xl border border-blue-700/40 bg-white px-3.5 text-xs font-bold text-slate-950 transition-colors focus:border-emerald-700 focus:outline-none"
             >
               {countries.map((country) => (
-                <option key={country} value={country} className="bg-slate-900">
+                <option key={country} value={country} className="bg-white text-slate-950">
                   {country} ({countryCounts.get(country) ?? 0})
                 </option>
               ))}
@@ -554,7 +567,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
         <div
           role="tablist"
           aria-label="Stadiums workspace view"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/75 p-1 lg:hidden"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-900/15 bg-white/65 p-1 lg:hidden"
         >
           <button
             type="button"
@@ -563,8 +576,8 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             onClick={() => setMobilePanel('grid')}
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'grid'
-                ? 'bg-neon-emerald/22 text-white'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-emerald-800 text-white'
+                : 'text-slate-800 hover:text-slate-950'
             }`}
           >
             <Globe2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -577,8 +590,8 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             onClick={() => setMobilePanel('chat')}
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'chat'
-                ? 'bg-neon-violet/25 text-white'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-teal-800 text-white'
+                : 'text-slate-800 hover:text-slate-950'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -613,16 +626,16 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
           ) : stadiumsQuery.isError && !stadiumsQuery.data ? (
             <div
               role="alert"
-              className="glass-card flex flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
+              className="kb-rect-rose flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center"
             >
               <AlertCircle
-                className="mb-2.5 h-7 w-7 text-neon-crimson"
+                className="mb-2.5 h-7 w-7 text-rose-700"
                 aria-hidden="true"
               />
-              <h2 className="font-display text-base font-bold text-white">
+              <h2 className="kb-font-grotesk text-base font-bold text-slate-950">
                 Could not load cricket stadiums
               </h2>
-              <p className="mt-1 max-w-sm text-xs text-rose-100/85">
+              <p className="mt-1 max-w-sm text-xs font-medium text-rose-900">
                 {stadiumsQuery.error instanceof Error
                   ? stadiumsQuery.error.message
                   : 'Please check your connection and try again.'}
@@ -630,19 +643,19 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               <button
                 type="button"
                 onClick={() => void stadiumsQuery.refetch()}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-neon-crimson/25 px-4 text-xs font-semibold text-white transition-colors hover:bg-neon-crimson/35"
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-rose-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-800"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Retry
               </button>
             </div>
           ) : filteredStadiums.length === 0 ? (
-            <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
+            <div className="kb-rect-ivory flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
               <Search
-                className="mb-2.5 h-6 w-6 text-slate-500"
+                className="mb-2.5 h-6 w-6 text-slate-600"
                 aria-hidden="true"
               />
-              <p className="text-sm font-semibold text-slate-200">
+              <p className="text-sm font-bold text-slate-900">
                 No stadiums match your search
               </p>
               <button
@@ -651,26 +664,28 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                   setSearchQuery('');
                   handleSelectAllMode();
                 }}
-                className="mt-3 rounded-xl border border-neon-sky/40 bg-neon-sky/15 px-3.5 py-2 text-xs font-semibold text-neon-sky-bright hover:bg-neon-sky/25"
+                className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
               >
                 Reset filters
               </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {filteredStadiums.map((stadium) => {
+              {filteredStadiums.map((stadium, idx) => {
                 const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(
                   `${stadium.name} ${stadium.city} cricket stadium`
                 )}`;
                 const isPinned = focusedStadium?.id === stadium.id;
+                const captionRect =
+                  STADIUM_CAPTION_CYCLE[idx % STADIUM_CAPTION_CYCLE.length];
 
                 return (
                   <div
                     key={stadium.id}
-                    className={`glass-card group relative flex flex-col overflow-hidden rounded-2xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_38px_rgba(2,6,23,0.65)] ${
+                    className={`kb-stadium-glint group relative flex flex-col overflow-hidden rounded-2xl border transition-all duration-200 ${
                       isPinned
-                        ? 'border-neon-violet-bright/70 shadow-[0_0_24px_rgba(139,92,246,0.22)]'
-                        : 'hover:border-neon-emerald-bright/55'
+                        ? 'border-violet-400 ring-2 ring-violet-500/70'
+                        : 'border-white/15'
                     }`}
                   >
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-stadium-deep">
@@ -680,11 +695,11 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                         className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-stadium-deep/85 to-transparent"
                       />
 
-                      <span className="pointer-events-none absolute top-2.5 left-2.5 rounded-full border border-white/15 bg-stadium-deep/75 px-2.5 py-0.5 text-[10px] font-bold text-slate-100 backdrop-blur-sm">
+                      <span className="kb-font-odi pointer-events-none absolute top-2.5 left-2.5 rounded-full border border-slate-900/20 bg-white/92 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-slate-950 shadow-xs">
                         {stadium.country}
                       </span>
 
-                      <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-neon-sky/45 bg-stadium-deep/80 px-2 py-0.5 text-[10px] font-semibold text-neon-sky-bright opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                      <span className="pointer-events-none absolute top-2.5 right-2.5 inline-flex items-center gap-1 rounded-full border border-sky-400/60 bg-slate-950/85 px-2 py-0.5 text-[10px] font-semibold text-sky-200 opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
                         <span>Google</span>
                         <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
                       </span>
@@ -700,8 +715,8 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                         aria-label={`Ask AI about ${stadium.name}`}
                         className={`absolute right-2.5 bottom-2.5 z-20 inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[10px] font-bold backdrop-blur-md transition-colors ${
                           isPinned
-                            ? 'border-neon-violet-bright/80 bg-neon-violet/85 text-white'
-                            : 'border-white/20 bg-stadium-deep/82 text-violet-100 hover:border-neon-violet-bright/70 hover:bg-neon-violet/65 hover:text-white'
+                            ? 'border-violet-300 bg-violet-700 text-white'
+                            : 'border-white/25 bg-slate-950/85 text-violet-100 hover:border-violet-400 hover:bg-violet-700 hover:text-white'
                         }`}
                       >
                         <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
@@ -713,24 +728,24 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                       href={googleUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex flex-1 flex-col justify-between gap-1.5 p-3.5 after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neon-sky-bright"
+                      className={`${captionRect} flex flex-1 flex-col justify-between gap-1.5 border-t-0 p-3.5 after:absolute after:inset-0 after:z-10 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-700`}
                     >
-                      <h2 className="line-clamp-2 font-display text-sm font-bold leading-snug text-white transition-colors group-hover:text-neon-emerald-bright">
+                      <h2 className="kb-font-grotesk line-clamp-2 text-sm font-bold leading-snug text-slate-950 transition-colors group-hover:text-blue-900">
                         {stadium.name}
                       </h2>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-700">
                         <span className="inline-flex min-w-0 items-center gap-1 truncate">
                           <MapPin
-                            className="h-3 w-3 shrink-0 text-neon-sky-bright"
+                            className="h-3 w-3 shrink-0 text-blue-800"
                             aria-hidden="true"
                           />
                           <span className="truncate">
                             {stadium.city}, {stadium.country}
                           </span>
                         </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] font-semibold text-slate-300 tabular-nums-strict">
+                        <span className="kb-font-odi inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-950 tabular-nums-strict">
                           <Users
-                            className="h-3 w-3 text-neon-emerald-bright"
+                            className="h-3 w-3 text-emerald-800"
                             aria-hidden="true"
                           />
                           {stadium.capacity}
@@ -747,22 +762,22 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
         {/* Right Column: Sticky Ask Stadiums AI Chatbot */}
         <aside
           aria-label="Ask Stadiums AI assistant"
-          className={`glass-card flex h-[540px] flex-col overflow-hidden rounded-2xl border border-neon-violet/35 lg:sticky lg:top-20 lg:col-span-5 lg:h-[calc(100vh-6rem)] xl:col-span-4 ${
+          className={`kb-rect-aqua flex h-[540px] flex-col overflow-hidden rounded-2xl lg:sticky lg:top-20 lg:col-span-5 lg:h-[calc(100vh-6rem)] xl:col-span-4 ${
             mobilePanel === 'grid' ? 'hidden lg:flex' : 'flex'
           }`}
         >
           {/* Header & Scope Toggle */}
-          <div className="flex flex-col gap-2.5 border-b border-stadium-border/80 bg-stadium-deep/80 p-3.5 sm:p-4">
+          <div className="flex flex-col gap-2.5 border-b border-slate-900/15 bg-white/60 p-3.5 sm:p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neon-violet/22 text-neon-violet-bright">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-teal-800 text-white shadow-xs">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-display text-sm font-bold text-white">
+                  <h2 className="kb-font-grotesk text-sm font-bold text-slate-950">
                     Ask Stadiums AI
                   </h2>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] font-medium text-slate-700">
                     Capacities, pitches, history &amp; records
                   </p>
                 </div>
@@ -772,7 +787,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  className="rounded-lg border border-stadium-border bg-stadium-card px-2 py-1 text-[10px] font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+                  className="rounded-lg border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Clear
                 </button>
@@ -783,12 +798,12 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               <span
                 className={`inline-flex max-w-full items-center gap-1 truncate rounded-full border px-2.5 py-1 text-[10px] font-bold ${
                   !scopeAllStadiums && focusedStadium
-                    ? 'border-neon-violet/55 bg-neon-violet/20 text-violet-100'
+                    ? 'border-violet-700/40 bg-violet-100 text-violet-950'
                     : !scopeAllStadiums &&
                         filterMode === 'country' &&
                         selectedCountry
-                      ? 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright'
-                      : 'border-neon-sky/40 bg-neon-sky/12 text-neon-sky-bright'
+                      ? 'border-emerald-700/40 bg-emerald-100 text-emerald-950'
+                      : 'border-blue-700/35 bg-sky-100 text-blue-950'
                 }`}
               >
                 <span className="truncate">{activeScopeLabel}</span>
@@ -799,7 +814,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                   type="button"
                   onClick={() => setFocusedStadium(null)}
                   aria-label="Unpin stadium"
-                  className="rounded-full border border-stadium-border bg-stadium-card px-2 py-1 text-[10px] font-semibold text-slate-300 transition-colors hover:border-neon-crimson/55 hover:text-white"
+                  className="rounded-full border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Unpin
                 </button>
@@ -809,7 +824,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                 <button
                   type="button"
                   onClick={() => setScopeAllStadiums((prev) => !prev)}
-                  className="rounded-full border border-stadium-border bg-stadium-card px-2.5 py-1 text-[10px] font-semibold text-slate-300 transition-colors hover:border-neon-sky/55 hover:text-white"
+                  className="rounded-full border border-slate-900/15 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-blue-700 hover:text-blue-900"
                 >
                   {scopeAllStadiums ? 'Use Active Scope' : 'All Stadiums'}
                 </button>
@@ -829,13 +844,13 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               <div className="flex flex-1 flex-col justify-center gap-4">
                 <div className="text-center">
                   <Sparkles
-                    className="mx-auto mb-2 h-6 w-6 text-neon-violet-bright"
+                    className="mx-auto mb-2 h-6 w-6 text-teal-800"
                     aria-hidden="true"
                   />
-                  <p className="font-display text-sm font-bold text-white">
+                  <p className="kb-font-grotesk text-sm font-bold text-slate-950">
                     Explore any cricket ground
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs font-medium text-slate-700">
                     Ask about pitch behavior, seating capacity, home teams, or
                     iconic venue history.
                   </p>
@@ -848,11 +863,11 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                       type="button"
                       disabled={askMutation.isPending}
                       onClick={() => submitQuestion(prompt)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-stadium-border/80 bg-stadium-deep/65 px-3 py-2.5 text-left text-xs font-medium text-slate-200 transition-colors hover:border-neon-violet/55 hover:bg-neon-violet/12 hover:text-white disabled:opacity-60"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2.5 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-teal-700 hover:bg-white disabled:opacity-60"
                     >
                       <span>{prompt}</span>
                       <ArrowRight
-                        className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright"
+                        className="h-3.5 w-3.5 shrink-0 text-teal-800"
                         aria-hidden="true"
                       />
                     </button>
@@ -862,15 +877,15 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className="flex flex-col gap-2">
-                  <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm border border-neon-sky/35 bg-neon-sky/16 px-3.5 py-2 text-xs font-medium text-white">
+                  <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm border border-sky-600/45 bg-sky-100 px-3.5 py-2 text-xs font-semibold text-slate-950">
                     {msg.question}
                   </div>
 
                   {msg.pending ? (
-                    <div className="self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/75 px-3.5 py-2.5 text-xs text-slate-300">
+                    <div className="self-start rounded-2xl rounded-bl-sm border border-slate-900/15 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-slate-800">
                       <span className="inline-flex items-center gap-1.5">
                         <span
-                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-violet-bright"
+                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-700"
                           aria-hidden="true"
                         />
                         <span>Checking stadium guide...</span>
@@ -879,24 +894,24 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                   ) : msg.error ? (
                     <div
                       role="alert"
-                      className="max-w-[95%] self-start rounded-2xl rounded-bl-sm border border-neon-crimson/40 bg-neon-crimson/12 px-3.5 py-2.5 text-xs text-rose-100"
+                      className="max-w-[95%] self-start rounded-2xl rounded-bl-sm border border-rose-700/45 bg-rose-100 px-3.5 py-2.5 text-xs font-semibold text-rose-950"
                     >
                       {msg.error}
                     </div>
                   ) : (
-                    <div className="max-w-[96%] self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/80 p-3 text-xs leading-relaxed text-slate-100">
+                    <div className="max-w-[96%] self-start rounded-2xl rounded-bl-sm border border-slate-900/15 bg-white/95 p-3 text-xs leading-relaxed font-medium text-slate-900 shadow-xs">
                       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
                             msg.source === 'groq'
-                              ? 'border-neon-violet/50 bg-neon-violet/20 text-neon-violet-bright'
-                              : 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright'
+                              ? 'border-violet-700/40 bg-violet-100 text-violet-950'
+                              : 'border-emerald-700/40 bg-emerald-100 text-emerald-950'
                           }`}
                         >
                           {msg.source === 'groq' ? 'Groq AI' : 'Instant Guide'}
                         </span>
                         {msg.matchedStadiumName && (
-                          <span className="truncate rounded-full border border-stadium-border bg-stadium-card px-2 py-0.5 text-[9px] font-semibold text-slate-300">
+                          <span className="truncate rounded-full border border-slate-900/15 bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-800">
                             {msg.matchedStadiumName}
                           </span>
                         )}
@@ -912,7 +927,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
           {/* Input Bar */}
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center gap-2 border-t border-stadium-border/80 bg-stadium-deep/85 p-3"
+            className="flex items-center gap-2 border-t border-slate-900/15 bg-white/65 p-3"
           >
             <input
               type="text"
@@ -922,13 +937,13 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask about any stadium, pitch, or capacity..."
               aria-label="Ask about any stadium, pitch, or capacity"
-              className="h-10 min-w-0 flex-1 rounded-xl border border-stadium-border bg-stadium-card px-3 text-xs text-white placeholder-slate-400 transition-colors focus:border-neon-violet-bright/65 focus:outline-none disabled:opacity-60"
+              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-900/20 bg-white px-3 text-xs text-slate-950 placeholder-slate-500 transition-colors focus:border-teal-700 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={askMutation.isPending || draft.trim().length < 2}
               aria-label="Send stadium question"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:opacity-45"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm transition-colors hover:bg-teal-800 disabled:opacity-45"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>

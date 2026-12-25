@@ -13,9 +13,7 @@ import {
 } from '../../data/cricketHubData';
 import type { BallType, MatchCategory } from '../../types/cricket';
 import { LeaguePointsModal } from '../matches/LeaguePointsModal';
-import { AuroraBackdrop } from '../ui/AuroraBackdrop';
 import { CricketBallBadge } from '../ui/CricketBallBadge';
-import { ShinyText } from '../ui/ShinyText';
 
 type GenderFilter = 'all' | MatchCategory;
 
@@ -31,20 +29,29 @@ const BALL_META: Record<
 > = {
   white: {
     label: 'White Ball',
-    badgeClass: 'border-slate-300/35 bg-white/10 text-slate-100',
-    hoverBorderClass: 'hover:border-neon-sky-bright/55',
+    badgeClass: 'border-slate-900/20 bg-white/85 text-slate-900',
+    hoverBorderClass: 'hover:border-sky-600',
   },
   red: {
     label: 'Red Ball',
-    badgeClass: 'border-red-400/40 bg-red-500/15 text-red-200',
-    hoverBorderClass: 'hover:border-red-400/60',
+    badgeClass: 'border-red-700/40 bg-red-100 text-red-900',
+    hoverBorderClass: 'hover:border-red-600',
   },
   pink: {
     label: 'Pink Ball',
-    badgeClass: 'border-pink-400/45 bg-pink-500/15 text-pink-200',
-    hoverBorderClass: 'hover:border-pink-400/65',
+    badgeClass: 'border-pink-700/40 bg-pink-100 text-pink-900',
+    hoverBorderClass: 'hover:border-pink-600',
   },
 };
+
+const SERIES_RECT_CYCLE = [
+  'kb-rect-ivory',
+  'kb-rect-sun',
+  'kb-rect-rose',
+  'kb-rect-lavender',
+  'kb-rect-mint',
+  'kb-rect-sky',
+] as const;
 
 const TEAM_COLOR: Record<string, string> = {
   MM: 'from-neon-sky to-blue-600',
@@ -97,22 +104,24 @@ export function SeriesPage() {
   );
 
   return (
-    <section aria-label="Series and leagues" className="flex flex-col gap-5">
+    <section
+      aria-label="Series and leagues"
+      className="kb-font-jakarta flex flex-col gap-5"
+    >
       {/* Header */}
-      <div className="glass-card relative overflow-hidden rounded-2xl p-5 sm:p-6">
-        <AuroraBackdrop intensity="subtle" />
+      <div className="kb-rect-ivory kb-heritage-fade relative overflow-hidden rounded-2xl p-5 sm:p-6">
         <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-700/35 bg-amber-100 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-950 uppercase">
             <Layers
-              className="h-3 w-3 text-neon-gold"
+              className="h-3 w-3 text-amber-800"
               aria-hidden="true"
             />
-            <ShinyText text="SERIES & LEAGUES" tone="gold" />
+            <span>SERIES &amp; LEAGUES</span>
           </span>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          <h1 className="kb-font-test mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
             Ongoing Series &amp; Points Tables
           </h1>
-          <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+          <p className="mt-1 text-xs font-medium text-slate-700 sm:text-sm">
             Inspect active Men&apos;s and Women&apos;s leagues, click any card to
             open its full points table, and track upcoming bilateral fixtures.
           </p>
@@ -152,28 +161,30 @@ export function SeriesPage() {
 
       {/* Ongoing Leagues Stack */}
       <div className="flex max-w-4xl flex-col gap-3.5">
-        <h2 className="font-display text-sm font-bold tracking-wider text-slate-300 uppercase">
+        <h2 className="kb-font-test text-sm font-bold tracking-wider text-slate-200 uppercase">
           Ongoing Leagues ({filteredLeagues.length})
         </h2>
 
-        {filteredLeagues.map((league) => {
+        {filteredLeagues.map((league, idx) => {
           const ballMeta = BALL_META[league.ballType];
           const leaders = league.standings.slice(0, 2);
+          const rectClass = SERIES_RECT_CYCLE[idx % SERIES_RECT_CYCLE.length];
 
           return (
             <button
               key={league.id}
               type="button"
               onClick={() => setActiveLeague(league)}
-              className={`glass-card group flex w-full flex-col gap-3.5 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:bg-stadium-elevated/70 sm:p-5 ${ballMeta.hoverBorderClass}`}
+              style={{ animationDelay: `${Math.min(idx, 8) * 60}ms` }}
+              className={`${rectClass} kb-heritage-fade group flex w-full flex-col gap-3.5 rounded-2xl p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_rgba(2,6,23,0.48)] sm:p-5 ${ballMeta.hoverBorderClass}`}
             >
               <div className="flex w-full items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                       league.category === 'women'
-                        ? 'border-pink-400/45 bg-pink-500/15 text-pink-200'
-                        : 'border-neon-sky/40 bg-neon-sky/12 text-neon-sky-bright'
+                        ? 'border-pink-700/35 bg-pink-100 text-pink-950'
+                        : 'border-blue-700/35 bg-blue-100 text-blue-950'
                     }`}
                   >
                     {league.category === 'women' ? "Women's" : "Men's"}
@@ -185,20 +196,28 @@ export function SeriesPage() {
                   </span>
                 </div>
 
-                <CricketBallBadge
-                  size="sm"
-                  variant={league.ballType}
-                  spinning={false}
-                  title={`${league.format} · ${ballMeta.label}`}
-                />
+                <span
+                  className={
+                    league.ballType === 'white'
+                      ? 'kb-ball-contrast-halo shrink-0'
+                      : 'shrink-0'
+                  }
+                >
+                  <CricketBallBadge
+                    size="sm"
+                    variant={league.ballType}
+                    spinning={false}
+                    title={`${league.format} · ${ballMeta.label}`}
+                  />
+                </span>
               </div>
 
               <div className="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0 md:max-w-[44%]">
-                  <h3 className="font-display text-base font-bold text-white sm:text-lg">
+                  <h3 className="kb-font-test text-base font-bold text-slate-950 sm:text-lg">
                     {league.name}
                   </h3>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-700">
                     {league.season} · {league.stage}
                   </p>
                 </div>
@@ -207,10 +226,10 @@ export function SeriesPage() {
                   {leaders.map((leader) => (
                     <div
                       key={leader.shortName}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/80 px-3 py-2 text-xs"
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-mono text-[10px] font-bold text-neon-emerald-bright">
+                        <span className="font-mono text-[10px] font-extrabold text-emerald-800">
                           #{leader.pos}
                         </span>
                         <span
@@ -218,25 +237,25 @@ export function SeriesPage() {
                         >
                           {leader.shortName}
                         </span>
-                        <span className="truncate font-semibold text-slate-100">
+                        <span className="truncate font-semibold text-slate-950">
                           {leader.team}
                         </span>
                       </div>
                       <span className="shrink-0 font-mono text-[11px] tabular-nums-strict">
-                        <strong className="text-neon-emerald-bright">
+                        <strong className="text-emerald-800">
                           {leader.points}
                         </strong>{' '}
-                        <span className="text-slate-400">pts</span>
+                        <span className="font-medium text-slate-600">pts</span>
                       </span>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="flex w-full items-center justify-between gap-3 border-t border-stadium-border/70 pt-3">
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="flex w-full items-center justify-between gap-3 border-t border-slate-900/15 pt-3">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
                   <Trophy
-                    className="h-3.5 w-3.5 text-neon-gold"
+                    className="h-3.5 w-3.5 text-amber-800"
                     aria-hidden="true"
                   />
                   <span>
@@ -244,7 +263,7 @@ export function SeriesPage() {
                     teams
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-neon-emerald-bright transition-transform group-hover:translate-x-0.5">
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-900 transition-transform group-hover:translate-x-0.5">
                   <span>View Points Table</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
@@ -256,28 +275,31 @@ export function SeriesPage() {
 
       {/* Upcoming Series Fixtures Stack */}
       <div className="mt-2 flex max-w-4xl flex-col gap-3.5">
-        <h2 className="font-display text-sm font-bold tracking-wider text-slate-300 uppercase">
+        <h2 className="kb-font-test text-sm font-bold tracking-wider text-slate-200 uppercase">
           Upcoming Series Fixtures ({filteredUpcoming.length})
         </h2>
 
-        {filteredUpcoming.map((fixture) => {
+        {filteredUpcoming.map((fixture, idx) => {
           const ballMeta = BALL_META[fixture.ballType];
+          const rectClass =
+            SERIES_RECT_CYCLE[(idx + 2) % SERIES_RECT_CYCLE.length];
           return (
             <article
               key={fixture.id}
-              className="glass-card flex flex-col gap-3 rounded-2xl p-4 sm:p-5"
+              style={{ animationDelay: `${Math.min(idx, 8) * 60}ms` }}
+              className={`${rectClass} kb-heritage-fade flex flex-col gap-3 rounded-2xl p-4 sm:p-5`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full border border-neon-sky/40 bg-neon-sky/14 px-2.5 py-0.5 font-mono text-[10px] font-bold text-neon-sky-bright">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-blue-700/35 bg-white/85 px-2.5 py-0.5 font-mono text-[10px] font-bold text-blue-950">
                     <CalendarClock className="h-3 w-3" aria-hidden="true" />
                     {fixture.countdownBadge}
                   </span>
                   <span
                     className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                       fixture.category === 'women'
-                        ? 'border-pink-400/45 bg-pink-500/15 text-pink-200'
-                        : 'border-neon-sky/40 bg-neon-sky/12 text-neon-sky-bright'
+                        ? 'border-pink-700/35 bg-pink-100 text-pink-950'
+                        : 'border-blue-700/35 bg-blue-100 text-blue-950'
                     }`}
                   >
                     {fixture.category === 'women' ? "Women's" : "Men's"}
@@ -288,21 +310,21 @@ export function SeriesPage() {
                     {fixture.format} · {ballMeta.label}
                   </span>
                 </div>
-                <span className="text-[11px] font-medium text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-700">
                   {fixture.series}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-display text-base font-bold text-white">
+                <h3 className="kb-font-test text-base font-bold text-slate-950">
                   {fixture.title}
                 </h3>
-                <div className="flex items-center gap-2 text-xs text-slate-300">
-                  <span className="font-semibold">{fixture.startLabel}</span>
+                <div className="flex items-center gap-2 text-xs text-slate-900">
+                  <span className="font-bold">{fixture.startLabel}</span>
                 </div>
               </div>
 
-              <p className="flex items-center gap-1 text-[11px] text-slate-400">
+              <p className="flex items-center gap-1 text-[11px] font-medium text-slate-700">
                 <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{fixture.venue}</span>
               </p>

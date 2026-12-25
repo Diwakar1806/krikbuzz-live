@@ -12,15 +12,15 @@ interface LeaguePointsModalProps {
 const BALL_LABEL: Record<BallType, { label: string; badgeClass: string }> = {
   white: {
     label: 'White Ball',
-    badgeClass: 'border-slate-300/35 bg-white/10 text-slate-100',
+    badgeClass: 'border-slate-900/20 bg-white/90 text-slate-900',
   },
   red: {
     label: 'Red Ball',
-    badgeClass: 'border-red-400/40 bg-red-500/15 text-red-200',
+    badgeClass: 'border-red-700/40 bg-red-100 text-red-900',
   },
   pink: {
     label: 'Pink Ball',
-    badgeClass: 'border-pink-400/45 bg-pink-500/15 text-pink-200',
+    badgeClass: 'border-pink-700/40 bg-pink-100 text-pink-900',
   },
 };
 
@@ -49,9 +49,9 @@ const TEAM_GRADIENT: Record<string, string> = {
 };
 
 const FORM_STYLE: Record<FormResult, string> = {
-  W: 'border-neon-emerald/50 bg-neon-emerald/18 text-neon-emerald-bright',
-  L: 'border-neon-crimson/45 bg-neon-crimson/15 text-rose-300',
-  NR: 'border-slate-500/45 bg-slate-700/40 text-slate-300',
+  W: 'border-emerald-800/50 bg-emerald-700 text-white',
+  L: 'border-rose-800/50 bg-rose-700 text-white',
+  NR: 'border-slate-500 bg-slate-200 text-slate-800',
 };
 
 export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
@@ -84,8 +84,8 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
   const categoryLabel = league.category === 'women' ? "Women's" : "Men's";
   const categoryClass =
     league.category === 'women'
-      ? 'border-pink-400/45 bg-pink-500/15 text-pink-200'
-      : 'border-neon-sky/45 bg-neon-sky/15 text-neon-sky-bright';
+      ? 'border-pink-700/40 bg-pink-100 text-pink-950'
+      : 'border-blue-700/40 bg-blue-100 text-blue-950';
 
   return (
     <div
@@ -102,16 +102,24 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
         className="absolute inset-0 cursor-default bg-transparent"
       />
 
-      <div className="glass-card relative flex max-h-[90svh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-stadium-border shadow-[0_24px_80px_rgba(2,6,23,0.85)]">
+      <div className="kb-rect-ivory relative flex max-h-[90svh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl shadow-[0_24px_80px_rgba(2,6,23,0.85)]">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-stadium-border/80 bg-stadium-deep/55 px-4 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-900/15 bg-white/60 px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <div className="hidden shrink-0 sm:block">
-              <CricketBallBadge
-                size="sm"
-                variant={league.ballType}
-                title={`${league.format} · ${ballMeta.label}`}
-              />
+              <span
+                className={
+                  league.ballType === 'white'
+                    ? 'kb-ball-contrast-halo'
+                    : 'inline-flex'
+                }
+              >
+                <CricketBallBadge
+                  size="sm"
+                  variant={league.ballType}
+                  title={`${league.format} · ${ballMeta.label}`}
+                />
+              </span>
             </div>
 
             <div className="min-w-0">
@@ -129,7 +137,7 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
                   <span>{ballMeta.label}</span>
                 </span>
                 {league.drsReviewsPerInnings > 0 && (
-                  <span className="rounded-full border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                  <span className="rounded-full border border-emerald-700/45 bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-950">
                     DRS · {league.drsReviewsPerInnings}/inn
                   </span>
                 )}
@@ -137,11 +145,11 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
 
               <h2
                 id={titleId}
-                className="mt-1.5 font-display text-lg font-bold tracking-tight text-white sm:text-xl"
+                className="mt-1.5 font-display text-lg font-bold tracking-tight text-slate-950 sm:text-xl"
               >
                 {league.name}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs font-medium text-slate-700">
                 {league.season} · {league.stage}
               </p>
             </div>
@@ -152,7 +160,7 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close points table"
-            className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-stadium-border bg-stadium-card/85 text-slate-200 transition-colors hover:border-neon-crimson/55 hover:bg-neon-crimson/15 hover:text-white"
+            className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-slate-900/20 bg-white text-slate-800 transition-colors hover:border-rose-600 hover:bg-rose-50 hover:text-rose-800"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -160,24 +168,24 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
 
         {/* Scrollable Points Table */}
         <div className="overflow-y-auto px-4 py-4 sm:px-6">
-          <div className="overflow-x-auto rounded-xl border border-stadium-border/80 bg-stadium-deep/45">
+          <div className="overflow-x-auto rounded-xl border border-slate-900/15 bg-white/85">
             <table className="w-full min-w-[620px] border-collapse text-left text-xs">
               <thead>
-                <tr className="border-b border-stadium-border/80 bg-stadium-card/75 font-mono text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                <tr className="border-b border-slate-900/15 bg-amber-100/85 font-mono text-[10px] font-bold tracking-wider text-slate-800 uppercase">
                   <th className="py-3 pr-2 pl-4 text-center">#</th>
                   <th className="px-3 py-3">Team</th>
                   <th className="px-2 py-3 text-center">M</th>
                   <th className="px-2 py-3 text-center">W</th>
                   <th className="px-2 py-3 text-center">L</th>
                   <th className="px-2 py-3 text-center">NR</th>
-                  <th className="px-3 py-3 text-center text-neon-emerald-bright">
+                  <th className="px-3 py-3 text-center text-emerald-900">
                     Pts
                   </th>
                   <th className="px-3 py-3 text-right">NRR</th>
                   <th className="py-3 pr-4 pl-3 text-right">Last 5</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stadium-border/50">
+              <tbody className="divide-y divide-slate-900/10">
                 {league.standings.map((row) => {
                   const qualified = row.pos <= league.qualifyTop;
                   const gradient =
@@ -188,19 +196,19 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
                   return (
                     <tr
                       key={row.shortName}
-                      className={`transition-colors hover:bg-stadium-elevated/45 ${
-                        qualified ? 'bg-neon-emerald/[0.04]' : ''
+                      className={`transition-colors hover:bg-emerald-100/70 ${
+                        qualified ? 'bg-emerald-50/90' : 'bg-white'
                       }`}
                     >
                       <td
                         className={`relative py-3 pr-2 pl-4 text-center font-mono font-bold tabular-nums-strict ${
-                          qualified ? 'text-neon-emerald-bright' : 'text-slate-400'
+                          qualified ? 'text-emerald-900' : 'text-slate-600'
                         }`}
                       >
                         {qualified && (
                           <span
                             aria-hidden="true"
-                            className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r bg-neon-emerald-bright"
+                            className="absolute top-1.5 bottom-1.5 left-0 w-1 rounded-r bg-emerald-700"
                           />
                         )}
                         {row.pos}
@@ -212,29 +220,29 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
                           >
                             {row.shortName}
                           </span>
-                          <span className="truncate font-semibold text-white">
+                          <span className="truncate font-bold text-slate-950">
                             {row.team}
                           </span>
                         </div>
                       </td>
-                      <td className="px-2 py-3 text-center font-mono text-slate-300 tabular-nums-strict">
+                      <td className="px-2 py-3 text-center font-mono text-slate-700 tabular-nums-strict">
                         {row.played}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono text-slate-200 tabular-nums-strict">
+                      <td className="px-2 py-3 text-center font-mono font-semibold text-slate-900 tabular-nums-strict">
                         {row.won}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono text-slate-300 tabular-nums-strict">
+                      <td className="px-2 py-3 text-center font-mono text-slate-700 tabular-nums-strict">
                         {row.lost}
                       </td>
-                      <td className="px-2 py-3 text-center font-mono text-slate-400 tabular-nums-strict">
+                      <td className="px-2 py-3 text-center font-mono text-slate-600 tabular-nums-strict">
                         {row.nr}
                       </td>
-                      <td className="px-3 py-3 text-center font-mono text-sm font-bold text-neon-emerald-bright tabular-nums-strict">
+                      <td className="px-3 py-3 text-center font-mono text-sm font-extrabold text-emerald-800 tabular-nums-strict">
                         {row.points}
                       </td>
                       <td
-                        className={`px-3 py-3 text-right font-mono tabular-nums-strict ${
-                          isPositiveNrr ? 'text-emerald-300' : 'text-rose-300'
+                        className={`px-3 py-3 text-right font-mono font-semibold tabular-nums-strict ${
+                          isPositiveNrr ? 'text-emerald-800' : 'text-rose-700'
                         }`}
                       >
                         {row.nrr}
@@ -260,31 +268,31 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
         </div>
 
         {/* Footer Legend & Mobile Close Button */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stadium-border/80 bg-stadium-deep/55 px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-300">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-900/15 bg-white/60 px-4 py-3 sm:px-6">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-800">
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="h-2.5 w-1.5 rounded-sm bg-neon-emerald-bright"
+                className="h-2.5 w-1.5 rounded-sm bg-emerald-700"
                 aria-hidden="true"
               />
               <Trophy
-                className="h-3.5 w-3.5 text-neon-gold"
+                className="h-3.5 w-3.5 text-amber-700"
                 aria-hidden="true"
               />
               <span>
-                Top <strong className="text-white">{league.qualifyTop}</strong>{' '}
+                Top <strong className="text-slate-950">{league.qualifyTop}</strong>{' '}
                 qualify for playoffs
               </span>
             </span>
             {league.pointsNote && (
-              <span className="text-slate-400">· {league.pointsNote}</span>
+              <span className="text-slate-700">· {league.pointsNote}</span>
             )}
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-stadium-border bg-stadium-card px-4 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
+            className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
           >
             Close
           </button>

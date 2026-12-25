@@ -5,8 +5,6 @@ import {
   type StatCategory,
 } from '../../data/cricketDirectoryData';
 import type { MatchCategory } from '../../types/cricket';
-import { AuroraBackdrop } from '../ui/AuroraBackdrop';
-import { ShinyText } from '../ui/ShinyText';
 
 type GenderFilter = 'all' | MatchCategory;
 
@@ -28,35 +26,35 @@ const STAT_TABS: readonly {
     label: 'Most Runs',
     metricHeader: 'Runs',
     secondaryHeader: 'Average',
-    accentClass: 'text-neon-emerald-bright',
+    accentClass: 'text-emerald-800',
   },
   {
     id: 'wickets',
     label: 'Most Wickets',
     metricHeader: 'Wickets',
     secondaryHeader: 'Best',
-    accentClass: 'text-neon-sky-bright',
+    accentClass: 'text-emerald-800',
   },
   {
     id: 'strikeRate',
     label: 'Highest Strike Rate',
     metricHeader: 'Strike Rate',
     secondaryHeader: 'Runs',
-    accentClass: 'text-neon-gold',
+    accentClass: 'text-emerald-800',
   },
   {
     id: 'economy',
     label: 'Best Economy',
     metricHeader: 'Economy',
     secondaryHeader: 'Wickets',
-    accentClass: 'text-neon-emerald-bright',
+    accentClass: 'text-emerald-800',
   },
   {
     id: 'sixes',
     label: 'Most Sixes',
     metricHeader: 'Sixes',
     secondaryHeader: 'Fours',
-    accentClass: 'text-neon-violet-bright',
+    accentClass: 'text-emerald-800',
   },
 ];
 
@@ -74,9 +72,15 @@ const TEAM_COLOR: Record<string, string> = {
 };
 
 const RANK_BADGE: Record<number, string> = {
-  1: 'border-amber-300/70 bg-amber-400/20 text-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.28)]',
-  2: 'border-slate-300/65 bg-slate-300/18 text-slate-100',
-  3: 'border-orange-400/65 bg-orange-500/18 text-orange-200',
+  1: 'border-amber-700/55 bg-amber-300 text-amber-950',
+  2: 'border-indigo-700/50 bg-indigo-200 text-indigo-950',
+  3: 'border-orange-700/50 bg-orange-300 text-orange-950',
+};
+
+const RANK_ROW_RECT: Record<number, string> = {
+  1: 'kb-rect-sun kb-stats-sweep',
+  2: 'kb-rect-periwinkle kb-stats-sweep',
+  3: 'kb-rect-peach kb-stats-sweep',
 };
 
 function teamGradient(shortName: string): string {
@@ -100,20 +104,19 @@ export function StatsPage() {
   return (
     <section aria-label="Stats corner" className="flex flex-col gap-5">
       {/* Header */}
-      <div className="glass-card relative overflow-hidden rounded-2xl p-5 sm:p-6">
-        <AuroraBackdrop intensity="subtle" />
+      <div className="kb-rect-sky relative overflow-hidden rounded-2xl p-5 sm:p-6">
         <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 text-[11px] font-bold tracking-wider uppercase">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-800/35 bg-white/85 px-3 py-1 text-[11px] font-bold tracking-wider text-blue-950 uppercase">
             <BarChart3
-              className="h-3 w-3 text-neon-emerald-bright"
+              className="h-3 w-3 text-emerald-700"
               aria-hidden="true"
             />
-            <ShinyText text="STATS CORNER" tone="emerald" />
+            <span>STATS CORNER</span>
           </span>
-          <h1 className="mt-3 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+          <h1 className="kb-font-t20 mt-3 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
             Tournament Leaderboards
           </h1>
-          <p className="mt-1 text-xs text-slate-300 sm:text-sm">
+          <p className="mt-1 text-xs font-medium text-slate-800 sm:text-sm">
             Derived directly from the Krikbuzz Live Players Directory so every
             batting and bowling record stays consistent across the hub.
           </p>
@@ -136,15 +139,15 @@ export function StatsPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setStatCategory(tab.id)}
-                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-colors sm:text-sm ${
+                className={`kb-font-t20 inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition-colors sm:text-sm ${
                   active
-                    ? 'border-neon-emerald-bright/65 bg-neon-emerald/16 text-white shadow-[0_0_18px_rgba(16,185,129,0.2)]'
+                    ? 'border-sky-400 bg-sky-100 text-slate-950 shadow-sm'
                     : 'border-stadium-border bg-stadium-card/75 text-slate-300 hover:border-slate-500/70 hover:text-white'
                 }`}
               >
                 {active && (
                   <Trophy
-                    className="h-3.5 w-3.5 text-neon-gold"
+                    className="h-3.5 w-3.5 text-amber-700"
                     aria-hidden="true"
                   />
                 )}
@@ -183,11 +186,11 @@ export function StatsPage() {
       </div>
 
       {/* Ranked Leaderboard Table */}
-      <div className="glass-card max-w-4xl overflow-hidden rounded-2xl border border-stadium-border/80">
+      <div className="kb-rect-ivory max-w-4xl overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[540px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-stadium-border/80 bg-stadium-deep/65 font-mono text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+              <tr className="kb-font-t20 border-b border-slate-900/15 bg-sky-100/85 text-[10px] font-bold tracking-wider text-slate-800 uppercase">
                 <th className="py-3 pr-2 pl-4 text-center">Rank</th>
                 <th className="px-3 py-3">Player</th>
                 <th className="px-3 py-3">Team</th>
@@ -198,45 +201,46 @@ export function StatsPage() {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stadium-border/50">
+            <tbody className="divide-y divide-slate-900/10">
               {rows.map((row) => {
                 const badgeClass = RANK_BADGE[row.rank];
+                const podiumRowClass = RANK_ROW_RECT[row.rank];
                 return (
                   <tr
                     key={row.player.id}
-                    className={`transition-colors hover:bg-stadium-elevated/45 ${
-                      row.rank <= 3 ? 'bg-neon-emerald/[0.03]' : ''
+                    className={`transition-colors ${
+                      podiumRowClass ?? 'bg-white/75 hover:bg-sky-50'
                     }`}
                   >
                     <td className="py-3 pr-2 pl-4 text-center">
                       {badgeClass ? (
                         <span
-                          className={`inline-flex h-6 w-7 items-center justify-center rounded-md border font-mono text-[11px] font-bold tabular-nums-strict ${badgeClass}`}
+                          className={`kb-font-oxanium inline-flex h-6 w-7 items-center justify-center rounded-md border text-[11px] font-bold tabular-nums-strict ${badgeClass}`}
                         >
                           {row.rank}
                         </span>
                       ) : (
-                        <span className="font-mono font-semibold text-slate-400 tabular-nums-strict">
+                        <span className="kb-font-oxanium font-bold text-slate-600 tabular-nums-strict">
                           {row.rank}
                         </span>
                       )}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-display text-sm font-bold text-white">
+                        <span className="kb-font-t20 text-sm font-bold text-slate-950">
                           {row.player.name}
                         </span>
                         <span
                           className={`rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${
                             row.player.category === 'women'
-                              ? 'border-pink-400/40 bg-pink-500/12 text-pink-200'
-                              : 'border-neon-sky/35 bg-neon-sky/10 text-neon-sky-bright'
+                              ? 'border-pink-700/35 bg-pink-100 text-pink-950'
+                              : 'border-blue-700/35 bg-blue-100 text-blue-950'
                           }`}
                         >
                           {row.player.category === 'women' ? 'W' : 'M'}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] font-medium text-slate-700">
                         {row.player.shortRole}
                       </p>
                     </td>
@@ -247,20 +251,20 @@ export function StatsPage() {
                         >
                           {row.player.teamShort}
                         </span>
-                        <span className="truncate text-slate-200">
+                        <span className="truncate font-semibold text-slate-900">
                           {row.player.team}
                         </span>
                       </div>
                     </td>
-                    <td className="px-2 py-3 text-center font-mono text-slate-300 tabular-nums-strict">
+                    <td className="kb-font-oxanium px-2 py-3 text-center font-semibold text-slate-800 tabular-nums-strict">
                       {row.player.matches}
                     </td>
                     <td
-                      className={`px-3 py-3 text-right font-mono text-sm font-bold tabular-nums-strict ${activeTab.accentClass}`}
+                      className={`kb-font-oxanium px-3 py-3 text-right text-sm font-bold tabular-nums-strict ${activeTab.accentClass}`}
                     >
                       {row.primaryValue}
                     </td>
-                    <td className="py-3 pr-4 pl-3 text-right font-mono text-slate-300 tabular-nums-strict">
+                    <td className="kb-font-oxanium py-3 pr-4 pl-3 text-right font-semibold text-slate-700 tabular-nums-strict">
                       {row.secondaryValue}
                     </td>
                   </tr>
@@ -270,7 +274,7 @@ export function StatsPage() {
           </table>
         </div>
         {(statCategory === 'strikeRate' || statCategory === 'economy') && (
-          <div className="border-t border-stadium-border/75 bg-stadium-deep/55 px-4 py-2.5 text-[11px] text-slate-400">
+          <div className="border-t border-slate-900/15 bg-white/60 px-4 py-2.5 text-[11px] font-medium text-slate-700">
             {statCategory === 'strikeRate'
               ? 'Qualification: minimum 1,000 career runs.'
               : 'Qualification: minimum 30 career wickets.'}

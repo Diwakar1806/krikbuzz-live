@@ -70,17 +70,26 @@ const FILTER_PILLS: readonly FilterPill[] = [
 const BALL_META: Record<BallType, { label: string; badgeClass: string }> = {
   red: {
     label: 'Red Ball',
-    badgeClass: 'border-red-400/40 bg-red-500/15 text-red-200',
+    badgeClass: 'border-red-700/40 bg-red-100 text-red-950',
   },
   white: {
     label: 'White Ball',
-    badgeClass: 'border-slate-300/35 bg-white/10 text-slate-100',
+    badgeClass: 'border-slate-900/20 bg-white/90 text-slate-900',
   },
   pink: {
     label: 'Pink Ball',
-    badgeClass: 'border-pink-400/45 bg-pink-500/15 text-pink-200',
+    badgeClass: 'border-pink-700/40 bg-pink-100 text-pink-950',
   },
 };
+
+const LEAGUE_ROW_CYCLE = [
+  'kb-rect-aqua',
+  'kb-rect-peach',
+  'kb-rect-periwinkle',
+  'kb-rect-rose',
+  'kb-rect-lime',
+  'kb-rect-orchid',
+] as const;
 
 const GENDER_LABEL: Record<LeagueRuleItem['gender'], string> = {
   men: "Men's",
@@ -337,30 +346,30 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
   return (
     <section
       aria-label="Cricket leagues directory, rules and AI assistant"
-      className="flex w-full flex-col gap-5 pb-8"
+      className="kb-font-jakarta flex w-full flex-col gap-5 pb-8"
     >
       {/* Header + Search + Category Filters */}
-      <div className="glass-card flex flex-col gap-4 rounded-2xl p-4 sm:p-5">
+      <div className="kb-rect-lavender flex flex-col gap-4 rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-neon-sky/25 to-neon-emerald/20 text-neon-emerald-bright ring-1 ring-neon-emerald/35">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/85 text-violet-800 ring-1 ring-violet-700/30 shadow-xs">
               <BookOpen className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
-              <p className="font-mono text-[10px] font-bold tracking-wider text-neon-sky-bright uppercase">
+              <p className="font-mono text-[10px] font-bold tracking-wider text-violet-900 uppercase">
                 Complete Leagues Archive
               </p>
-              <h1 className="font-display text-lg font-extrabold text-white sm:text-xl">
+              <h1 className="kb-font-news text-xl font-bold text-slate-950 sm:text-2xl">
                 Leagues Directory &amp; Rules
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs font-medium text-slate-700">
                 History, playing rules, DRS quotas &amp; past champions from ICC
                 to state T20 leagues
               </p>
             </div>
           </div>
 
-          <span className="rounded-full border border-stadium-border bg-stadium-deep/75 px-3 py-1 font-mono text-[11px] font-semibold text-slate-300 tabular-nums-strict">
+          <span className="rounded-full border border-slate-900/15 bg-white/85 px-3 py-1 font-mono text-[11px] font-bold text-slate-800 tabular-nums-strict">
             Showing {filteredLeagues.length} of {leagues.length} leagues
           </span>
         </div>
@@ -368,7 +377,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
         {/* Search Input */}
         <div className="relative flex items-center">
           <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-neon-emerald-bright"
+            className="pointer-events-none absolute left-3.5 h-4 w-4 text-violet-800"
             aria-hidden="true"
           />
           <input
@@ -377,14 +386,14 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search any league, trophy, winner, or format..."
             aria-label="Search cricket leagues, trophies, winners, or formats"
-            className="h-11 w-full rounded-xl border border-stadium-border bg-stadium-deep/80 pr-10 pl-10 text-sm text-white placeholder-slate-400 transition-colors focus:border-neon-emerald-bright/60 focus:outline-none"
+            className="h-11 w-full rounded-xl border border-slate-900/20 bg-white pr-10 pl-10 text-sm text-slate-950 placeholder-slate-500 transition-colors focus:border-violet-700 focus:outline-none"
           />
           {searchQuery.length > 0 && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear league search"
-              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
+              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -405,10 +414,10 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveFilter(pill.id)}
-                className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 text-xs font-bold transition-colors ${
                   active
-                    ? 'border-neon-emerald-bright/65 bg-neon-emerald/18 text-white'
-                    : 'border-stadium-border bg-stadium-deep/65 text-slate-300 hover:border-slate-500/70 hover:text-white'
+                    ? 'border-violet-900 bg-violet-800 text-white'
+                    : 'border-slate-900/15 bg-white/80 text-slate-800 hover:border-violet-700 hover:bg-white'
                 }`}
               >
                 {pill.label}
@@ -421,7 +430,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
         <div
           role="tablist"
           aria-label="Leagues workspace view"
-          className="grid grid-cols-2 gap-1.5 rounded-xl border border-stadium-border bg-stadium-deep/75 p-1 lg:hidden"
+          className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-900/15 bg-white/65 p-1 lg:hidden"
         >
           <button
             type="button"
@@ -430,8 +439,8 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             onClick={() => setMobilePanel('list')}
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'list'
-                ? 'bg-neon-emerald/22 text-white'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-emerald-700 text-white'
+                : 'text-slate-800 hover:text-slate-950'
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -444,8 +453,8 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             onClick={() => setMobilePanel('chat')}
             className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'chat'
-                ? 'bg-neon-violet/25 text-white'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-violet-800 text-white'
+                : 'text-slate-800 hover:text-slate-950'
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
@@ -464,17 +473,18 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
         >
           {selectedLeague && (
             <article
+              key={selectedLeague.id}
               ref={detailRef}
               aria-label={`${selectedLeague.name} details`}
-              className="glass-card relative scroll-mt-24 rounded-2xl border border-neon-emerald-bright/45 p-4 shadow-[0_0_28px_rgba(16,185,129,0.12)] sm:p-5"
+              className="kb-rect-ivory kb-panel-unfold relative scroll-mt-24 rounded-2xl p-4 sm:p-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-neon-emerald/45 bg-neon-emerald/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-neon-emerald-bright uppercase">
+                  <span className="rounded-full border border-emerald-700/40 bg-emerald-100 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-950 uppercase">
                     {categoryLabelMap.get(selectedLeague.category) ??
                       selectedLeague.category}
                   </span>
-                  <span className="rounded-full border border-neon-sky/35 bg-neon-sky/12 px-2.5 py-0.5 text-[10px] font-semibold text-neon-sky-bright">
+                  <span className="rounded-full border border-blue-700/35 bg-blue-100 px-2.5 py-0.5 text-[10px] font-bold text-blue-950">
                     {GENDER_LABEL[selectedLeague.gender]}
                   </span>
                   <span
@@ -485,79 +495,87 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  <CricketBallBadge
-                    size="sm"
-                    variant={selectedLeague.ballType}
-                    spinning={false}
-                    title={BALL_META[selectedLeague.ballType].label}
-                  />
+                  <span
+                    className={
+                      selectedLeague.ballType === 'white'
+                        ? 'kb-ball-contrast-halo'
+                        : 'inline-flex'
+                    }
+                  >
+                    <CricketBallBadge
+                      size="sm"
+                      variant={selectedLeague.ballType}
+                      spinning={false}
+                      title={BALL_META[selectedLeague.ballType].label}
+                    />
+                  </span>
                   <button
                     type="button"
                     onClick={() => setSelectedLeagueId(null)}
                     aria-label="Close selected league panel"
-                    className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-stadium-border bg-stadium-deep/80 text-slate-300 transition-colors hover:border-neon-crimson/55 hover:bg-neon-crimson/15 hover:text-white"
+                    className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-slate-900/20 bg-white text-slate-800 transition-colors hover:border-rose-600 hover:bg-rose-50 hover:text-rose-800"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
 
-              <h2 className="mt-3 font-display text-lg font-extrabold text-white sm:text-xl">
+              <h2 className="kb-font-news mt-3 text-xl font-bold text-slate-950 sm:text-2xl">
                 {selectedLeague.name}
               </h2>
 
               <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/65 px-2.5 py-1 font-medium text-slate-200">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/15 bg-white/85 px-2.5 py-1 font-semibold text-slate-800">
                   <Scale
-                    className="h-3.5 w-3.5 text-neon-sky-bright"
+                    className="h-3.5 w-3.5 text-blue-700"
                     aria-hidden="true"
                   />
                   <span>{selectedLeague.governingBody}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/65 px-2.5 py-1 font-mono font-medium text-slate-200">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/15 bg-white/85 px-2.5 py-1 font-mono font-semibold text-slate-800">
                   <Calendar
-                    className="h-3.5 w-3.5 text-neon-gold"
+                    className="h-3.5 w-3.5 text-amber-700"
                     aria-hidden="true"
                   />
                   <span>Founded {selectedLeague.founded}</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/65 px-2.5 py-1 font-medium text-slate-200">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900/15 bg-white/85 px-2.5 py-1 font-semibold text-slate-800">
                   {selectedLeague.format}
                 </span>
               </div>
 
-              <div className="mt-3 flex items-start gap-2 rounded-xl border border-neon-sky/30 bg-neon-sky/10 px-3.5 py-2.5 text-xs text-sky-100">
+              <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-700/35 bg-sky-100/80 px-3.5 py-2.5 text-xs font-medium text-sky-950">
                 <ShieldCheck
-                  className="mt-0.5 h-4 w-4 shrink-0 text-neon-sky-bright"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-sky-800"
                   aria-hidden="true"
                 />
                 <span>
-                  <strong className="font-bold text-white">DRS:</strong>{' '}
+                  <strong className="font-bold text-slate-950">DRS:</strong>{' '}
                   {selectedLeague.drsRule}
                 </span>
               </div>
 
-              <div className="mt-4">
-                <h3 className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+              <div className="kb-rect-sky mt-4 rounded-xl p-3.5">
+                <h3 className="font-mono text-[10px] font-bold tracking-wider text-sky-950 uppercase">
                   Brief History
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-200">
+                <p className="mt-1 text-sm leading-relaxed font-medium text-slate-900">
                   {selectedLeague.briefHistory}
                 </p>
               </div>
 
-              <div className="mt-4">
-                <h3 className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+              <div className="kb-rect-mint mt-3.5 rounded-xl p-3.5">
+                <h3 className="font-mono text-[10px] font-bold tracking-wider text-emerald-950 uppercase">
                   Key Rules
                 </h3>
                 <ul className="mt-2 flex flex-col gap-1.5">
                   {selectedLeague.keyRules.map((rule) => (
                     <li
                       key={rule}
-                      className="flex items-start gap-2 text-xs leading-relaxed text-slate-200 sm:text-sm"
+                      className="flex items-start gap-2 text-xs leading-relaxed font-medium text-slate-900 sm:text-sm"
                     >
                       <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-neon-emerald-bright"
+                        className="mt-0.5 h-4 w-4 shrink-0 text-emerald-800"
                         aria-hidden="true"
                       />
                       <span>{rule}</span>
@@ -566,21 +584,21 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 </ul>
               </div>
 
-              <p className="mt-3.5 rounded-xl border border-neon-amber/30 bg-neon-amber/10 px-3.5 py-2 text-xs text-amber-100">
-                <strong className="font-bold text-neon-gold">Notable:</strong>{' '}
+              <p className="mt-3.5 rounded-xl border border-amber-700/30 bg-amber-100/80 px-3.5 py-2 text-xs font-medium text-amber-950">
+                <strong className="font-bold text-amber-950">Notable:</strong>{' '}
                 {selectedLeague.notableFact}
               </p>
 
               {/* Previous Seasons Winners & Runners-Up Table */}
               {Array.isArray(selectedLeague.previousSeasons) &&
                 selectedLeague.previousSeasons.length > 0 && (
-                  <div className="mt-4 border-t border-stadium-border/75 pt-4">
+                  <div className="kb-rect-sun mt-4 rounded-xl p-3.5">
                     <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <h3 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-wider text-neon-gold uppercase">
-                        <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <h3 className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-wider text-amber-950 uppercase">
+                        <Trophy className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
                         <span>Previous Seasons</span>
                       </h3>
-                      <span className="rounded-full border border-neon-amber/35 bg-neon-amber/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-neon-gold tabular-nums-strict">
+                      <span className="rounded-full border border-amber-700/40 bg-white/85 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-950 tabular-nums-strict">
                         {selectedLeague.previousSeasons.length}{' '}
                         {selectedLeague.previousSeasons.length === 1
                           ? 'season'
@@ -588,10 +606,10 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                       </span>
                     </div>
 
-                    <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-stadium-border/80 bg-stadium-deep/65">
+                    <div className="max-h-72 overflow-x-auto overflow-y-auto rounded-xl border border-slate-900/15 bg-white/90">
                       <table className="w-full min-w-[440px] border-collapse text-left text-xs">
-                        <thead className="sticky top-0 z-10 border-b border-stadium-border bg-stadium-card/95 backdrop-blur-sm">
-                          <tr className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        <thead className="sticky top-0 z-10 border-b border-slate-900/15 bg-amber-100">
+                          <tr className="font-mono text-[10px] font-bold tracking-wider text-slate-800 uppercase">
                             <th scope="col" className="px-3.5 py-2.5">
                               Season
                             </th>
@@ -606,34 +624,34 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-stadium-border/55">
+                        <tbody className="divide-y divide-slate-900/10">
                           {selectedLeague.previousSeasons.map((season, idx) => (
                             <tr
                               key={`${selectedLeague.id}-${season.seasonNumber}-${season.year}`}
                               className={
                                 idx === 0
-                                  ? 'bg-neon-emerald/8 transition-colors hover:bg-neon-emerald/14'
-                                  : 'transition-colors hover:bg-stadium-elevated/45'
+                                  ? 'bg-emerald-100/75 transition-colors hover:bg-emerald-100'
+                                  : 'bg-white transition-colors hover:bg-amber-50'
                               }
                             >
                               <td className="px-3.5 py-2.5 whitespace-nowrap">
-                                <span className="inline-flex rounded-md border border-stadium-border bg-stadium-card px-2 py-0.5 font-mono text-[10px] font-bold text-slate-200 tabular-nums-strict">
+                                <span className="inline-flex rounded-md border border-slate-900/15 bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-900 tabular-nums-strict">
                                   {formatSeasonBadge(season.seasonNumber)}
                                 </span>
                               </td>
-                              <td className="px-3.5 py-2.5 font-mono text-[11px] font-medium whitespace-nowrap text-slate-300 tabular-nums-strict">
+                              <td className="px-3.5 py-2.5 font-mono text-[11px] font-semibold whitespace-nowrap text-slate-800 tabular-nums-strict">
                                 {season.year}
                               </td>
                               <td className="px-3.5 py-2.5">
-                                <span className="inline-flex items-center gap-1.5 font-semibold text-neon-emerald-bright">
+                                <span className="inline-flex items-center gap-1.5 font-bold text-emerald-900">
                                   <Trophy
-                                    className="h-3 w-3 shrink-0 text-neon-gold"
+                                    className="h-3 w-3 shrink-0 text-amber-700"
                                     aria-hidden="true"
                                   />
                                   <span>{season.winner}</span>
                                 </span>
                               </td>
-                              <td className="px-3.5 py-2.5 text-slate-300">
+                              <td className="px-3.5 py-2.5 font-medium text-slate-700">
                                 {season.runnerUp}
                               </td>
                             </tr>
@@ -645,8 +663,8 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 )}
 
               {/* Quick Ask AI Shortcut Buttons */}
-              <div className="mt-4 border-t border-stadium-border/75 pt-3.5">
-                <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-neon-violet-bright uppercase">
+              <div className="mt-4 border-t border-slate-900/15 pt-3.5">
+                <p className="mb-2 flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-violet-900 uppercase">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Ask Leagues AI about {selectedLeague.shortName}</span>
                 </p>
@@ -672,7 +690,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                       onClick={() =>
                         submitQuestion(item.prompt, selectedLeague.id)
                       }
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-neon-violet/45 bg-neon-violet/14 px-3 py-1.5 text-left text-xs font-semibold text-violet-100 transition-colors hover:border-neon-violet-bright/70 hover:bg-neon-violet/24 disabled:opacity-60"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-violet-700/40 bg-violet-100 px-3 py-1.5 text-left text-xs font-bold text-violet-950 transition-colors hover:bg-violet-800 hover:text-white disabled:opacity-60"
                     >
                       <span>{item.label}</span>
                       <ArrowRight
@@ -699,16 +717,16 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
           ) : leaguesQuery.isError && !leaguesQuery.data ? (
             <div
               role="alert"
-              className="glass-card flex flex-col items-center justify-center rounded-2xl border border-neon-crimson/40 bg-neon-crimson/10 px-6 py-12 text-center"
+              className="kb-rect-rose flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center"
             >
               <AlertCircle
-                className="mb-2.5 h-7 w-7 text-neon-crimson"
+                className="mb-2.5 h-7 w-7 text-rose-700"
                 aria-hidden="true"
               />
-              <h2 className="font-display text-base font-bold text-white">
+              <h2 className="kb-font-news text-base font-bold text-slate-950">
                 Could not load leagues directory
               </h2>
-              <p className="mt-1 max-w-sm text-xs text-rose-100/85">
+              <p className="mt-1 max-w-sm text-xs font-medium text-rose-900">
                 {leaguesQuery.error instanceof Error
                   ? leaguesQuery.error.message
                   : 'Please check your connection and try again.'}
@@ -716,19 +734,19 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
               <button
                 type="button"
                 onClick={() => void leaguesQuery.refetch()}
-                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-neon-crimson/25 px-4 text-xs font-semibold text-white transition-colors hover:bg-neon-crimson/35"
+                className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-rose-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-800"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 Retry
               </button>
             </div>
           ) : groupedLeagues.length === 0 ? (
-            <div className="glass-card flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
+            <div className="kb-rect-ivory flex flex-col items-center justify-center rounded-2xl px-6 py-12 text-center">
               <Search
-                className="mb-2.5 h-6 w-6 text-slate-500"
+                className="mb-2.5 h-6 w-6 text-slate-600"
                 aria-hidden="true"
               />
-              <p className="text-sm font-semibold text-slate-200">
+              <p className="text-sm font-bold text-slate-900">
                 No leagues match &ldquo;{searchQuery.trim()}&rdquo;
               </p>
               <button
@@ -737,59 +755,71 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                   setSearchQuery('');
                   setActiveFilter('all');
                 }}
-                className="mt-3 rounded-xl border border-neon-sky/40 bg-neon-sky/15 px-3.5 py-2 text-xs font-semibold text-neon-sky-bright hover:bg-neon-sky/25"
+                className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
               >
                 Reset filters
               </button>
             </div>
           ) : (
             <div className="flex flex-col gap-5">
-              {groupedLeagues.map(({ category, items }) => (
+              {groupedLeagues.map(({ category, items }, catIdx) => (
                 <div key={category.id} className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <h2 className="font-mono text-[11px] font-bold tracking-wider text-neon-sky-bright uppercase">
+                    <h2 className="font-mono text-[11px] font-bold tracking-wider text-sky-300 uppercase">
                       {category.label}
                     </h2>
-                    <span className="font-mono text-[10px] text-slate-500">
+                    <span className="font-mono text-[10px] text-slate-400">
                       {items.length}
                     </span>
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    {items.map((league) => {
+                    {items.map((league, itemIdx) => {
                       const isSelected = league.id === selectedLeagueId;
                       const latestSeason = league.previousSeasons?.[0];
+                      const rowRect =
+                        LEAGUE_ROW_CYCLE[
+                          (catIdx + itemIdx) % LEAGUE_ROW_CYCLE.length
+                        ];
                       return (
                         <button
                           key={league.id}
                           type="button"
                           onClick={() => handleSelectLeague(league.id)}
                           aria-pressed={isSelected}
-                          className={`glass-card group flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-all sm:px-4 ${
+                          className={`${rowRect} group flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-all sm:px-4 ${
                             isSelected
-                              ? 'border-neon-emerald-bright/65 bg-neon-emerald/12 shadow-[0_0_20px_rgba(16,185,129,0.16)]'
-                              : 'hover:-translate-y-0.5 hover:border-neon-sky/45 hover:bg-stadium-elevated/70'
+                              ? 'ring-2 ring-emerald-700 shadow-lg'
+                              : 'hover:-translate-y-0.5 hover:shadow-lg'
                           }`}
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <CricketBallBadge
-                              size="sm"
-                              variant={league.ballType}
-                              spinning={false}
-                              title={BALL_META[league.ballType].label}
-                            />
+                            <span
+                              className={
+                                league.ballType === 'white'
+                                  ? 'kb-ball-contrast-halo shrink-0'
+                                  : 'shrink-0'
+                              }
+                            >
+                              <CricketBallBadge
+                                size="sm"
+                                variant={league.ballType}
+                                spinning={false}
+                                title={BALL_META[league.ballType].label}
+                              />
+                            </span>
                             <div className="min-w-0">
-                              <p className="truncate font-display text-sm font-bold text-white">
+                              <p className="kb-font-news truncate text-sm font-bold text-slate-950 sm:text-base">
                                 {league.name}
                               </p>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-400">
+                              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-700">
                                 <span className="truncate">
                                   {league.format} · Founded {league.founded}
                                 </span>
                                 {latestSeason && (
-                                  <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded-full border border-neon-amber/35 bg-neon-amber/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-neon-gold">
+                                  <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded-full border border-amber-700/35 bg-white/85 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-950">
                                     <Trophy
-                                      className="h-2.5 w-2.5 shrink-0"
+                                      className="h-2.5 w-2.5 shrink-0 text-amber-700"
                                       aria-hidden="true"
                                     />
                                     <span className="truncate">
@@ -804,8 +834,8 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                           <span
                             className={`inline-flex shrink-0 items-center gap-1 text-xs font-bold transition-transform group-hover:translate-x-0.5 ${
                               isSelected
-                                ? 'text-neon-emerald-bright'
-                                : 'text-neon-sky-bright'
+                                ? 'text-emerald-900'
+                                : 'text-blue-900'
                             }`}
                           >
                             <span className="hidden sm:inline">
@@ -826,22 +856,22 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
         {/* Right Column: Sticky Ask Leagues AI Chatbot */}
         <aside
           aria-label="Ask Leagues AI assistant"
-          className={`glass-card flex h-[540px] flex-col overflow-hidden rounded-2xl border border-neon-violet/35 lg:sticky lg:top-20 lg:col-span-5 lg:h-[calc(100vh-6rem)] xl:col-span-4 ${
+          className={`kb-rect-periwinkle flex h-[540px] flex-col overflow-hidden rounded-2xl lg:sticky lg:top-20 lg:col-span-5 lg:h-[calc(100vh-6rem)] xl:col-span-4 ${
             mobilePanel === 'list' ? 'hidden lg:flex' : 'flex'
           }`}
         >
           {/* Chatbot Header & Scope Toggle */}
-          <div className="flex flex-col gap-2.5 border-b border-stadium-border/80 bg-stadium-deep/80 p-3.5 sm:p-4">
+          <div className="flex flex-col gap-2.5 border-b border-slate-900/15 bg-white/60 p-3.5 sm:p-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-neon-violet/22 text-neon-violet-bright">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-700 text-white shadow-xs">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 className="font-display text-sm font-bold text-white">
+                  <h2 className="kb-font-news text-sm font-bold text-slate-950">
                     Ask Leagues AI
                   </h2>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] font-medium text-slate-700">
                     Rules, DRS quotas, history &amp; past winners
                   </p>
                 </div>
@@ -851,7 +881,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  className="rounded-lg border border-stadium-border bg-stadium-card px-2 py-1 text-[10px] font-semibold text-slate-300 transition-colors hover:border-slate-500 hover:text-white"
+                  className="rounded-lg border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Clear
                 </button>
@@ -862,8 +892,8 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
               <span
                 className={`inline-flex max-w-full items-center gap-1.5 truncate rounded-full border px-2.5 py-1 text-[10px] font-bold ${
                   selectedLeague && !scopeAllLeagues
-                    ? 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright'
-                    : 'border-neon-sky/40 bg-neon-sky/12 text-neon-sky-bright'
+                    ? 'border-emerald-700/40 bg-emerald-100 text-emerald-950'
+                    : 'border-blue-700/35 bg-sky-100 text-blue-950'
                 }`}
               >
                 <span className="truncate">{effectiveScopeLabel}</span>
@@ -873,7 +903,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 <button
                   type="button"
                   onClick={() => setScopeAllLeagues((prev) => !prev)}
-                  className="rounded-full border border-stadium-border bg-stadium-card px-2.5 py-1 text-[10px] font-semibold text-slate-300 transition-colors hover:border-neon-violet/55 hover:text-white"
+                  className="rounded-full border border-slate-900/15 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-violet-700 hover:text-violet-900"
                 >
                   {scopeAllLeagues
                     ? `Scope to ${selectedLeague.shortName}`
@@ -895,13 +925,13 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
               <div className="flex flex-1 flex-col justify-center gap-4">
                 <div className="text-center">
                   <Sparkles
-                    className="mx-auto mb-2 h-6 w-6 text-neon-violet-bright"
+                    className="mx-auto mb-2 h-6 w-6 text-violet-800"
                     aria-hidden="true"
                   />
-                  <p className="font-display text-sm font-bold text-white">
+                  <p className="kb-font-news text-sm font-bold text-slate-950">
                     Skip the reading — just ask
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs font-medium text-slate-700">
                     Ask about past winners, runners-up, rules, DRS, or history
                     for any cricket league.
                   </p>
@@ -914,11 +944,11 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                       type="button"
                       disabled={askMutation.isPending}
                       onClick={() => submitQuestion(prompt)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-stadium-border/80 bg-stadium-deep/65 px-3 py-2.5 text-left text-xs font-medium text-slate-200 transition-colors hover:border-neon-violet/55 hover:bg-neon-violet/12 hover:text-white disabled:opacity-60"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2.5 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-violet-700 hover:bg-white disabled:opacity-60"
                     >
                       <span>{prompt}</span>
                       <ArrowRight
-                        className="h-3.5 w-3.5 shrink-0 text-neon-violet-bright"
+                        className="h-3.5 w-3.5 shrink-0 text-violet-800"
                         aria-hidden="true"
                       />
                     </button>
@@ -928,15 +958,15 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className="flex flex-col gap-2">
-                  <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm border border-neon-sky/35 bg-neon-sky/16 px-3.5 py-2 text-xs font-medium text-white">
+                  <div className="max-w-[90%] self-end rounded-2xl rounded-br-sm border border-indigo-600/40 bg-indigo-100 px-3.5 py-2 text-xs font-semibold text-slate-950">
                     {msg.question}
                   </div>
 
                   {msg.pending ? (
-                    <div className="self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/75 px-3.5 py-2.5 text-xs text-slate-300">
+                    <div className="self-start rounded-2xl rounded-bl-sm border border-slate-900/15 bg-white/90 px-3.5 py-2.5 text-xs font-semibold text-slate-800">
                       <span className="inline-flex items-center gap-1.5">
                         <span
-                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-neon-violet-bright"
+                          className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-700"
                           aria-hidden="true"
                         />
                         <span>Checking leagues archive...</span>
@@ -945,24 +975,24 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                   ) : msg.error ? (
                     <div
                       role="alert"
-                      className="max-w-[95%] self-start rounded-2xl rounded-bl-sm border border-neon-crimson/40 bg-neon-crimson/12 px-3.5 py-2.5 text-xs text-rose-100"
+                      className="max-w-[95%] self-start rounded-2xl rounded-bl-sm border border-rose-700/45 bg-rose-100 px-3.5 py-2.5 text-xs font-semibold text-rose-950"
                     >
                       {msg.error}
                     </div>
                   ) : (
-                    <div className="max-w-[96%] self-start rounded-2xl rounded-bl-sm border border-stadium-border bg-stadium-deep/80 p-3 text-xs leading-relaxed text-slate-100">
+                    <div className="max-w-[96%] self-start rounded-2xl rounded-bl-sm border border-slate-900/15 bg-white/95 p-3 text-xs leading-relaxed font-medium text-slate-900 shadow-xs">
                       <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className={`rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold uppercase ${
                             msg.source === 'groq'
-                              ? 'border-neon-violet/50 bg-neon-violet/20 text-neon-violet-bright'
-                              : 'border-neon-emerald/45 bg-neon-emerald/15 text-neon-emerald-bright'
+                              ? 'border-violet-700/40 bg-violet-100 text-violet-950'
+                              : 'border-emerald-700/40 bg-emerald-100 text-emerald-950'
                           }`}
                         >
                           {msg.source === 'groq' ? 'Groq AI' : 'Instant Guide'}
                         </span>
                         {msg.matchedLeagueName && (
-                          <span className="truncate rounded-full border border-stadium-border bg-stadium-card px-2 py-0.5 text-[9px] font-semibold text-slate-300">
+                          <span className="truncate rounded-full border border-slate-900/15 bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-800">
                             {msg.matchedLeagueName}
                           </span>
                         )}
@@ -978,7 +1008,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
           {/* Input Bar */}
           <form
             onSubmit={handleFormSubmit}
-            className="flex items-center gap-2 border-t border-stadium-border/80 bg-stadium-deep/85 p-3"
+            className="flex items-center gap-2 border-t border-slate-900/15 bg-white/65 p-3"
           >
             <input
               type="text"
@@ -988,13 +1018,13 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
               onChange={(event) => setDraft(event.target.value)}
               placeholder="Ask about league rules, history, or winners..."
               aria-label="Ask about league rules, history, or winners"
-              className="h-10 min-w-0 flex-1 rounded-xl border border-stadium-border bg-stadium-card px-3 text-xs text-white placeholder-slate-400 transition-colors focus:border-neon-violet-bright/65 focus:outline-none disabled:opacity-60"
+              className="h-10 min-w-0 flex-1 rounded-xl border border-slate-900/20 bg-white px-3 text-xs text-slate-950 placeholder-slate-500 transition-colors focus:border-violet-700 focus:outline-none disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={askMutation.isPending || draft.trim().length < 2}
               aria-label="Send league question"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:opacity-45"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-white shadow-sm transition-colors hover:bg-violet-800 disabled:opacity-45"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </button>

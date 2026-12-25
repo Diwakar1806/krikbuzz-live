@@ -996,6 +996,140 @@
   font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
 }
 
+.kb-font-oxanium {
+  font-family: 'Oxanium', 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Subtle Per-Page Motion Personalities */
+@keyframes kb-glide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kb-heritage-fade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes kb-panel-unfold {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes kb-stats-sweep {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 rgba(255, 255, 255, 0);
+  }
+  50% {
+    box-shadow: inset 120px 0 60px -40px rgba(255, 255, 255, 0.55);
+  }
+}
+
+@keyframes kb-border-shimmer {
+  0%,
+  100% {
+    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.34), 0 0 0 1px rgba(99, 102, 241, 0.25);
+  }
+  50% {
+    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.42), 0 0 0 2px rgba(16, 185, 129, 0.52);
+  }
+}
+
+@keyframes kb-stadium-sun-glint {
+  0%,
+  100% {
+    box-shadow: 0 10px 26px rgba(2, 6, 23, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  }
+  50% {
+    box-shadow: 0 14px 34px rgba(245, 158, 11, 0.26), inset 0 2px 0 rgba(254, 240, 138, 0.92);
+  }
+}
+
+.kb-glide-in {
+  animation: kb-glide-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kb-player-lift {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.28s ease;
+}
+
+.kb-player-lift::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: translateX(-160%) skewX(-20deg);
+  transition: transform 0.65s ease;
+}
+
+.kb-player-lift:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 16px 36px rgba(2, 6, 23, 0.42);
+}
+
+.kb-player-lift:hover::after {
+  transform: translateX(340%) skewX(-20deg);
+}
+
+.kb-team-glow {
+  transition: transform 0.24s ease, box-shadow 0.24s ease;
+}
+
+.kb-team-glow:hover {
+  transform: translate3d(0, -2px, 0);
+  animation: kb-border-shimmer 2.2s ease-in-out infinite;
+}
+
+.kb-heritage-fade {
+  animation: kb-heritage-fade 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kb-stats-sweep {
+  animation: kb-stats-sweep 3.8s ease-in-out infinite;
+}
+
+.kb-panel-unfold {
+  animation: kb-panel-unfold 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kb-stadium-glint {
+  transition: transform 0.26s ease, box-shadow 0.26s ease;
+}
+
+.kb-stadium-glint:hover {
+  transform: translate3d(0, -3px, 0);
+  animation: kb-stadium-sun-glint 2.6s ease-in-out infinite;
+}
+
 .kb-broadcast-t20 {
   font-family: 'Chakra Petch', 'Plus Jakarta Sans', system-ui, sans-serif;
 }
@@ -1141,12 +1275,27 @@
   .kb-anim-odi-wipe::after,
   .kb-score-pop-t20,
   .kb-anim-test-gleam,
-  .kb-anim-pink-gleam {
+  .kb-anim-pink-gleam,
+  .kb-glide-in,
+  .kb-player-lift::after,
+  .kb-team-glow:hover,
+  .kb-heritage-fade,
+  .kb-stats-sweep,
+  .kb-panel-unfold,
+  .kb-stadium-glint:hover {
     animation: none !important;
+    transition: none !important;
+  }
+
+  .kb-player-lift:hover,
+  .kb-team-glow:hover,
+  .kb-stadium-glint:hover {
+    transform: none !important;
   }
 
   .kb-anim-t20-pulse::after,
-  .kb-anim-odi-wipe::after {
+  .kb-anim-odi-wipe::after,
+  .kb-player-lift::after {
     display: none;
   }
 }
