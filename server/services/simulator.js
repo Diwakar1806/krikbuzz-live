@@ -854,8 +854,11 @@ function createDefaultDrs(enabled = true, maxReviewsPerInnings = 2) {
   };
 }
 
-// Per-match promise mutex so timer ticks and admin simulate calls never interleave
+// Per-match promise mutex with generation-guarded hard timeout recovery
 const locks = new Map();
+const activeLockTokens = new Map();
+let lockSeq = 0;
+const TICK_OPERATION_TIMEOUT_MS = 12_000;
 // Hold brief innings_break pause (~2 auto ticks = 6s); cleared on restart or admin /simulate
 const inningsBreakTicks = new Map();
 const inFlightMatches = new Set();
@@ -884,17 +887,69 @@ export function getBattingReviewBeforeStatement(dismissalType) {
   return dismissalType === 'lbw' ? 'Out — LBW' : 'Out — Caught Behind';
 }
 
-function withLock(matchId, fn) {
+export function withTimeout(
+  promise,
+  ms = TICK_OPERATION_TIMEOUT_MS,
+  label = 'operation'
+) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+    timerId.unref?.();
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    clearTimeout(timerId);
+  });
+}
+
+export function withLock(
+  matchId,
+  fn,
+  { timeoutMs = TICK_OPERATION_TIMEOUT_MS } = {}
+) {
   const previous = locks.get(matchId) || Promise.resolve();
-  const result = previous.then(fn, fn);
-  // Swallow errors on the queue tail so the chain stays alive and cleans up cleanly
-  const tail = result.catch(() => {}).finally(() => {
-    if (locks.get(matchId) === tail) {
+  const lockToken = ++lockSeq;
+
+  let resolveGate;
+  const gate = new Promise((resolve) => {
+    resolveGate = resolve;
+  });
+
+  const releaseIfCurrent = () => {
+    if (activeLockTokens.get(matchId) === lockToken) {
+      activeLockTokens.delete(matchId);
+    }
+    if (locks.get(matchId) === gate) {
       locks.delete(matchId);
     }
-  });
-  locks.set(matchId, tail);
-  return result;
+    resolveGate();
+  };
+
+  // Register tail synchronously before awaiting previous so concurrent callers serialize cleanly
+  locks.set(matchId, gate);
+
+  return previous
+    .catch(() => {})
+    .then(async () => {
+      activeLockTokens.set(matchId, lockToken);
+      try {
+        return await withTimeout(
+          Promise.resolve().then(fn),
+          timeoutMs,
+          `simulator lock (${matchId})`
+        );
+      } catch (err) {
+        if (err?.message?.includes('timed out')) {
+          console.warn(`Simulator lock recovery for ${matchId}: ${err.message}`);
+        }
+        throw err;
+      } finally {
+        // Generation token guarantees a late-settling operation can never release a newer lock
+        releaseIfCurrent();
+      }
+    });
 }
 
 function createInitialInnings(firstBattingIndex = 0) {

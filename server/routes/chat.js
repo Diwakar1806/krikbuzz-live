@@ -76,6 +76,12 @@ router.post('/:id/chat', requireAuth, chatLimiter, async (req, res) => {
     }
 
     const verdict = await moderateMessage(text);
+    if (verdict.unavailable) {
+      return res.status(503).json({
+        error:
+          'Chat moderation is temporarily busy reviewing this message. Please rephrase or try again shortly.',
+      });
+    }
     if (!verdict.allowed) {
       return res.status(422).json({
         error: 'Message blocked by moderation',

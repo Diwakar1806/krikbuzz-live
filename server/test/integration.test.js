@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 
@@ -127,18 +127,94 @@ function closeWsClean(ws) {
   });
 }
 
+const runStamp = Date.now();
+const createdEmails = [];
+const createdUserIds = [];
+
 async function signupFreshFan(tag) {
-  const email = `disposable_itest_${tag}_${Date.now()}_${Math.floor(Math.random() * 10000)}@krikbuzz.test`;
+  const email = `itest_${runStamp}_${tag}_${Math.floor(Math.random() * 10000)}@krikbuzz.test`;
   const password = 'TestPassword123!';
   const { res, data } = await apiJson('/api/auth/signup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: `[ITEST] Fan ${tag}`, email, password, role: 'admin' }),
   });
+  if (res.status === 201) {
+    createdEmails.push(email);
+    if (data?.user?.id) {
+      createdUserIds.push(data.user.id);
+    }
+  }
   return { email, password, res, data };
 }
 
 describe('REST API & WebSocket Integration Suite', { skip: skipReason }, () => {
+  // AUD-06: Clean up only disposable documents created by this integration run
+  after(async () => {
+    if (
+      (createdEmails.length === 0 && createdUserIds.length === 0) ||
+      (!isLocalTargetUrl(BASE_URL) && process.env.CLEANUP_TEST_DB !== '1')
+    ) {
+      return;
+    }
+
+    const { default: dotenv } = await import('dotenv');
+    if (!process.env.MONGODB_URI) {
+      dotenv.config({ path: new URL('../.env', import.meta.url) });
+    }
+    if (!process.env.MONGODB_URI) {
+      console.warn('[integration] Cleanup skipped: MONGODB_URI is not set');
+      return;
+    }
+
+    const { default: mongoose } = await import('mongoose');
+    const [{ default: User }, { default: Prediction }, { default: ChatMessage }] =
+      await Promise.all([
+        import('../models/User.js'),
+        import('../models/Prediction.js'),
+        import('../models/ChatMessage.js'),
+      ]);
+
+    try {
+      await mongoose.connect(process.env.MONGODB_URI, {
+        serverSelectionTimeoutMS: 5000,
+      });
+
+      const userDocs =
+        createdEmails.length > 0
+          ? await User.find({ email: { $in: createdEmails } }).select('_id').lean()
+          : [];
+      const allIdStrings = new Set([
+        ...createdUserIds,
+        ...userDocs.map((u) => u._id.toString()),
+      ]);
+      const objectIds = Array.from(allIdStrings)
+        .filter((id) => mongoose.isValidObjectId(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+
+      const [predRes, chatRes, userRes] = await Promise.all([
+        objectIds.length > 0
+          ? Prediction.deleteMany({ userId: { $in: objectIds } })
+          : { deletedCount: 0 },
+        objectIds.length > 0
+          ? ChatMessage.deleteMany({ userId: { $in: objectIds } })
+          : { deletedCount: 0 },
+        createdEmails.length > 0
+          ? User.deleteMany({ email: { $in: createdEmails } })
+          : { deletedCount: 0 },
+      ]);
+
+      console.log(
+        `[integration] Cleaned up users=${userRes.deletedCount} predictions=${predRes.deletedCount} chat=${chatRes.deletedCount}`
+      );
+    } catch (err) {
+      console.warn(`[integration] Cleanup warning: ${err?.message || 'Unknown error'}`);
+    } finally {
+      if (mongoose.connection.readyState !== 0) {
+        await mongoose.disconnect();
+      }
+    }
+  });
   it('health, 404 JSON, malformed JSON, and invalid query params', async () => {
     const health = await apiJson('/api/health');
     assert.equal(health.res.status, 200);

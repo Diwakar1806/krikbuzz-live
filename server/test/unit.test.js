@@ -20,18 +20,26 @@ import { buildFallbackCommentary } from '../utils/commentary.js';
 import {
   buildAllowedFactNumbers,
   buildDeterministicInningsSummary,
+  getGroqBudgetSnapshot,
+  releaseGroqSlot,
+  resetGroqBudgetForTest,
+  tryAcquireGroqSlot,
   validateGroundedClaims,
 } from '../services/ai.js';
 import {
   isReviewableBattingDismissal,
   getBattingReviewBeforeStatement,
+  withLock,
 } from '../services/simulator.js';
 import {
   buildMatchStats,
   buildFallbackAnswer,
   containsExternalPlayerMention,
 } from '../utils/matchStats.js';
-import { moderateMessage } from '../services/moderation.js';
+import {
+  classifyLocalModeration,
+  moderateMessage,
+} from '../services/moderation.js';
 import { LEAGUE_RULE_CATEGORIES, LEAGUE_RULES } from '../data/leagueRules.js';
 import { buildRulesFallbackAnswer } from '../routes/rules.js';
 import { STADIUM_COUNTRIES, CRICKET_STADIUMS } from '../data/stadiums.js';
@@ -936,6 +944,166 @@ describe('utils/matchStats.js', () => {
     assert.match(badExternal.reason, /External player/i);
   });
 
+  it('validateGroundedClaims catches entity-bound cross-field mismatches, team score swaps, and qualitative fabrications', () => {
+    // Fixture where Aarav has 7 (5), while 4 and 20 appear elsewhere in the match
+    const crossMatch = createFixtureMatch({
+      oversPerInnings: 20,
+      target: 8,
+    });
+    const crossBalls = [
+      {
+        seq: 1,
+        innings: 1,
+        over: 1,
+        overLabel: '0.1',
+        batter: 'Aarav Sharma',
+        bowler: 'Santhosh Kumar',
+        runsOffBat: 4,
+        extraRuns: 0,
+        extraType: 'none',
+        runs: 4,
+        isLegal: true,
+        isWicket: false,
+        dismissalType: null,
+        description: 'FOUR',
+        scoreAfter: { runs: 4, wickets: 0, legalBalls: 1, overs: '0.1', runRate: 24 },
+      },
+      {
+        seq: 2,
+        innings: 1,
+        over: 1,
+        overLabel: '0.2',
+        batter: 'Aarav Sharma',
+        bowler: 'Santhosh Kumar',
+        runsOffBat: 1,
+        extraRuns: 0,
+        extraType: 'none',
+        runs: 1,
+        isLegal: true,
+        isWicket: false,
+        dismissalType: null,
+        description: '1 run',
+        scoreAfter: { runs: 5, wickets: 0, legalBalls: 2, overs: '0.2', runRate: 15 },
+      },
+      {
+        seq: 3,
+        innings: 1,
+        over: 1,
+        overLabel: '0.3',
+        batter: 'Aarav Sharma',
+        bowler: 'Santhosh Kumar',
+        runsOffBat: 2,
+        extraRuns: 0,
+        extraType: 'none',
+        runs: 2,
+        isLegal: true,
+        isWicket: false,
+        dismissalType: null,
+        description: '2 runs',
+        scoreAfter: { runs: 7, wickets: 0, legalBalls: 3, overs: '0.3', runRate: 14 },
+      },
+      {
+        seq: 4,
+        innings: 1,
+        over: 1,
+        overLabel: '0.4',
+        batter: 'Aarav Sharma',
+        bowler: 'Santhosh Kumar',
+        runsOffBat: 0,
+        extraRuns: 0,
+        extraType: 'none',
+        runs: 0,
+        isLegal: true,
+        isWicket: false,
+        dismissalType: null,
+        description: 'dot ball',
+        scoreAfter: { runs: 7, wickets: 0, legalBalls: 4, overs: '0.4', runRate: 10.5 },
+      },
+      {
+        seq: 5,
+        innings: 1,
+        over: 1,
+        overLabel: '0.5',
+        batter: 'Aarav Sharma',
+        bowler: 'Santhosh Kumar',
+        runsOffBat: 0,
+        extraRuns: 0,
+        extraType: 'none',
+        runs: 0,
+        isLegal: true,
+        isWicket: false,
+        dismissalType: null,
+        description: 'dot ball',
+        scoreAfter: { runs: 7, wickets: 0, legalBalls: 5, overs: '0.5', runRate: 8.4 },
+      },
+    ];
+    const crossStats = buildMatchStats(crossMatch, crossBalls);
+
+    // 4 and 20 both exist globally, yet Aarav actually has 7 off 5
+    const crossBad = validateGroundedClaims(
+      'Aarav Sharma scored 4 runs off 20 balls.',
+      crossStats,
+      crossMatch
+    );
+    assert.equal(crossBad.valid, false);
+    assert.match(crossBad.reason, /player_stat_mismatch/i);
+
+    assert.deepEqual(
+      validateGroundedClaims('Aarav Sharma scored 7 runs off 5 balls.', crossStats, crossMatch),
+      { valid: true, reason: '' }
+    );
+
+    // Team score swap: 18/2 belongs to Mumbai Mavericks, NOT Chennai Chargers (10/1)
+    const teamSwap = validateGroundedClaims('Chennai Chargers reached 18/2.', stats, match);
+    assert.equal(teamSwap.valid, false);
+    assert.match(teamSwap.reason, /team_score_mismatch/i);
+
+    // Numeric-free qualitative fabrication rejected
+    const qualBad = validateGroundedClaims(
+      'The pitch is turning sharply and rain delayed the start.',
+      stats,
+      match
+    );
+    assert.equal(qualBad.valid, false);
+    assert.match(qualBad.reason, /unsupported_qualitative_claim/i);
+  });
+
+  it('4-lane Groq budget isolates moderation bursts from ask capacity', () => {
+    resetGroqBudgetForTest();
+    try {
+      // Exhaust all 10/min moderation lane slots (releasing concurrency between requests)
+      for (let i = 0; i < 10; i += 1) {
+        assert.equal(tryAcquireGroqSlot('moderation'), true);
+        releaseGroqSlot('moderation');
+      }
+      assert.equal(tryAcquireGroqSlot('moderation'), false);
+
+      const snap = getGroqBudgetSnapshot();
+      assert.equal(snap.moderation.remaining, 0);
+      assert.equal(snap.ask.remaining, 10);
+
+      // 'ask' lane remains completely unaffected (2 concurrent allowed)
+      assert.equal(tryAcquireGroqSlot('ask'), true);
+      assert.equal(tryAcquireGroqSlot('ask'), true);
+      assert.equal(tryAcquireGroqSlot('ask'), false);
+      releaseGroqSlot('ask');
+      releaseGroqSlot('ask');
+    } finally {
+      resetGroqBudgetForTest();
+    }
+  });
+
+  it('withLock times out stalled operation with generation guard and lets next tick succeed', async () => {
+    await assert.rejects(
+      () => withLock('unit-timeout-match', () => new Promise(() => {}), { timeoutMs: 40 }),
+      /timed out/i
+    );
+    const nextResult = await withLock('unit-timeout-match', async () => 'recovered', {
+      timeoutMs: 200,
+    });
+    assert.equal(nextResult, 'recovered');
+  });
+
   it('batting DRS eligibility permits only lbw and caught dismissals with exact before statements', () => {
     assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'lbw' }), true);
     assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'caught' }), true);
@@ -996,14 +1164,29 @@ describe('services/moderation.js (Layer 1 offline)', () => {
     }
   });
 
-  it('enforces Layer 1 abuse block and fails open only on non-abusive messages when remote Groq is disabled', async () => {
+  it('enforces Layer 1 abuse block (422), borderline unavailable (503), and benign idioms when Groq is disabled', async () => {
     const abusive = await moderateMessage('Shut up you total moron');
     assert.equal(abusive.allowed, false);
+    assert.equal(abusive.unavailable, false);
     assert.equal(abusive.source, 'fallback');
 
-    const safe = await moderateMessage('Brilliant cover drive through extra cover!');
+    const borderlineLocal = classifyLocalModeration('You are disgusting and a creep, shut it!');
+    assert.equal(borderlineLocal.status, 'ambiguous');
+    assert.equal(borderlineLocal.unavailable, true);
+
+    const borderlineVerdict = await moderateMessage('You are disgusting and a creep, shut it!');
+    assert.equal(borderlineVerdict.allowed, false);
+    assert.equal(borderlineVerdict.unavailable, true);
+    assert.equal(borderlineVerdict.source, 'fallback');
+
+    const safe = await moderateMessage('He destroyed that bowling attack!');
     assert.equal(safe.allowed, true);
+    assert.equal(safe.unavailable, false);
     assert.equal(safe.source, 'fallback');
+
+    const safe2 = await moderateMessage('Murdered that ball over mid-wicket!');
+    assert.equal(safe2.allowed, true);
+    assert.equal(safe2.unavailable, false);
   });
 });
 

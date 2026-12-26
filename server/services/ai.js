@@ -11,20 +11,29 @@ import { broadcastEvent, getClientCount } from './wsHub.js';
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_COOLDOWN_MS = 45_000;
 const MAX_COOLDOWN_MS = 10 * 60_000;
-const MAX_CONCURRENT_GROQ_CALLS = 6;
-const MAX_GROQ_CALLS_PER_MIN = 24;
-const CORE_RESERVED_SLOTS = 8;
-const CATALOG_CALL_BUDGET = MAX_GROQ_CALLS_PER_MIN - CORE_RESERVED_SLOTS;
 const GROQ_BUDGET_WINDOW_MS = 60_000;
 const MAX_SCORECARD_CACHE_ENTRIES = 100;
 const REFUSAL_MESSAGE = "I don't have that information in the current match data.";
 const REFUSAL_PATTERN = /don't have that information/i;
 const REASONING_MODEL_PATTERN = /(gpt-oss|qwen.*3|deepseek-r1)/i;
 
-// Shared circuit breaker & sliding-window budget: reserve top 8 slots/min exclusively for core match callers
+// 4 isolated workload lanes prevent chat bursts or background commentary from starving /ask
+const GROQ_LANES = {
+  ask: { maxPerMin: 10, maxConcurrent: 2 },
+  moderation: { maxPerMin: 10, maxConcurrent: 2 },
+  background: { maxPerMin: 6, maxConcurrent: 1 },
+  catalog: { maxPerMin: 4, maxConcurrent: 1 },
+};
+
+const groqLaneState = {
+  ask: { active: 0, timestamps: [] },
+  moderation: { active: 0, timestamps: [] },
+  background: { active: 0, timestamps: [] },
+  catalog: { active: 0, timestamps: [] },
+};
+
+// Shared 429 circuit breaker across all lanes
 let groqCooldownUntil = 0;
-let activeGroqCalls = 0;
-const groqCallTimestamps = [];
 
 // Cache computed scorecards keyed by matchId -> `${cycle}:${lastSeq}:${commentaryRev}`
 const scorecardCache = new Map();
@@ -89,42 +98,87 @@ function cloneScorecard(scorecard) {
   return structuredClone(scorecard);
 }
 
-function pruneGroqBudgetWindow(now) {
+function resolveGroqLane(lane, priority) {
+  if (lane && Object.prototype.hasOwnProperty.call(GROQ_LANES, lane)) {
+    return lane;
+  }
+  if (priority === 'catalog') {
+    return 'catalog';
+  }
+  return 'ask';
+}
+
+function pruneGroqLaneWindow(state, now) {
   const cutoff = now - GROQ_BUDGET_WINDOW_MS;
-  while (groqCallTimestamps.length > 0 && groqCallTimestamps[0] <= cutoff) {
-    groqCallTimestamps.shift();
+  while (state.timestamps.length > 0 && state.timestamps[0] <= cutoff) {
+    state.timestamps.shift();
   }
 }
 
-function tryAcquireGroqSlot(priority = 'core') {
-  if (activeGroqCalls >= MAX_CONCURRENT_GROQ_CALLS) {
-    return false;
-  }
+export function tryAcquireGroqSlot(lane = 'ask') {
+  const resolved = resolveGroqLane(lane);
+  const cfg = GROQ_LANES[resolved];
+  const state = groqLaneState[resolved];
   const now = Date.now();
-  pruneGroqBudgetWindow(now);
-  const cap = priority === 'catalog' ? CATALOG_CALL_BUDGET : MAX_GROQ_CALLS_PER_MIN;
-  if (groqCallTimestamps.length >= cap) {
+  pruneGroqLaneWindow(state, now);
+
+  if (state.active >= cfg.maxConcurrent || state.timestamps.length >= cfg.maxPerMin) {
     return false;
   }
-  groqCallTimestamps.push(now);
+  state.active += 1;
+  state.timestamps.push(now);
   return true;
 }
 
+export function releaseGroqSlot(lane = 'ask') {
+  const resolved = resolveGroqLane(lane);
+  const state = groqLaneState[resolved];
+  state.active = Math.max(0, state.active - 1);
+}
+
+export function getGroqBudgetSnapshot() {
+  const now = Date.now();
+  const snapshot = {};
+  for (const lane of Object.keys(GROQ_LANES)) {
+    const cfg = GROQ_LANES[lane];
+    const state = groqLaneState[lane];
+    pruneGroqLaneWindow(state, now);
+    snapshot[lane] = {
+      active: state.active,
+      usedInWindow: state.timestamps.length,
+      maxPerMin: cfg.maxPerMin,
+      maxConcurrent: cfg.maxConcurrent,
+      remaining: Math.max(0, cfg.maxPerMin - state.timestamps.length),
+    };
+  }
+  return snapshot;
+}
+
+export function resetGroqBudgetForTest() {
+  groqCooldownUntil = 0;
+  for (const lane of Object.keys(GROQ_LANES)) {
+    groqLaneState[lane].active = 0;
+    groqLaneState[lane].timestamps = [];
+  }
+}
+
 /**
- * Shared Groq chat completion helper enforcing circuit-breaker cooldown, concurrency cap,
- * and sliding 60s budget that reserves top slots exclusively for `priority: 'core'` callers.
+ * Shared Groq chat completion helper enforcing circuit-breaker cooldown and
+ * 4 isolated per-workload lanes ('ask', 'moderation', 'background', 'catalog').
  */
 export async function callGroqChat({
   messages,
   temperature,
   maxTokens,
   timeoutMs,
+  lane,
   priority = 'core',
 }) {
   if (!isGroqConfigured() || isGroqCoolingDown()) {
     return null;
   }
-  if (!tryAcquireGroqSlot(priority)) {
+  const resolvedLane = resolveGroqLane(lane, priority);
+  if (!tryAcquireGroqSlot(resolvedLane)) {
     return null;
   }
 
@@ -144,7 +198,6 @@ export async function callGroqChat({
     requestBody.reasoning_format = 'hidden';
   }
 
-  activeGroqCalls += 1;
   try {
     const response = await fetch(GROQ_API_URL, {
       method: 'POST',
@@ -179,7 +232,7 @@ export async function callGroqChat({
     console.warn(`Groq request failed (${err.message}); using fallback`);
     return null;
   } finally {
-    activeGroqCalls = Math.max(0, activeGroqCalls - 1);
+    releaseGroqSlot(resolvedLane);
     clearTimeout(timeoutId);
   }
 }
@@ -463,9 +516,253 @@ export function buildAllowedFactNumbers(stats, match = null) {
   return allowed;
 }
 
+const QUALITATIVE_FABRICATION_PATTERNS = [
+  /\brain(?:ing|ed|s)?\b/i,
+  /\bweather\b/i,
+  /\bdrizzl(?:e|ing|ed)\b/i,
+  /\bpitch\s+(?:is|looks|turning|cracking|assisting)\b/i,
+  /\bdew\s+factor\b/i,
+  /\bumpire\s+[A-Z][a-z]+/,
+  /\bstadium\s+crowd\b/i,
+  /\bpacked\s+crowd\b/i,
+  /\bcover\s+drive\b/i,
+  /\bsquare\s+cut\b/i,
+  /\bdropped\s+catch\b/i,
+  /\bhamstring\b/i,
+  /\binjur(?:y|ed|ies)\b/i,
+  /\bcareer\s+(?:average|best|hundreds|record)\b/i,
+];
+
+const SHORT_NAME_STOPWORDS = new Set(['in', 'it', 'is', 'on', 'us', 'as', 'at', 'or', 'no', 'to']);
+
+function escapeRegExp(text) {
+  return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function splitIntoClauses(text) {
+  return String(text || '')
+    .split(/[.!?;]+|\s+\b(?:while|whereas|and|but)\b\s+/i)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function buildPlayerEntityIndex(stats) {
+  const players = new Map();
+  const surnameCounts = new Map();
+
+  function ensurePlayer(name) {
+    if (!players.has(name)) {
+      players.set(name, { name, batting: [], bowling: [] });
+      const parts = name.trim().split(/\s+/);
+      const surname = parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
+      if (surname.length >= 3) {
+        surnameCounts.set(surname, (surnameCounts.get(surname) || 0) + 1);
+      }
+    }
+    return players.get(name);
+  }
+
+  for (const inn of stats?.innings || []) {
+    for (const bt of inn.batting || []) {
+      if (bt?.name) ensurePlayer(bt.name).batting.push(bt);
+    }
+    for (const bw of inn.bowling || []) {
+      if (bw?.name) ensurePlayer(bw.name).bowling.push(bw);
+    }
+  }
+
+  const matchers = [];
+  for (const entry of players.values()) {
+    const parts = entry.name.trim().split(/\s+/);
+    const first = parts[0] || '';
+    const surname = parts.length > 1 ? parts[parts.length - 1] : '';
+    const aliases = [entry.name];
+    if (surname.length >= 3 && surnameCounts.get(surname.toLowerCase()) === 1) {
+      aliases.push(surname);
+    }
+    if (first.length >= 4) {
+      aliases.push(first);
+    }
+    matchers.push({
+      entry,
+      regexes: aliases.map((alias) => new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'i')),
+    });
+  }
+  return matchers;
+}
+
+function buildTeamScoreIndex(stats, match) {
+  const byTeam = new Map();
+
+  function registerTeam(teamName, shortName, scorePair) {
+    if (!teamName || !scorePair) return;
+    if (!byTeam.has(teamName)) {
+      byTeam.set(teamName, { name: teamName, shortName: shortName || '', pairs: new Set() });
+    }
+    byTeam.get(teamName).pairs.add(scorePair);
+  }
+
+  for (const inn of stats?.innings || []) {
+    if (inn?.battingTeam && Number.isFinite(inn.runs) && Number.isFinite(inn.wickets)) {
+      registerTeam(inn.battingTeam, inn.shortName, `${inn.runs}/${inn.wickets}`);
+    }
+    for (const fow of inn?.fallOfWickets || []) {
+      if (inn?.battingTeam && typeof fow.score === 'string') {
+        registerTeam(inn.battingTeam, inn.shortName, fow.score.trim());
+      }
+    }
+  }
+
+  for (const inn of match?.innings || []) {
+    const team = match?.teams?.[inn?.battingTeamIndex];
+    if (team?.name && Number.isFinite(inn?.runs) && Number.isFinite(inn?.wickets)) {
+      registerTeam(team.name, team.shortName, `${inn.runs}/${inn.wickets}`);
+    }
+  }
+
+  return Array.from(byTeam.values()).map((team) => {
+    const regexes = [new RegExp(`\\b${escapeRegExp(team.name)}\\b`, 'i')];
+    if (team.shortName && team.shortName.length >= 2) {
+      const lower = team.shortName.toLowerCase();
+      regexes.push(
+        new RegExp(
+          `\\b${escapeRegExp(team.shortName)}\\b`,
+          SHORT_NAME_STOPWORDS.has(lower) ? '' : 'i'
+        )
+      );
+    }
+    return { ...team, regexes };
+  });
+}
+
+function numbersMatchRate(actual, claimed) {
+  if (!Number.isFinite(actual) || !Number.isFinite(claimed)) return false;
+  return (
+    claimed === actual ||
+    claimed === Number(actual.toFixed(1)) ||
+    claimed === Number(actual.toFixed(2))
+  );
+}
+
+function checkClausePlayerClaims(clause, playerEntry) {
+  const { name, batting, bowling } = playerEntry;
+
+  if (batting.length > 0) {
+    for (const m of clause.matchAll(/\b(\d+)\s*(?:runs?)?\s*(?:off|from)\s*(\d+)\s*balls?\b/gi)) {
+      const claimedRuns = Number(m[1]);
+      const claimedBalls = Number(m[2]);
+      if (!batting.some((bt) => bt.runs === claimedRuns && bt.balls === claimedBalls)) {
+        return `player_stat_mismatch (${name}: ${claimedRuns} off ${claimedBalls})`;
+      }
+    }
+    for (const m of clause.matchAll(/\b(\d+)\s*\(\s*(\d+)\s*\)/g)) {
+      const claimedRuns = Number(m[1]);
+      const claimedBalls = Number(m[2]);
+      if (!batting.some((bt) => bt.runs === claimedRuns && bt.balls === claimedBalls)) {
+        return `player_stat_mismatch (${name}: ${claimedRuns}(${claimedBalls}))`;
+      }
+    }
+    for (const m of clause.matchAll(/\b(?:scored|hit|made|struck|finished\s+with|smashed)\s+(\d+)\s*runs?\b/gi)) {
+      const claimedRuns = Number(m[1]);
+      if (!batting.some((bt) => bt.runs === claimedRuns)) {
+        return `player_stat_mismatch (${name}: ${claimedRuns} runs)`;
+      }
+    }
+    for (const m of clause.matchAll(/\b(\d+)\s*six(?:es)?\b/gi)) {
+      const claimedSixes = Number(m[1]);
+      if (!batting.some((bt) => bt.sixes === claimedSixes)) {
+        return `player_stat_mismatch (${name}: ${claimedSixes} sixes)`;
+      }
+    }
+    for (const m of clause.matchAll(/\b(\d+)\s*fours?\b/gi)) {
+      const claimedFours = Number(m[1]);
+      if (!batting.some((bt) => bt.fours === claimedFours)) {
+        return `player_stat_mismatch (${name}: ${claimedFours} fours)`;
+      }
+    }
+  }
+
+  if (bowling.length > 0) {
+    for (const m of clause.matchAll(/\b(\d+)\s*\/\s*(\d+)\b/g)) {
+      const claimedW = Number(m[1]);
+      const claimedR = Number(m[2]);
+      if (!bowling.some((bw) => bw.wickets === claimedW && bw.runsConceded === claimedR)) {
+        return `player_stat_mismatch (${name}: ${claimedW}/${claimedR})`;
+      }
+    }
+    for (const m of clause.matchAll(/\b(\d+)\s*wickets?\b/gi)) {
+      const claimedW = Number(m[1]);
+      if (!bowling.some((bw) => bw.wickets === claimedW)) {
+        return `player_stat_mismatch (${name}: ${claimedW} wickets)`;
+      }
+    }
+    for (const m of clause.matchAll(/\beconomy\s*(?:of\s*)?(\d+(?:\.\d+)?)\b/gi)) {
+      const claimedEcon = Number(m[1]);
+      if (!bowling.some((bw) => numbersMatchRate(bw.economy, claimedEcon))) {
+        return `player_stat_mismatch (${name}: economy ${claimedEcon})`;
+      }
+    }
+  }
+
+  return null;
+}
+
+function collectVerifiedQualitativeText(stats, match) {
+  const parts = [];
+  for (const b of stats?.recentBalls || []) {
+    if (b?.description) parts.push(b.description);
+    if (b?.commentary) parts.push(b.commentary);
+  }
+  for (const rev of match?.drs?.reviews || []) {
+    if (rev?.beforeStatement) parts.push(rev.beforeStatement);
+    if (rev?.afterStatement) parts.push(rev.afterStatement);
+  }
+  return parts.join(' ').toLowerCase();
+}
+
+function buildStrictEntityStatSets(stats) {
+  const runsValues = new Set();
+  const ballsValues = new Set();
+  const foursValues = new Set();
+  const sixesValues = new Set();
+  const wicketsValues = new Set();
+
+  if (stats?.chase) {
+    if (Number.isFinite(stats.chase.runsNeeded)) runsValues.add(stats.chase.runsNeeded);
+    if (Number.isFinite(stats.chase.ballsRemaining)) ballsValues.add(stats.chase.ballsRemaining);
+  }
+  for (const inn of stats?.innings || []) {
+    if (Number.isFinite(inn.runs)) runsValues.add(inn.runs);
+    if (Number.isFinite(inn.legalBalls)) ballsValues.add(inn.legalBalls);
+    if (Number.isFinite(inn.fours)) foursValues.add(inn.fours);
+    if (Number.isFinite(inn.sixes)) sixesValues.add(inn.sixes);
+    if (Number.isFinite(inn.wickets)) wicketsValues.add(inn.wickets);
+    for (const ov of inn.oversBreakdown || []) {
+      if (Number.isFinite(ov.runs)) runsValues.add(ov.runs);
+      if (Number.isFinite(ov.wickets)) wicketsValues.add(ov.wickets);
+    }
+    for (const bt of inn.batting || []) {
+      if (Number.isFinite(bt.runs)) runsValues.add(bt.runs);
+      if (Number.isFinite(bt.balls)) ballsValues.add(bt.balls);
+      if (Number.isFinite(bt.fours)) foursValues.add(bt.fours);
+      if (Number.isFinite(bt.sixes)) sixesValues.add(bt.sixes);
+    }
+    for (const bw of inn.bowling || []) {
+      if (Number.isFinite(bw.wickets)) wicketsValues.add(bw.wickets);
+      if (Number.isFinite(bw.runsConceded)) runsValues.add(bw.runsConceded);
+    }
+  }
+  return { runsValues, ballsValues, foursValues, sixesValues, wicketsValues };
+}
+
 /**
- * Verify every score pair (X/Y), standalone number, external-player mention, and
- * prompt-echo token in LLM-generated match text against deterministic stats.
+ * Claim-aware, entity-bound validator checking:
+ * 1) Prompt leakage & external players,
+ * 2) Per-player batting/bowling stats bound strictly to the named player,
+ * 3) Per-team X/Y score pairs bound strictly to the named team,
+ * 4) Strict stat-typed numeric claims (excluding generic match constants),
+ * 5) Numeric-free qualitative fabrications absent from verified commentary/DRS,
+ * 6) Remaining score pairs & standalone numbers against deterministic match facts.
  */
 export function validateGroundedClaims(text, stats, match = null) {
   if (typeof text !== 'string' || !text.trim()) {
@@ -479,7 +776,66 @@ export function validateGroundedClaims(text, stats, match = null) {
     return { valid: false, reason: 'External player mention detected' };
   }
 
+  // Qualitative unsupported-claim guard (blocks numeric-free weather/pitch/injury fabrications)
+  const verifiedText = collectVerifiedQualitativeText(stats, match);
+  for (const pattern of QUALITATIVE_FABRICATION_PATTERNS) {
+    const hit = pattern.exec(cleaned);
+    if (hit && !verifiedText.includes(hit[0].toLowerCase())) {
+      return { valid: false, reason: `unsupported_qualitative_claim (${hit[0]})` };
+    }
+  }
+
+  // Entity-bound checks per clause
+  const clauses = splitIntoClauses(cleaned);
+  const playerMatchers = buildPlayerEntityIndex(stats);
+  const teamMatchers = buildTeamScoreIndex(stats, match);
   const allowedPairs = collectAllowedScorePairs(stats, match);
+
+  for (const clause of clauses) {
+    const matchedPlayers = playerMatchers.filter((pm) =>
+      pm.regexes.some((rx) => rx.test(clause))
+    );
+    if (matchedPlayers.length === 1) {
+      const mismatch = checkClausePlayerClaims(clause, matchedPlayers[0].entry);
+      if (mismatch) {
+        return { valid: false, reason: mismatch };
+      }
+    }
+
+    const matchedTeams = teamMatchers.filter((tm) =>
+      tm.regexes.some((rx) => rx.test(clause))
+    );
+    if (matchedTeams.length === 1 && matchedPlayers.length === 0) {
+      const team = matchedTeams[0];
+      for (const pairMatch of clause.matchAll(/\b(\d+\/\d+)\b/g)) {
+        const pair = pairMatch[1];
+        if (!team.pairs.has(pair)) {
+          return {
+            valid: false,
+            reason: allowedPairs.has(pair)
+              ? `team_score_mismatch (${team.name}: ${pair})`
+              : `Unverified score claim: ${pair}`,
+          };
+        }
+      }
+    }
+  }
+
+  // Tighten generic constants (4, 6, 20, 50) against unattributed typed stat claims
+  const strictSets = buildStrictEntityStatSets(stats);
+  for (const m of cleaned.matchAll(/\b(?:scored|made|hit|struck|smashed)\s+(\d+)\s*runs?\b/gi)) {
+    const val = Number(m[1]);
+    if (!strictSets.runsValues.has(val)) {
+      return { valid: false, reason: `Unverified runs claim: ${val}` };
+    }
+  }
+  for (const m of cleaned.matchAll(/\b(?:off|from)\s+(\d+)\s*balls?\b/gi)) {
+    const val = Number(m[1]);
+    if (!strictSets.ballsValues.has(val)) {
+      return { valid: false, reason: `Unverified balls claim: ${val}` };
+    }
+  }
+
   const withoutPairs = cleaned.replace(/\b(\d+)\/(\d+)\b/g, (pair) => {
     if (!allowedPairs.has(pair)) {
       return ` __INVALID_PAIR_${pair}__ `;
@@ -587,7 +943,7 @@ export async function generateAndBroadcastCommentary(payload) {
         temperature: 0.7,
         maxTokens: 512,
         timeoutMs: 4000,
-        priority: 'core',
+        lane: 'background',
         messages: [
           {
             role: 'system',
@@ -687,7 +1043,7 @@ export async function answerMatchQuestion(matchId, question) {
     temperature: 0.1,
     maxTokens: 600,
     timeoutMs: 6000,
-    priority: 'core',
+    lane: 'ask',
     messages: [
       {
         role: 'system',
@@ -842,7 +1198,7 @@ export async function generateInningsSummary(match, balls, inningsNumber = 1) {
     temperature: 0.3,
     maxTokens: 512,
     timeoutMs: 5000,
-    priority: 'core',
+    lane: 'background',
     messages: [
       {
         role: 'system',

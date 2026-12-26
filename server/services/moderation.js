@@ -70,20 +70,15 @@ const LOCAL_BLOCK_PATTERNS = [
   /\b(?:bit\.ly|tinyurl\.com|t\.me)\/\S+/,
 ];
 
-function checkLocalFilter(text) {
-  // Normalize Unicode (NFKC) and strip zero-width/format characters before all checks
-  const cleaned = text.normalize('NFKC').replace(ZERO_WIDTH_PATTERN, '');
+// Tier 2: borderline potentially hostile personal phrasing — deferred to Groq when online,
+// fails closed (503 unavailable) during outages rather than silently publishing abuse.
+const PERSONAL_SUBJECT_PATTERN = /\b(?:you|u|ur|your|he|she|they|this\s+(?:guy|fan|person|user))\b/i;
+const BORDERLINE_HOSTILE_PATTERN =
+  /\b(?:disgusting|creep|creepy|scum|brainless|shut\s+it|get\s+out\s+of\s+here|go\s+away|pathetic|worthless|dumb|trash|moron|hate\s+you|you\s+are\s+awful|hopeless\s+(?:human|person|fan)|annoying\s+freak)\b/i;
+const ALL_CAPS_HOSTILE_CUE = /\b(?:SHUT|GET|LEAVE|STOP|SUCK|TRASH|HATE|WORST|DUMB|CREEP|SCUM|DISGUSTING|PATHETIC|IDIOT|LOSER)\b/;
 
-  if (FLOOD_PATTERN.test(cleaned)) {
-    return {
-      allowed: false,
-      reason: 'Abusive or inappropriate language detected',
-      source: 'fallback',
-    };
-  }
-
-  // Fold Cyrillic/Greek Latin lookalikes, collapse 4+ repeated letters to 2, and fold leetspeak
-  // (incl. "!" before a letter so "b!tch"/"id!ot" match without altering trailing "What a shot!")
+function normalizeModerationVariants(text) {
+  const cleaned = String(text ?? '').normalize('NFKC').replace(ZERO_WIDTH_PATTERN, '');
   const folded = cleaned
     .toLowerCase()
     .replace(HOMOGLYPH_PATTERN, (ch) => HOMOGLYPH_MAP[ch] ?? ch);
@@ -107,19 +102,75 @@ function checkLocalFilter(text) {
       match.replace(/[.\-_*\s]+/g, '')
     )
     .replace(/(?<=[a-z])[.\-_*]+(?=[a-z])/g, '');
-  const variants = [normalized, deleet, despaced, punctCollapsed];
+  return { cleaned, variants: [normalized, deleet, despaced, punctCollapsed] };
+}
+
+function isExcessiveAllCapsPersonalAttack(cleaned) {
+  const capsWords = cleaned.match(/\b[A-Z]{2,}\b/g) || [];
+  const totalCapsLetters = capsWords.reduce((sum, w) => sum + w.length, 0);
+  return (
+    capsWords.length >= 2 &&
+    totalCapsLetters >= 12 &&
+    PERSONAL_SUBJECT_PATTERN.test(cleaned) &&
+    ALL_CAPS_HOSTILE_CUE.test(cleaned)
+  );
+}
+
+/**
+ * 3-tier deterministic local moderation classifier:
+ * - 'blocked'   -> clear abuse/slurs/threats/phishing (HTTP 422)
+ * - 'ambiguous' -> borderline personal hostility (defer to Groq; HTTP 503 if Groq is offline)
+ * - 'allowed'   -> benign cricket banter/idioms (HTTP 201 even during outages)
+ */
+export function classifyLocalModeration(text) {
+  const { cleaned, variants } = normalizeModerationVariants(text);
+
+  if (FLOOD_PATTERN.test(cleaned)) {
+    return {
+      status: 'blocked',
+      allowed: false,
+      unavailable: false,
+      reason: 'Abusive or inappropriate language detected',
+      source: 'fallback',
+    };
+  }
 
   for (const pattern of LOCAL_BLOCK_PATTERNS) {
     if (variants.some((variant) => pattern.test(variant))) {
       return {
+        status: 'blocked',
         allowed: false,
+        unavailable: false,
         reason: 'Abusive or inappropriate language detected',
         source: 'fallback',
       };
     }
   }
 
-  return null;
+  const hasAmbiguousHostility =
+    variants.some(
+      (variant) =>
+        PERSONAL_SUBJECT_PATTERN.test(variant) &&
+        BORDERLINE_HOSTILE_PATTERN.test(variant)
+    ) || isExcessiveAllCapsPersonalAttack(cleaned);
+
+  if (hasAmbiguousHostility) {
+    return {
+      status: 'ambiguous',
+      allowed: false,
+      unavailable: true,
+      reason: 'Moderation service temporarily unavailable for borderline message review.',
+      source: 'fallback',
+    };
+  }
+
+  return {
+    status: 'allowed',
+    allowed: true,
+    unavailable: false,
+    reason: '',
+    source: 'fallback',
+  };
 }
 
 function parseVerdictJson(rawContent) {
@@ -144,14 +195,18 @@ function parseVerdictJson(rawContent) {
 
 /**
  * Two-layer chat moderation:
- * 1) Deterministic local pre-filter (works even when Groq is absent/rate-limited).
- * 2) Groq LLM classifier routed through the shared callGroqChat concurrency cap,
- *    priority sliding-window budget, and global 429 circuit breaker (fail-open fallback).
+ * 1) 3-tier deterministic local classifier ('blocked' -> 422, 'ambiguous' -> defer/503, 'allowed' -> 201).
+ * 2) Groq LLM classifier routed through the isolated 'moderation' lane inside callGroqChat.
  */
 export async function moderateMessage(text) {
-  const localBlock = checkLocalFilter(text);
-  if (localBlock) {
-    return localBlock;
+  const local = classifyLocalModeration(text);
+  if (local.status === 'blocked') {
+    return {
+      allowed: false,
+      unavailable: false,
+      reason: local.reason,
+      source: 'fallback',
+    };
   }
 
   const safeDelimitedText = String(text).replace(/<\/?fan_message>/gi, '');
@@ -159,7 +214,7 @@ export async function moderateMessage(text) {
     temperature: 0,
     maxTokens: 512,
     timeoutMs: MODERATION_TIMEOUT_MS,
-    priority: 'core',
+    lane: 'moderation',
     messages: [
       {
         role: 'system',
@@ -174,24 +229,38 @@ export async function moderateMessage(text) {
   });
 
   if (!content) {
+    if (local.status === 'ambiguous') {
+      console.warn('Moderation fallback: Groq unavailable; returning 503 for borderline message');
+      return {
+        allowed: false,
+        unavailable: true,
+        reason: local.reason,
+        source: 'fallback',
+      };
+    }
     console.warn('Moderation fallback: Groq unavailable or budget exhausted; keeping Layer 1 decision');
-    return { allowed: true, reason: '', source: 'fallback' };
+    return { allowed: true, unavailable: false, reason: '', source: 'fallback' };
   }
 
   try {
     const verdict = parseVerdictJson(content);
     if (!verdict) {
       console.warn('Moderation fallback: invalid JSON from Groq');
-      return { allowed: true, reason: '', source: 'fallback' };
+      return local.status === 'ambiguous'
+        ? { allowed: false, unavailable: true, reason: local.reason, source: 'fallback' }
+        : { allowed: true, unavailable: false, reason: '', source: 'fallback' };
     }
 
     return {
       allowed: verdict.allowed,
+      unavailable: false,
       reason: verdict.allowed ? '' : verdict.reason || 'Blocked by moderation',
       source: 'groq',
     };
   } catch (err) {
     console.warn(`Moderation fallback: ${err.message}`);
-    return { allowed: true, reason: '', source: 'fallback' };
+    return local.status === 'ambiguous'
+      ? { allowed: false, unavailable: true, reason: local.reason, source: 'fallback' }
+      : { allowed: true, unavailable: false, reason: '', source: 'fallback' };
   }
 }
