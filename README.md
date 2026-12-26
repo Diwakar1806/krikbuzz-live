@@ -76,8 +76,8 @@
                     v                           v
       +---------------------------+   +-----------------------------+
       | MongoDB Atlas (M0 Free)   |   | Groq Chat Completions API   |
-      | Users, Matches, Balls,    |   | Shared budget: 24/min       |
-      | Predictions, ChatMessages |   | (8 reserved for core match) |
+      | Users, Matches, Balls,    |   | Shared cap: 24 calls/min    |
+      | Predictions, ChatMessages |   | 6 concurrent across lanes  |
       +---------------------------+   +-----------------------------+
 ```
 
@@ -141,9 +141,9 @@ Base prefix: `/api` (JSON body limit `32kb`, malformed JSON → `400`, oversized
 
 ### 2. How do you guarantee zero-hallucination AI answers and protect Groq quota?
 - **Deterministic source of truth:** `buildMatchStats` computes batting, bowling, extras, fall of wickets, overs, and chase math strictly from MongoDB `Match` + `Ball` documents — the LLM never does arithmetic.
-- **Shared priority budget (`callGroqChat` in `server/services/ai.js`):** Caps total calls at `MAX_CONCURRENT_GROQ_CALLS = 6` and `MAX_GROQ_CALLS_PER_MIN = 24`, reserving `CORE_RESERVED_SLOTS = 8` exclusively for core match callers (`/ask`, live commentary, innings summaries, **and Layer-2 chat moderation**). Catalog routes (`/api/leagues/ask`, `/api/stadiums/ask`) pass `priority: 'catalog'` and cap at `16/min`.
+- **Shared lane budget (`callGroqChat` in `server/services/ai.js`):** Allows up to 6 concurrent calls, with lane caps of ask `10/min`, moderation `10/min`, background `6/min`, and catalog `4/min`. A shared aggregate cap defaults to `GROQ_TOTAL_MAX_PER_MIN=24` so the combined lanes cannot exceed the configured provider allowance.
 - **Shared `429` circuit breaker:** Honors `Retry-After` (numeric seconds or HTTP-date, default `45s`, max `10 min`) across commentary, Q&A, innings summaries, and moderation, failing gracefully to deterministic stats/templates.
-- **Refusal guardrails & numeric fact verification:** Format-aware `isFormatMismatch` + `UNGROUNDED_TOPIC_PATTERN` refuse weather, pitch, umpires, careers, future predictions, and prompt injections with `"I don't have that information in the current match data."` `buildAllowedFactNumbers` + `validateGroundedClaims` verify **every** `X/Y` score pair, bowler figure, and standalone number (allowing 1- or 2-decimal rounding of verified rates/economies), plus `containsExternalPlayerMention`, **before** any match answer or Groq innings highlight can return `grounded: true` — falling back to deterministic facts (`source: 'guardrail'`) on any mismatch. League Q&A validates season answers via `isGroundedLeagueSeasonReply`; stadium Q&A checks capacities via `hasUngroundedCapacityNumber`.
+- **Refusal guardrails & claim verification:** Format-aware `isFormatMismatch` + `UNGROUNDED_TOPIC_PATTERN` refuse weather, pitch, umpires, careers, future predictions, and prompt injections with `"I don't have that information in the current match data."` `buildAllowedFactNumbers` + `validateGroundedClaims` verify score pairs, player stats, and standalone numbers, reject unsupported narrative words, and check external player names before a match answer or Groq innings highlight can return `grounded: true`. Invalid answers fall back to deterministic facts (`source: 'guardrail'`). League Q&A validates season answers via `isGroundedLeagueSeasonReply`; stadium Q&A checks capacities via `hasUngroundedCapacityNumber`.
 - **Non-blocking async generation:** Live ball commentary (key moments only when viewers exist, unless `GROQ_COMMENTARY_MODE=all`) and optional Groq innings-summary enrichment run **strictly after** live ball fan-out and synchronous deterministic summary persistence, so ball latency is never tied to Groq latency.
 
 ### 2b. `demo` Live Delivery Cadence (3s + Catch-Up Guard)
@@ -193,7 +193,7 @@ cd client && npm ci && npm run dev
 ```bash
 # 1. Offline server unit tests (zero DB, zero network, zero API key required)
 cd server && npm test
-# Latest verified run: 30 pass / 0 fail (7 suites)
+# Latest verified run: 34 pass / 0 fail (7 suites)
 
 # 2. Strict live integration + 50-client WS fan-out & replay gate
 # LOCALHOST OR DISPOSABLE STAGING ONLY (creates disposable_itest_* accounts, predictions, and chat rows!)

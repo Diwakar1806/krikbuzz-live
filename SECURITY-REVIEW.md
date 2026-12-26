@@ -23,7 +23,7 @@ All prior audit findings blocking submission (automated tests, strict input vali
   - `POST /api/auth/signup` & `POST /api/auth/login`: **`20 req / 60s`**
   - `POST /api/matches/:id/chat`: **`5 req / 10s`** per user (runs before Groq moderation)
   - `POST /api/matches/:id/ask`, `/api/leagues/ask`, `/api/stadiums/ask`: **`12 req / 60s`**
-- **Shared Groq Priority Budget (`server/services/ai.js`):** `callGroqChat` enforces `MAX_CONCURRENT_GROQ_CALLS = 6`, `MAX_GROQ_CALLS_PER_MIN = 24`, and reserves `CORE_RESERVED_SLOTS = 8` for core match callers (catalog endpoints capped at `16/min`).
+- **Shared Groq Lane Budget (`server/services/ai.js`):** `callGroqChat` enforces up to 6 concurrent calls, per-lane caps (ask `10/min`, moderation `10/min`, background `6/min`, catalog `4/min`), and an aggregate `GROQ_TOTAL_MAX_PER_MIN` cap (default `24/min`).
 - **Shared `429` Circuit Breaker:** Parses numeric and HTTP-date `Retry-After` headers (default `45s`, capped at `10 min`) across commentary, `/ask`, innings summaries, catalog Q&A, and moderation, degrading cleanly to deterministic fallbacks.
 
 ### Transport, Browser & Header Hardening
@@ -39,7 +39,7 @@ All prior audit findings blocking submission (automated tests, strict input vali
 ### Two-Layer Chat Moderation Policy
 - **Layer 1 (local deterministic, always on — `server/services/moderation.js`):** Unicode `NFKC` normalization, zero-width stripping, **Cyrillic & Greek homoglyph folding**, repetition collapse, leetspeak folding (incl. mid-word `!`), spaced-letter and punctuation-collapsed evasion detection, slur/threat/phishing filters, and flood detection — preserving positive cricket idioms.
 - **Layer 2 (Groq classifier):** Wraps untrusted fan text in `<fan_message>...</fan_message>` tags to resist prompt injection.
-- **Documented Availability Trade-Off:** If Groq is unconfigured, timed out (`4s`), or cooling down (`429`), Layer 2 **fails open** after Layer 1 passes so third-party LLM outages do not freeze live chat.
+- **Outage behavior:** Clear abuse is blocked locally. A narrow allowlist keeps familiar safe cricket phrases available; unclassified text fails closed with `503` if Groq is unconfigured, timed out (`4s`), returns invalid output, or is cooling down (`429`).
 
 ### WebSocket DoS & Ordering Hardening (`server/services/wsHub.js`)
 - `maxPayload: 4096`, `try/catch` URL parsing, `matchId` allowlist regex + short-TTL cached `Match.exists()` check (`1008` policy close on invalid/unknown matches).
@@ -53,11 +53,12 @@ All prior audit findings blocking submission (automated tests, strict input vali
 
 ## Automated Test Coverage
 
-- **Unit Suite (`cd server && npm test`):** **28 pass / 0 fail** (7 suites) covering scorecard math, dynamic DRS (`0/1/2/3`), prediction matrix, commentary templates, match stats/grounding/refusals, G2 3-highlight innings summaries, Layer-1 homoglyph/leetspeak/idiom moderation, 32-league catalog & fallback Q&A, and 26-stadium catalog & fallback Q&A.
-- **Integration Suite (`cd server && REQUIRE_INTEGRATION=1 npm run test:integration`):** **11 end-to-end tests** in `server/test/integration.test.js` covering health/error shapes, auth/RBAC/72-byte password check, strict prediction types & `totalCount`, chat moderation & `Retry-After` `429`, grounded `/ask` refusal, **50-client concurrent WS fan-out (`<1000ms`)**, gapless reconnect replay, future-cursor clamping, `1008` unknown-match close, leagues/stadiums API caps, and `completed-kpl-1` 1:1 scorecard reconciliation + DRS quotas.
+- **Unit Suite (`cd server && npm test`):** **34 pass / 0 fail** (7 suites) covering scorecard math, dynamic DRS (`0/1/2/3`), prediction matrix, commentary templates, match stats/grounding/refusals, G2 3-highlight innings summaries, Layer-1 homoglyph/leetspeak/idiom moderation, aggregate Groq budgets, simulator timeout serialization, 32-league catalog & fallback Q&A, and 26-stadium catalog & fallback Q&A.
+- **Integration Suite (`cd server && npm run test:integration`):** Strict by default; **11 end-to-end tests** in `server/test/integration.test.js` cover health/error shapes, auth/RBAC/72-byte password check, strict prediction types & `totalCount`, chat moderation & `Retry-After` `429`, grounded `/ask` refusal, **50-client concurrent WS fan-out (`<1000ms`)**, gapless reconnect replay, future-cursor clamping, `1008` unknown-match close, leagues/stadiums API caps, and `completed-kpl-1` 1:1 scorecard reconciliation + DRS quotas. Run only against localhost or explicitly disposable staging.
 - **Frontend Gates (`client/`):** `tsc -p tsconfig.app.json --noEmit`, `tsc -p tsconfig.node.json --noEmit`, `oxlint` (**0 warnings / 0 errors** across 72 files), and `npm run build`.
 
 ## Residual Risks & Horizontal Scaling Notes
+- **Simulator Timeout Safety:** A tick request times out for its caller after `12s`, but its match gate stays held until the underlying operation settles; MongoDB socket operations are bounded at `20s` so a late DB operation cannot overlap a newer tick indefinitely.
 - **Single-Instance State:** In-memory `rooms`, `rateLimit` Maps, `groqCooldownUntil`, `scorecardCache`, and simulator mutexes are appropriate for a single-instance deployment; scaling to 100k concurrent fans requires moving pub/sub, replay tails, rate limits, circuit breakers, caches, and leader election to **Redis** (see [README.md](README.md)).
 - **Browser Offline Cache:** `localStorage` caches non-sensitive public match scorecards (`krikbuzz_offline_scorecard_*`), replay cursors, and local upcoming-match notes; JWT tokens should be rotated if any device compromise is suspected.
 - **Secret Hygiene:** `server/.env`, `node_modules/`, and `dist/` are excluded via `.gitignore` and never committed. Rotate `JWT_SECRET`, `ADMIN_PASSWORD`, or `GROQ_API_KEY` if ever exposed outside hosting dashboards.

@@ -1066,6 +1066,22 @@ describe('utils/matchStats.js', () => {
     );
     assert.equal(qualBad.valid, false);
     assert.match(qualBad.reason, /unsupported_qualitative_claim/i);
+
+    const unverifiedNarrative = validateGroundedClaims(
+      'A beautiful partnership carried them through the innings.',
+      stats,
+      match
+    );
+    assert.equal(unverifiedNarrative.valid, false);
+    assert.match(unverifiedNarrative.reason, /unsupported_narrative_claim/i);
+
+    const embellishedScore = validateGroundedClaims(
+      'A beautiful partnership carried them to 18/2.',
+      stats,
+      match
+    );
+    assert.equal(embellishedScore.valid, false);
+    assert.match(embellishedScore.reason, /unsupported_narrative_claim/i);
   });
 
   it('4-lane Groq budget isolates moderation bursts from ask capacity', () => {
@@ -1093,15 +1109,74 @@ describe('utils/matchStats.js', () => {
     }
   });
 
-  it('withLock times out stalled operation with generation guard and lets next tick succeed', async () => {
-    await assert.rejects(
-      () => withLock('unit-timeout-match', () => new Promise(() => {}), { timeoutMs: 40 }),
-      /timed out/i
+  it('enforces an aggregate Groq cap across isolated workload lanes', () => {
+    const previousCap = process.env.GROQ_TOTAL_MAX_PER_MIN;
+    resetGroqBudgetForTest();
+    try {
+      delete process.env.GROQ_TOTAL_MAX_PER_MIN;
+      for (let i = 0; i < 10; i += 1) {
+        assert.equal(tryAcquireGroqSlot('ask'), true);
+        releaseGroqSlot('ask');
+      }
+      for (let i = 0; i < 10; i += 1) {
+        assert.equal(tryAcquireGroqSlot('moderation'), true);
+        releaseGroqSlot('moderation');
+      }
+      for (let i = 0; i < 4; i += 1) {
+        assert.equal(tryAcquireGroqSlot('background'), true);
+        releaseGroqSlot('background');
+      }
+
+      assert.equal(tryAcquireGroqSlot('catalog'), false);
+      assert.deepEqual(getGroqBudgetSnapshot().total, {
+        usedInWindow: 24,
+        maxPerMin: 24,
+        remaining: 0,
+      });
+
+      resetGroqBudgetForTest();
+      process.env.GROQ_TOTAL_MAX_PER_MIN = '2';
+      assert.equal(tryAcquireGroqSlot('ask'), true);
+      releaseGroqSlot('ask');
+      assert.equal(tryAcquireGroqSlot('catalog'), true);
+      releaseGroqSlot('catalog');
+      assert.equal(tryAcquireGroqSlot('background'), false);
+      assert.equal(getGroqBudgetSnapshot().total.remaining, 0);
+    } finally {
+      if (previousCap === undefined) {
+        delete process.env.GROQ_TOTAL_MAX_PER_MIN;
+      } else {
+        process.env.GROQ_TOTAL_MAX_PER_MIN = previousCap;
+      }
+      resetGroqBudgetForTest();
+    }
+  });
+
+  it('withLock retains its gate after timeout until late work settles', async () => {
+    const order = [];
+    let finishFirst;
+    const first = withLock(
+      'unit-timeout-match',
+      () =>
+        new Promise((resolve) => {
+          finishFirst = () => {
+            order.push('first-settled');
+            resolve('late result');
+          };
+        }),
+      { timeoutMs: 30 }
     );
-    const nextResult = await withLock('unit-timeout-match', async () => 'recovered', {
-      timeoutMs: 200,
+    await assert.rejects(() => first, /timed out/i);
+
+    const second = withLock('unit-timeout-match', async () => {
+      order.push('second-started');
+      return 'recovered';
     });
-    assert.equal(nextResult, 'recovered');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(order, []);
+    finishFirst();
+    assert.equal(await second, 'recovered');
+    assert.deepEqual(order, ['first-settled', 'second-started']);
   });
 
   it('batting DRS eligibility permits only lbw and caught dismissals with exact before statements', () => {
@@ -1179,6 +1254,19 @@ describe('services/moderation.js (Layer 1 offline)', () => {
     assert.equal(borderlineVerdict.unavailable, true);
     assert.equal(borderlineVerdict.source, 'fallback');
 
+    const unknownAbuse = classifyLocalModeration('I will find you after the game and hurt you');
+    assert.equal(unknownAbuse.status, 'blocked');
+    assert.equal(
+      classifyLocalModeration('I will find you after the game\nand hurt you').status,
+      'blocked'
+    );
+    const unknownVerdict = await moderateMessage('I will find you after the game and hurt you');
+    assert.equal(unknownVerdict.allowed, false);
+    assert.equal(unknownVerdict.unavailable, false);
+
+    const unknownMessage = classifyLocalModeration('That official should be removed from the stadium');
+    assert.equal(unknownMessage.status, 'ambiguous');
+
     const safe = await moderateMessage('He destroyed that bowling attack!');
     assert.equal(safe.allowed, true);
     assert.equal(safe.unavailable, false);
@@ -1187,6 +1275,10 @@ describe('services/moderation.js (Layer 1 offline)', () => {
     const safe2 = await moderateMessage('Murdered that ball over mid-wicket!');
     assert.equal(safe2.allowed, true);
     assert.equal(safe2.unavailable, false);
+
+    const safe3 = await moderateMessage('Great over 1!');
+    assert.equal(safe3.allowed, true);
+    assert.equal(safe3.unavailable, false);
   });
 });
 

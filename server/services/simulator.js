@@ -934,20 +934,25 @@ export function withLock(
     .catch(() => {})
     .then(async () => {
       activeLockTokens.set(matchId, lockToken);
+      const operation = Promise.resolve().then(fn);
+
+      // A timeout rejects the caller, but it cannot cancel a Mongoose operation
+      // that is already in flight. Keep the match gate held until that operation
+      // actually settles so a late write cannot overlap the next tick.
+      operation.then(releaseIfCurrent, releaseIfCurrent);
       try {
         return await withTimeout(
-          Promise.resolve().then(fn),
+          operation,
           timeoutMs,
           `simulator lock (${matchId})`
         );
       } catch (err) {
         if (err?.message?.includes('timed out')) {
-          console.warn(`Simulator lock recovery for ${matchId}: ${err.message}`);
+          console.warn(
+            `Simulator operation timed out for ${matchId}; retaining its lock until the operation settles`
+          );
         }
         throw err;
-      } finally {
-        // Generation token guarantees a late-settling operation can never release a newer lock
-        releaseIfCurrent();
       }
     });
 }

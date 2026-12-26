@@ -12,6 +12,7 @@ const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_COOLDOWN_MS = 45_000;
 const MAX_COOLDOWN_MS = 10 * 60_000;
 const GROQ_BUDGET_WINDOW_MS = 60_000;
+const DEFAULT_GROQ_TOTAL_MAX_PER_MIN = 24;
 const MAX_SCORECARD_CACHE_ENTRIES = 100;
 const REFUSAL_MESSAGE = "I don't have that information in the current match data.";
 const REFUSAL_PATTERN = /don't have that information/i;
@@ -31,6 +32,7 @@ const groqLaneState = {
   background: { active: 0, timestamps: [] },
   catalog: { active: 0, timestamps: [] },
 };
+const groqGlobalState = { timestamps: [] };
 
 // Shared 429 circuit breaker across all lanes
 let groqCooldownUntil = 0;
@@ -115,18 +117,40 @@ function pruneGroqLaneWindow(state, now) {
   }
 }
 
+function pruneGroqGlobalWindow(now) {
+  const cutoff = now - GROQ_BUDGET_WINDOW_MS;
+  while (groqGlobalState.timestamps.length > 0 && groqGlobalState.timestamps[0] <= cutoff) {
+    groqGlobalState.timestamps.shift();
+  }
+}
+
+function getGroqTotalMaxPerMin() {
+  // Resolve this at request time because index.js loads dotenv after static imports.
+  const configured = Number(process.env.GROQ_TOTAL_MAX_PER_MIN);
+  return Number.isSafeInteger(configured) && configured > 0
+    ? Math.min(configured, 1000)
+    : DEFAULT_GROQ_TOTAL_MAX_PER_MIN;
+}
+
 export function tryAcquireGroqSlot(lane = 'ask') {
   const resolved = resolveGroqLane(lane);
   const cfg = GROQ_LANES[resolved];
   const state = groqLaneState[resolved];
   const now = Date.now();
+  const totalMaxPerMin = getGroqTotalMaxPerMin();
   pruneGroqLaneWindow(state, now);
+  pruneGroqGlobalWindow(now);
 
-  if (state.active >= cfg.maxConcurrent || state.timestamps.length >= cfg.maxPerMin) {
+  if (
+    state.active >= cfg.maxConcurrent ||
+    state.timestamps.length >= cfg.maxPerMin ||
+    groqGlobalState.timestamps.length >= totalMaxPerMin
+  ) {
     return false;
   }
   state.active += 1;
   state.timestamps.push(now);
+  groqGlobalState.timestamps.push(now);
   return true;
 }
 
@@ -138,6 +162,8 @@ export function releaseGroqSlot(lane = 'ask') {
 
 export function getGroqBudgetSnapshot() {
   const now = Date.now();
+  const totalMaxPerMin = getGroqTotalMaxPerMin();
+  pruneGroqGlobalWindow(now);
   const snapshot = {};
   for (const lane of Object.keys(GROQ_LANES)) {
     const cfg = GROQ_LANES[lane];
@@ -151,6 +177,11 @@ export function getGroqBudgetSnapshot() {
       remaining: Math.max(0, cfg.maxPerMin - state.timestamps.length),
     };
   }
+  snapshot.total = {
+    usedInWindow: groqGlobalState.timestamps.length,
+    maxPerMin: totalMaxPerMin,
+    remaining: Math.max(0, totalMaxPerMin - groqGlobalState.timestamps.length),
+  };
   return snapshot;
 }
 
@@ -160,6 +191,7 @@ export function resetGroqBudgetForTest() {
     groqLaneState[lane].active = 0;
     groqLaneState[lane].timestamps = [];
   }
+  groqGlobalState.timestamps = [];
 }
 
 /**
@@ -533,6 +565,13 @@ const QUALITATIVE_FABRICATION_PATTERNS = [
   /\bcareer\s+(?:average|best|hundreds|record)\b/i,
 ];
 
+// Groq may only use language that is either copied from verified ball/DRS text
+// or composed from this small set of stat-reporting words. Unknown narrative
+// words force the deterministic fallback, including when attached to a true score.
+const GROUNDED_CLAIM_WORDS = new Set(
+  (`a an the is are was were be been being has have had do does did can will currently now at on off from to in for by with and but while or about approximately around over overs after before of score scored make made hit struck smashed finished finish took taken conceded stand stands standing reached reach total run runs wicket wickets ball balls innings inning team side batter bowler batting bowling rate rrr crr required need needs needed remain remaining target chase chasing first second extra extras wide wides noball noballs four fours six sixes boundary boundaries out lbw caught bowled not yet this that these those they them he she his her their it its as rr until`).split(/\s+/)
+);
+
 const SHORT_NAME_STOPWORDS = new Set(['in', 'it', 'is', 'on', 'us', 'as', 'at', 'or', 'no', 'to']);
 
 function escapeRegExp(text) {
@@ -720,6 +759,37 @@ function collectVerifiedQualitativeText(stats, match) {
   return parts.join(' ').toLowerCase();
 }
 
+function normalizeClaimText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+function findUnsupportedClaimWord(clause, playerMatchers, teamMatchers, verifiedText) {
+  const normalizedClause = normalizeClaimText(clause);
+  const normalizedVerified = normalizeClaimText(verifiedText);
+  if (normalizedClause && normalizedVerified.includes(normalizedClause)) {
+    return null;
+  }
+
+  let remaining = String(clause || '');
+  for (const matcher of playerMatchers) {
+    for (const regex of matcher.regexes) {
+      remaining = remaining.replace(regex, ' ');
+    }
+  }
+  for (const matcher of teamMatchers) {
+    for (const regex of matcher.regexes) {
+      remaining = remaining.replace(regex, ' ');
+    }
+  }
+
+  const words = remaining.match(/\p{L}+/gu) || [];
+  return words.find((word) => !GROUNDED_CLAIM_WORDS.has(word.toLowerCase())) || null;
+}
+
 function buildStrictEntityStatSets(stats) {
   const runsValues = new Set();
   const ballsValues = new Set();
@@ -818,6 +888,19 @@ export function validateGroundedClaims(text, stats, match = null) {
           };
         }
       }
+    }
+
+    const unsupportedWord = findUnsupportedClaimWord(
+      clause,
+      playerMatchers,
+      teamMatchers,
+      verifiedText
+    );
+    if (unsupportedWord) {
+      return {
+        valid: false,
+        reason: `unsupported_narrative_claim (${unsupportedWord})`,
+      };
     }
   }
 

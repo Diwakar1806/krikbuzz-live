@@ -159,7 +159,11 @@ async function start() {
     throw new Error('JWT_SECRET environment variable must be at least 16 characters');
   }
 
-  await mongoose.connect(MONGODB_URI);
+  await mongoose.connect(MONGODB_URI, {
+    // Bound stalled socket operations so a timed-out simulator callback can
+    // eventually settle and safely release its per-match gate.
+    socketTimeoutMS: 20_000,
+  });
   console.log('Connected to MongoDB');
 
   await seedAdmin();
