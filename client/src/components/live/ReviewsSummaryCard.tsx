@@ -65,7 +65,7 @@ export function ReviewsSummaryCard({ match }: ReviewsSummaryCardProps) {
         type="button"
         onClick={handleToggle}
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between gap-2 text-left"
+        className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
       >
         <span
           className={`${theme.headingFontClass} flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-950 uppercase`}

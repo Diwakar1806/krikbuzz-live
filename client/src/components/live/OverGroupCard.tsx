@@ -188,7 +188,7 @@ export function OverGroupCard({
           onClick={() => setUserExpanded((prev) => !prev)}
           aria-expanded={isExpanded}
           aria-label={`Cycle ${cycle}, Innings ${innings}, Over ${over} summary (${totalRuns} runs, ${totalWickets} wickets)`}
-          className={`${headerClass} transition-colors hover:bg-white`}
+          className={`${headerClass} min-h-[40px] transition-colors hover:bg-white`}
         >
           {headerContent}
         </button>

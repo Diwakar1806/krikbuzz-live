@@ -201,7 +201,7 @@ export function LeaderboardPanel({ matchId }: LeaderboardPanelProps) {
           <button
             type="button"
             onClick={() => void leaderboardQuery.refetch()}
-            className="mt-3 inline-flex items-center gap-1 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+            className="mt-3 inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             Retry

@@ -238,7 +238,7 @@ export function AppShell({
                     type="button"
                     onClick={() => onNavigateRoute(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`group relative inline-flex h-9 items-center rounded-lg px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright lg:px-3 ${
+                    className={`group relative inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neon-sky-bright lg:px-3 ${
                       isActive
                         ? 'bg-white/8 font-bold'
                         : 'font-semibold hover:bg-white/5'
@@ -286,7 +286,7 @@ export function AppShell({
                 type="button"
                 onClick={onOpenGlobalSearch}
                 aria-label="Search matches, players, teams, or series"
-                className="ml-2 inline-flex h-9 items-center gap-2 rounded-full border border-white/20 bg-stadium-deep/60 px-4 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-stadium-elevated/80 hover:text-white"
+                className="ml-2 inline-flex min-h-[40px] items-center gap-2 rounded-full border border-white/20 bg-stadium-deep/60 px-4 py-1.5 text-xs font-semibold text-slate-200 transition-colors hover:border-emerald-400/50 hover:bg-stadium-elevated/80 hover:text-white"
               >
                 <Search className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />
                 <span>Search</span>
@@ -334,7 +334,7 @@ export function AppShell({
                     onClick={onOpenChatRail}
                     onMouseEnter={() => onPrefetchTab?.('chat')}
                     onFocus={() => onPrefetchTab?.('chat')}
-                    className="hidden h-8 items-center gap-1.5 rounded-lg border border-neon-emerald/40 bg-neon-emerald/12 px-3 text-xs font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/22 lg:inline-flex"
+                    className="hidden min-h-[40px] items-center gap-1.5 rounded-lg border border-neon-emerald/40 bg-neon-emerald/12 px-3 text-xs font-semibold text-neon-emerald-bright transition-colors hover:bg-neon-emerald/22 lg:inline-flex"
                   >
                     <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Show Chat</span>
@@ -474,7 +474,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onReconnect}
-              className="rounded-md bg-neon-crimson/25 px-2.5 py-1 font-semibold text-white transition-colors hover:bg-neon-crimson/35"
+              className="inline-flex min-h-[40px] items-center rounded-md bg-neon-crimson/25 px-3 font-semibold text-white transition-colors hover:bg-neon-crimson/35"
             >
               Retry
             </button>
@@ -495,7 +495,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="rounded-md bg-neon-amber/25 px-2.5 py-1 font-semibold text-neon-gold transition-colors hover:bg-neon-amber/35"
+                className="inline-flex min-h-[40px] items-center rounded-md bg-neon-amber/25 px-3 font-semibold text-neon-gold transition-colors hover:bg-neon-amber/35"
               >
                 Sign in
               </button>
@@ -503,7 +503,7 @@ export function AppShell({
                 type="button"
                 onClick={onDismissSessionNotice}
                 aria-label="Dismiss session notice"
-                className="rounded p-1 text-amber-200 transition-colors hover:bg-neon-amber/20"
+                className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded text-amber-200 transition-colors hover:bg-neon-amber/20"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>

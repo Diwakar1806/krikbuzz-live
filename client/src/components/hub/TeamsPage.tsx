@@ -105,7 +105,7 @@ export function TeamsPage({ onSelectMatch }: TeamsPageProps) {
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear team filter"
-                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 hover:text-slate-950"
+                className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200 hover:text-slate-950"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -128,7 +128,7 @@ export function TeamsPage({ onSelectMatch }: TeamsPageProps) {
               type="button"
               onClick={() => setGenderFilter(opt.id)}
               aria-pressed={active}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                 active
                   ? opt.id === 'women'
                     ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'
@@ -267,7 +267,7 @@ export function TeamsPage({ onSelectMatch }: TeamsPageProps) {
                     <button
                       type="button"
                       onClick={() => onSelectMatch(team.liveMatchId!)}
-                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 px-3.5 text-xs font-bold text-white shadow-sm transition-transform hover:translate-x-0.5"
+                      className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 px-3.5 text-xs font-bold text-white shadow-sm transition-transform hover:translate-x-0.5"
                     >
                       <span>Watch Live</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

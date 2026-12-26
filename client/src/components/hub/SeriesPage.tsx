@@ -142,7 +142,7 @@ export function SeriesPage() {
               type="button"
               onClick={() => setGenderFilter(opt.id)}
               aria-pressed={active}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                 active
                   ? opt.id === 'women'
                     ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'

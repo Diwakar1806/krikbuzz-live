@@ -83,7 +83,7 @@ export function AdminControlBar({
           type="button"
           onClick={handleSimulate}
           disabled={simulateMutation.isPending}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-neon-amber to-neon-gold px-3.5 py-2 text-xs font-bold text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-neon-amber to-neon-gold px-3.5 py-2 text-xs font-bold text-stadium-deep shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {simulateMutation.isPending ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />

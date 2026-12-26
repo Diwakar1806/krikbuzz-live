@@ -149,7 +149,7 @@ export function ChatSection({
         <button
           type="button"
           onClick={() => void chatQuery.refetch()}
-          className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800"
+          className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-rose-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-800"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Retry
@@ -202,7 +202,7 @@ export function ChatSection({
       <button
         type="button"
         onClick={() => scrollToBottom(false)}
-        className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-transform hover:scale-105"
+        className="pointer-events-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-gradient-to-r from-neon-sky to-neon-emerald px-4 py-1.5 text-xs font-bold text-stadium-deep shadow-[0_8px_24px_rgba(14,165,233,0.4)] transition-transform hover:scale-105"
       >
         <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
         <span>
@@ -243,7 +243,7 @@ export function ChatSection({
               onClick={() => void chatQuery.refetch()}
               aria-label="Refresh chat messages"
               title="Refresh chat"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-blue-600 hover:bg-white"
+              className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-blue-600 hover:bg-white"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${chatQuery.isFetching ? 'animate-spin text-blue-700' : ''}`}
@@ -256,7 +256,7 @@ export function ChatSection({
                 onClick={onCloseRail}
                 aria-label="Hide live chat"
                 title="Hide chat"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-rose-600 hover:bg-white"
+                className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-900/15 bg-white/80 text-slate-800 transition-colors hover:border-rose-600 hover:bg-white"
               >
                 <PanelRightClose className="h-4 w-4" aria-hidden="true" />
               </button>

@@ -488,7 +488,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
           <button
             type="button"
             onClick={stopVoiceCapture}
-            className="rounded-lg bg-violet-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-violet-800"
+            className="inline-flex min-h-[40px] items-center rounded-lg bg-violet-700 px-3 text-[11px] font-semibold text-white hover:bg-violet-800"
           >
             Stop
           </button>
@@ -510,7 +510,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
           <button
             type="button"
             onClick={() => setVoiceError(null)}
-            className="shrink-0 text-[11px] font-bold text-rose-800 underline"
+            className="inline-flex min-h-[40px] shrink-0 items-center px-2 text-[11px] font-bold text-rose-800 underline"
           >
             Dismiss
           </button>

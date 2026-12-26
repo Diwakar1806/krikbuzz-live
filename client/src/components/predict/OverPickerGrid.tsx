@@ -68,7 +68,7 @@ export function OverPickerGrid({
                 type="button"
                 onClick={() => onSelectInnings(innNum)}
                 aria-pressed={isSelected}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors ${
                   isSelected
                     ? 'border-indigo-700 bg-white text-slate-950 shadow-xs'
                     : 'border-slate-900/15 bg-white/55 text-slate-800 hover:border-indigo-500/60 hover:bg-white/85'
@@ -94,7 +94,7 @@ export function OverPickerGrid({
           <button
             type="button"
             onClick={onJumpToNextOpen}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-emerald-700/45 bg-emerald-100 px-3 text-[11px] font-bold text-emerald-950 transition-colors hover:bg-emerald-200"
+            className="inline-flex min-h-[40px] items-center gap-1 rounded-full border border-emerald-700/45 bg-emerald-100 px-3 text-[11px] font-bold text-emerald-950 transition-colors hover:bg-emerald-200"
           >
             <Sparkles className="h-3 w-3 text-emerald-800" aria-hidden="true" />
             <span>Next open</span>

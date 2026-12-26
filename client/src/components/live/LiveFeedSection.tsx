@@ -263,7 +263,7 @@ export function LiveFeedSection({
               <button
                 type="button"
                 onClick={() => setActiveFilter('all')}
-                className="mt-4 rounded-xl border border-blue-700/40 bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
+                className="mt-4 inline-flex min-h-[40px] items-center rounded-xl border border-blue-700/40 bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-blue-800"
               >
                 Clear filter
               </button>

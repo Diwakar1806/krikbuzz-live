@@ -161,7 +161,7 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                   type="button"
                   onClick={() => void handleCopy()}
                   aria-label={copied ? 'Answer copied' : 'Copy answer'}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-900/15 bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-800 transition-colors hover:border-violet-500 hover:bg-violet-50"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-900/15 bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-800 transition-colors hover:border-violet-500 hover:bg-violet-50"
                 >
                   {copied ? (
                     <>

@@ -311,7 +311,7 @@ export function WormChart({
               type="button"
               onClick={() => setShowInn1((prev) => !prev)}
               aria-pressed={showInn1}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-opacity ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-opacity ${
                 showInn1
                   ? 'border-slate-900/20 bg-white text-slate-950 shadow-xs'
                   : 'border-slate-900/15 bg-white/50 text-slate-500 opacity-65'
@@ -330,7 +330,7 @@ export function WormChart({
               type="button"
               onClick={() => setShowInn2((prev) => !prev)}
               aria-pressed={showInn2}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-opacity ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-opacity ${
                 showInn2
                   ? 'border-slate-900/20 bg-white text-slate-950 shadow-xs'
                   : 'border-slate-900/15 bg-white/50 text-slate-500 opacity-65'

@@ -393,7 +393,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear league search"
-              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
+              className="absolute right-1 inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -414,7 +414,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setActiveFilter(pill.id)}
-                className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full border px-3.5 text-xs font-bold transition-colors ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3.5 text-xs font-bold transition-colors ${
                   active
                     ? 'border-violet-900 bg-violet-800 text-white'
                     : 'border-slate-900/15 bg-white/80 text-slate-800 hover:border-violet-700 hover:bg-white'
@@ -437,7 +437,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             role="tab"
             aria-selected={mobilePanel === 'list'}
             onClick={() => setMobilePanel('list')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'list'
                 ? 'bg-emerald-700 text-white'
                 : 'text-slate-800 hover:text-slate-950'
@@ -451,7 +451,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
             role="tab"
             aria-selected={mobilePanel === 'chat'}
             onClick={() => setMobilePanel('chat')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'chat'
                 ? 'bg-violet-800 text-white'
                 : 'text-slate-800 hover:text-slate-950'
@@ -513,7 +513,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                     type="button"
                     onClick={() => setSelectedLeagueId(null)}
                     aria-label="Close selected league panel"
-                    className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] items-center justify-center rounded-xl border border-slate-900/20 bg-white text-slate-800 transition-colors hover:border-rose-600 hover:bg-rose-50 hover:text-rose-800"
+                    className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-slate-900/20 bg-white text-slate-800 transition-colors hover:border-rose-600 hover:bg-rose-50 hover:text-rose-800"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -690,7 +690,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                       onClick={() =>
                         submitQuestion(item.prompt, selectedLeague.id)
                       }
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-violet-700/40 bg-violet-100 px-3 py-1.5 text-left text-xs font-bold text-violet-950 transition-colors hover:bg-violet-800 hover:text-white disabled:opacity-60"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-violet-700/40 bg-violet-100 px-3 py-1.5 text-left text-xs font-bold text-violet-950 transition-colors hover:bg-violet-800 hover:text-white disabled:opacity-60"
                     >
                       <span>{item.label}</span>
                       <ArrowRight
@@ -755,7 +755,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                   setSearchQuery('');
                   setActiveFilter('all');
                 }}
-                className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                className="mt-3 inline-flex min-h-[40px] items-center rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
               >
                 Reset filters
               </button>
@@ -881,7 +881,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  className="rounded-lg border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
+                  className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-900/15 bg-white px-3 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Clear
                 </button>
@@ -903,7 +903,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                 <button
                   type="button"
                   onClick={() => setScopeAllLeagues((prev) => !prev)}
-                  className="rounded-full border border-slate-900/15 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-violet-700 hover:text-violet-900"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-slate-900/15 bg-white px-3 text-[10px] font-bold text-slate-800 transition-colors hover:border-violet-700 hover:text-violet-900"
                 >
                   {scopeAllLeagues
                     ? `Scope to ${selectedLeague.shortName}`
@@ -944,7 +944,7 @@ export function LeaguesPage({ initialLeagueId }: LeaguesPageProps) {
                       type="button"
                       disabled={askMutation.isPending}
                       onClick={() => submitQuestion(prompt)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2.5 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-violet-700 hover:bg-white disabled:opacity-60"
+                      className="flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-violet-700 hover:bg-white disabled:opacity-60"
                     >
                       <span>{prompt}</span>
                       <ArrowRight

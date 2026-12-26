@@ -153,7 +153,7 @@ export function MyPredictionsList({
               type="button"
               onClick={() => setFilter(item.key)}
               aria-pressed={filter === item.key}
-              className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors tabular-nums-strict ${
+              className={`min-h-[40px] rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors tabular-nums-strict ${
                 filter === item.key
                   ? 'bg-blue-700 text-white'
                   : 'text-slate-700 hover:text-slate-950'
@@ -213,7 +213,7 @@ export function MyPredictionsList({
           <button
             type="button"
             onClick={() => void predictionsQuery.refetch()}
-            className="mt-2.5 inline-flex items-center gap-1 rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+            className="mt-2.5 inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
           >
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             Retry

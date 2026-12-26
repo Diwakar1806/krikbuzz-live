@@ -79,7 +79,7 @@ export function BallFilterBar({
               type="button"
               onClick={() => onFilterChange(option.key)}
               aria-pressed={isActive}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-colors ${
+              className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors ${
                 isActive
                   ? option.activeClass
                   : 'border-slate-900/18 bg-white/80 text-slate-800 hover:border-slate-900/35 hover:bg-white'
@@ -105,7 +105,7 @@ export function BallFilterBar({
             type="button"
             onClick={onToggleInningsScope}
             aria-pressed={activeInningsOnly}
-            className={`inline-flex min-h-[38px] shrink-0 items-center rounded-xl border px-2.5 text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center rounded-xl border px-3 text-xs font-bold transition-colors ${
               activeInningsOnly
                 ? 'border-amber-700 bg-amber-600 text-white'
                 : 'border-slate-900/18 bg-white/80 text-slate-800 hover:border-amber-700/50 hover:bg-white'

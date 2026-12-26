@@ -748,7 +748,7 @@ export function MatchListPage({
                   type="button"
                   onClick={() => setGenderFilter(opt.id)}
                   aria-pressed={active}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                     active
                       ? opt.id === 'women'
                         ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'
@@ -778,7 +778,7 @@ export function MatchListPage({
               type="button"
               onClick={onReplayIntro}
               aria-label="Replay batting shot intro"
-              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/65 px-3 text-xs font-semibold text-slate-300 transition-colors hover:border-neon-emerald-bright/55 hover:text-white"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-stadium-border bg-stadium-deep/65 px-3.5 text-xs font-semibold text-slate-300 transition-colors hover:border-neon-emerald-bright/55 hover:text-white"
             >
               <Play className="h-3 w-3 text-neon-emerald-bright" aria-hidden="true" />
               <span>Replay Shot</span>
@@ -842,7 +842,7 @@ export function MatchListPage({
                 <button
                   type="button"
                   onClick={() => setGenderFilter('all')}
-                  className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                  className="mt-3 inline-flex min-h-[40px] items-center rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
                 >
                   Show all live matches
                 </button>
@@ -905,7 +905,7 @@ export function MatchListPage({
                 <button
                   type="button"
                   onClick={() => setGenderFilter('all')}
-                  className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                  className="mt-3 inline-flex min-h-[40px] items-center rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
                 >
                   Show all completed matches
                 </button>

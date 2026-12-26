@@ -435,7 +435,7 @@ export function UpcomingMatchPage({
               key={item.id}
               type="button"
               onClick={() => handleJump(item.id)}
-              className="inline-flex min-h-[36px] shrink-0 items-center rounded-full border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-300 transition-colors hover:border-neon-emerald-bright/50 hover:bg-neon-emerald/12 hover:text-white"
+              className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-stadium-border bg-stadium-deep/70 px-3.5 text-xs font-semibold text-slate-300 transition-colors hover:border-neon-emerald-bright/50 hover:bg-neon-emerald/12 hover:text-white"
             >
               {item.label}
             </button>
@@ -722,7 +722,7 @@ export function UpcomingMatchPage({
                     role="tab"
                     aria-selected={xiTab === 'A'}
                     onClick={() => setXiTab('A')}
-                    className={`min-h-[34px] rounded-lg px-3 text-[11px] font-bold transition-colors ${
+                    className={`min-h-[40px] rounded-lg px-3 text-[11px] font-bold transition-colors ${
                       xiTab === 'A'
                         ? 'bg-blue-700 text-white'
                         : 'text-slate-700 hover:text-slate-950'
@@ -735,7 +735,7 @@ export function UpcomingMatchPage({
                     role="tab"
                     aria-selected={xiTab === 'B'}
                     onClick={() => setXiTab('B')}
-                    className={`min-h-[34px] rounded-lg px-3 text-[11px] font-bold transition-colors ${
+                    className={`min-h-[40px] rounded-lg px-3 text-[11px] font-bold transition-colors ${
                       xiTab === 'B'
                         ? 'bg-emerald-700 text-white'
                         : 'text-slate-700 hover:text-slate-950'
@@ -1129,7 +1129,7 @@ export function UpcomingMatchPage({
                         type="button"
                         aria-pressed={upvoted}
                         onClick={() => toggleTopicVote(topic.id)}
-                        className={`inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-xl border px-2.5 font-mono text-xs font-bold tabular-nums-strict transition-colors ${
+                        className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl border px-3 font-mono text-xs font-bold tabular-nums-strict transition-colors ${
                           upvoted
                             ? 'border-emerald-800 bg-emerald-700 text-white'
                             : 'border-slate-900/15 bg-white text-slate-800 hover:border-emerald-700 hover:text-emerald-900'
@@ -1264,7 +1264,7 @@ export function UpcomingMatchPage({
                         aria-pressed={liked}
                         aria-label={`Like comment by ${comment.author}`}
                         onClick={() => toggleCommentLike(comment.id)}
-                        className={`inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-bold tabular-nums-strict transition-colors ${
+                        className={`inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border px-2.5 font-mono text-[11px] font-bold tabular-nums-strict transition-colors ${
                           liked
                             ? 'border-rose-700 bg-rose-700 text-white'
                             : 'border-slate-900/15 bg-white text-slate-800 hover:border-rose-600 hover:text-rose-800'

@@ -167,7 +167,7 @@ export function ChatComposer({
               )
             }
             className={`${
-              compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-4'
+              compact ? 'min-h-[40px] px-3' : 'min-h-[40px] px-4'
             } rounded-xl bg-slate-950 text-xs font-bold text-white transition-colors hover:bg-slate-800`}
           >
             Sign In
@@ -181,7 +181,7 @@ export function ChatComposer({
               )
             }
             className={`${
-              compact ? 'min-h-[36px] px-3' : 'min-h-[40px] px-3.5'
+              compact ? 'min-h-[40px] px-3' : 'min-h-[40px] px-3.5'
             } rounded-xl border border-slate-900/20 bg-white text-xs font-semibold text-slate-900 transition-colors hover:border-blue-600 hover:bg-sky-50`}
           >
             Create Account
@@ -211,8 +211,8 @@ export function ChatComposer({
             onClick={() => handleCheerClick(cheer)}
             className={`${
               compact
-                ? 'min-h-[28px] px-2.5 text-[10px]'
-                : 'min-h-[32px] px-3 text-[11px]'
+                ? 'min-h-[40px] px-3 text-[11px]'
+                : 'min-h-[40px] px-3 text-[11px]'
             } shrink-0 rounded-full border border-slate-900/15 bg-white/85 font-semibold text-slate-800 transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-950`}
           >
             {cheer}

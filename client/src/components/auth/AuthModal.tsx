@@ -190,7 +190,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
             aria-controls={PANEL_ID}
             tabIndex={mode === 'login' ? 0 : -1}
             onClick={() => switchMode('login')}
-            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               mode === 'login'
                 ? 'bg-neon-sky/20 text-neon-sky-bright ring-1 ring-neon-sky/40'
                 : 'text-slate-400 hover:text-slate-200'
@@ -207,7 +207,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
             aria-controls={PANEL_ID}
             tabIndex={mode === 'signup' ? 0 : -1}
             onClick={() => switchMode('signup')}
-            className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+            className={`min-h-[40px] rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
               mode === 'signup'
                 ? 'bg-neon-emerald/20 text-neon-emerald-bright ring-1 ring-neon-emerald/40'
                 : 'text-slate-400 hover:text-slate-200'
@@ -304,7 +304,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 transition-colors hover:text-white"
+                className="absolute inset-y-0 right-0 flex min-h-[40px] w-10 min-w-[40px] items-center justify-center text-slate-400 transition-colors hover:text-white"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -323,7 +323,7 @@ function AuthModalDialog({ initialMode }: { initialMode: AuthModalMode }) {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-4 py-2.5 text-sm font-semibold text-stadium-deep shadow-lg transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-neon-sky to-neon-emerald px-4 py-2.5 text-sm font-semibold text-stadium-deep shadow-lg transition-opacity hover:opacity-95 disabled:opacity-60"
           >
             {isSubmitting && (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

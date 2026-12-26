@@ -248,7 +248,7 @@ function PlayerProfileModal({ player, onClose }: PlayerProfileModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[38px] items-center rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
           >
             Close
           </button>
@@ -341,7 +341,7 @@ export function PlayersPage({ initialQuery = '' }: PlayersPageProps) {
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Clear player search"
-                className="absolute top-1/2 right-2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
+                className="absolute top-1/2 right-1.5 inline-flex h-10 w-10 min-h-[40px] min-w-[40px] -translate-y-1/2 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -375,7 +375,7 @@ export function PlayersPage({ initialQuery = '' }: PlayersPageProps) {
                 type="button"
                 onClick={() => setGenderFilter(opt.id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                   active
                     ? opt.id === 'women'
                       ? 'border-pink-400/65 bg-pink-500/18 text-pink-100'
@@ -405,7 +405,7 @@ export function PlayersPage({ initialQuery = '' }: PlayersPageProps) {
                 type="button"
                 onClick={() => setRoleFilter(opt.id)}
                 aria-pressed={active}
-                className={`inline-flex min-h-[34px] shrink-0 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors ${
+                className={`inline-flex min-h-[40px] shrink-0 items-center rounded-full border px-3 text-[11px] font-semibold transition-colors ${
                   active
                     ? 'border-neon-sky-bright/60 bg-neon-sky/16 text-white'
                     : 'border-stadium-border bg-stadium-deep/65 text-slate-300 hover:border-slate-500/70 hover:text-white'
@@ -432,7 +432,7 @@ export function PlayersPage({ initialQuery = '' }: PlayersPageProps) {
               setGenderFilter('all');
               setRoleFilter('all');
             }}
-            className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+            className="mt-3 inline-flex min-h-[40px] items-center rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
           >
             Reset filters
           </button>

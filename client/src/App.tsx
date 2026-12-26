@@ -753,7 +753,7 @@ export default function App() {
         <button
           type="button"
           onClick={goHome}
-          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-card/75 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-stadium-border bg-stadium-card/75 px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-neon-sky/45 hover:text-white"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           <span>All Matches</span>

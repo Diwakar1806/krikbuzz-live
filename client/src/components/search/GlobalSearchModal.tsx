@@ -251,7 +251,7 @@ export function GlobalSearchModal({
                 inputRef.current?.focus();
               }}
               aria-label="Clear search query"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
+              className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-stadium-elevated hover:text-white"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -260,7 +260,7 @@ export function GlobalSearchModal({
             type="button"
             onClick={onClose}
             aria-label="Close search dialog"
-            className="inline-flex h-9 w-9 min-h-[36px] min-w-[36px] shrink-0 items-center justify-center rounded-xl border border-stadium-border bg-stadium-card text-slate-200 transition-colors hover:border-neon-crimson/55 hover:bg-neon-crimson/15 hover:text-white"
+            className="inline-flex h-10 w-10 min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl border border-stadium-border bg-stadium-card text-slate-200 transition-colors hover:border-neon-crimson/55 hover:bg-neon-crimson/15 hover:text-white"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -283,7 +283,7 @@ export function GlobalSearchModal({
                         setQuery(term);
                         inputRef.current?.focus();
                       }}
-                      className="rounded-full border border-stadium-border bg-stadium-deep/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-neon-emerald-bright/55 hover:text-white"
+                      className="inline-flex min-h-[40px] items-center rounded-full border border-stadium-border bg-stadium-deep/70 px-3.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-neon-emerald-bright/55 hover:text-white"
                     >
                       {term}
                     </button>
@@ -306,7 +306,7 @@ export function GlobalSearchModal({
                           onSelectMatch(match.id);
                           onClose();
                         }}
-                        className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
+                        className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
                       >
                         <div className="min-w-0">
                           <p className="truncate font-display text-sm font-bold text-white">
@@ -364,7 +364,7 @@ export function GlobalSearchModal({
                         onSelectMatch(match.id);
                         onClose();
                       }}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
+                      className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-display text-sm font-bold text-white">
@@ -390,7 +390,7 @@ export function GlobalSearchModal({
                         onSelectMatch(match.id);
                         onClose();
                       }}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-gold/50 hover:bg-stadium-elevated/70"
+                      className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-gold/50 hover:bg-stadium-elevated/70"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-display text-sm font-bold text-white">
@@ -421,7 +421,7 @@ export function GlobalSearchModal({
                         onSelectUpcomingMatch(match.id);
                         onClose();
                       }}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-sky/50 hover:bg-stadium-elevated/70"
+                      className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-sky/50 hover:bg-stadium-elevated/70"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-display text-sm font-bold text-white">
@@ -462,7 +462,7 @@ export function GlobalSearchModal({
                       onSelectPlayer(player.name);
                       onClose();
                     }}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-sky/55 hover:bg-stadium-elevated/70"
+                    className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-sky/55 hover:bg-stadium-elevated/70"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-display text-sm font-bold text-white">
@@ -500,7 +500,7 @@ export function GlobalSearchModal({
                         onSelectTeam(team);
                         onClose();
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left hover:opacity-90"
+                      className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2.5 text-left hover:opacity-90"
                     >
                       <span
                         className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br font-display text-[10px] font-bold text-white ${team.color}`}
@@ -523,7 +523,7 @@ export function GlobalSearchModal({
                           onSelectMatch(team.liveMatchId!);
                           onClose();
                         }}
-                        className="shrink-0 rounded-lg border border-neon-emerald/45 bg-neon-emerald/15 px-2.5 py-1 text-[10px] font-bold text-neon-emerald-bright hover:bg-neon-emerald/25"
+                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-lg border border-neon-emerald/45 bg-neon-emerald/15 px-3 text-[10px] font-bold text-neon-emerald-bright hover:bg-neon-emerald/25"
                       >
                         Live
                       </button>
@@ -549,7 +549,7 @@ export function GlobalSearchModal({
                       onSelectLeague(league);
                       onClose();
                     }}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-gold/55 hover:bg-stadium-elevated/70"
+                    className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-gold/55 hover:bg-stadium-elevated/70"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-display text-sm font-bold text-white">
@@ -585,7 +585,7 @@ export function GlobalSearchModal({
                       onSelectStadiums(stadium.name);
                       onClose();
                     }}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
+                    className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-emerald/55 hover:bg-stadium-elevated/70"
                   >
                     <div className="min-w-0">
                       <p className="truncate font-display text-sm font-bold text-white">
@@ -622,7 +622,7 @@ export function GlobalSearchModal({
                         onSelectLeagueGuide(rl.id);
                         onClose();
                       }}
-                      className="group flex items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2.5 text-left transition-colors hover:border-neon-violet/55 hover:bg-stadium-elevated/70"
+                      className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-stadium-border/75 bg-stadium-deep/55 px-3.5 py-2 text-left transition-colors hover:border-neon-violet/55 hover:bg-stadium-elevated/70"
                     >
                       <div className="min-w-0">
                         <p className="truncate font-display text-sm font-bold text-white">
@@ -647,7 +647,7 @@ export function GlobalSearchModal({
                     onSelectLeagueGuide(undefined);
                     onClose();
                   }}
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-dashed border-neon-violet/45 bg-neon-violet/8 px-3.5 py-2.5 text-left text-xs font-semibold text-violet-100 transition-colors hover:border-neon-violet-bright/70 hover:bg-neon-violet/16"
+                  className="group flex min-h-[40px] items-center justify-between gap-3 rounded-xl border border-dashed border-neon-violet/45 bg-neon-violet/8 px-3.5 py-2 text-left text-xs font-semibold text-violet-100 transition-colors hover:border-neon-violet-bright/70 hover:bg-neon-violet/16"
                 >
                   <span className="truncate">
                     Search Leagues &amp; Previous Seasons for &ldquo;{trimmed}&rdquo;

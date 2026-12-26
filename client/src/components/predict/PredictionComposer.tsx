@@ -309,7 +309,7 @@ export function PredictionComposer({
                 onConflictChange?.(false);
                 onConflictPickNext();
               }}
-              className="shrink-0 rounded-lg bg-amber-700 px-2.5 py-1 text-[11px] font-bold text-white transition-colors hover:bg-amber-800"
+              className="inline-flex min-h-[40px] shrink-0 items-center rounded-lg bg-amber-700 px-3 text-[11px] font-bold text-white transition-colors hover:bg-amber-800"
             >
               Pick next open over
             </button>

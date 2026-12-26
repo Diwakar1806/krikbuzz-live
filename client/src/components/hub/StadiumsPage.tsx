@@ -504,7 +504,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear stadium search"
-              className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
+              className="absolute right-1 inline-flex h-10 w-10 min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-950"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -522,7 +522,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               type="button"
               aria-pressed={filterMode === 'all'}
               onClick={handleSelectAllMode}
-              className={`min-h-[36px] rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
                 filterMode === 'all'
                   ? 'bg-emerald-800 text-white'
                   : 'text-slate-800 hover:text-slate-950'
@@ -534,7 +534,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
               type="button"
               aria-pressed={filterMode === 'country'}
               onClick={handleSelectCountryMode}
-              className={`min-h-[36px] rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`min-h-[40px] rounded-full px-4 text-xs font-bold transition-colors ${
                 filterMode === 'country'
                   ? 'bg-blue-700 text-white'
                   : 'text-slate-800 hover:text-slate-950'
@@ -574,7 +574,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             role="tab"
             aria-selected={mobilePanel === 'grid'}
             onClick={() => setMobilePanel('grid')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'grid'
                 ? 'bg-emerald-800 text-white'
                 : 'text-slate-800 hover:text-slate-950'
@@ -588,7 +588,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
             role="tab"
             aria-selected={mobilePanel === 'chat'}
             onClick={() => setMobilePanel('chat')}
-            className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
               mobilePanel === 'chat'
                 ? 'bg-teal-800 text-white'
                 : 'text-slate-800 hover:text-slate-950'
@@ -664,7 +664,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                   setSearchQuery('');
                   handleSelectAllMode();
                 }}
-                className="mt-3 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
+                className="mt-3 inline-flex min-h-[40px] items-center rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-800"
               >
                 Reset filters
               </button>
@@ -713,7 +713,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                           handlePinStadium(stadium);
                         }}
                         aria-label={`Ask AI about ${stadium.name}`}
-                        className={`absolute right-2.5 bottom-2.5 z-20 inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[10px] font-bold backdrop-blur-md transition-colors ${
+                        className={`absolute right-2 bottom-2 z-20 inline-flex min-h-[40px] items-center gap-1 rounded-full border px-3 text-[11px] font-bold backdrop-blur-md transition-colors ${
                           isPinned
                             ? 'border-violet-300 bg-violet-700 text-white'
                             : 'border-white/25 bg-slate-950/85 text-violet-100 hover:border-violet-400 hover:bg-violet-700 hover:text-white'
@@ -787,7 +787,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                 <button
                   type="button"
                   onClick={() => setMessages([])}
-                  className="rounded-lg border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
+                  className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-900/15 bg-white px-3 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Clear
                 </button>
@@ -814,7 +814,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                   type="button"
                   onClick={() => setFocusedStadium(null)}
                   aria-label="Unpin stadium"
-                  className="rounded-full border border-slate-900/15 bg-white px-2 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-slate-900/15 bg-white px-3 text-[10px] font-bold text-slate-800 transition-colors hover:border-rose-600 hover:text-rose-800"
                 >
                   Unpin
                 </button>
@@ -824,7 +824,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                 <button
                   type="button"
                   onClick={() => setScopeAllStadiums((prev) => !prev)}
-                  className="rounded-full border border-slate-900/15 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-800 transition-colors hover:border-blue-700 hover:text-blue-900"
+                  className="inline-flex min-h-[40px] items-center rounded-full border border-slate-900/15 bg-white px-3 text-[10px] font-bold text-slate-800 transition-colors hover:border-blue-700 hover:text-blue-900"
                 >
                   {scopeAllStadiums ? 'Use Active Scope' : 'All Stadiums'}
                 </button>
@@ -863,7 +863,7 @@ export function StadiumsPage({ initialQuery = '' }: StadiumsPageProps) {
                       type="button"
                       disabled={askMutation.isPending}
                       onClick={() => submitQuestion(prompt)}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2.5 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-teal-700 hover:bg-white disabled:opacity-60"
+                      className="flex min-h-[40px] items-center justify-between gap-2 rounded-xl border border-slate-900/15 bg-white/85 px-3 py-2 text-left text-xs font-semibold text-slate-900 transition-colors hover:border-teal-700 hover:bg-white disabled:opacity-60"
                     >
                       <span>{prompt}</span>
                       <ArrowRight

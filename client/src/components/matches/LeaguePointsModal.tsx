@@ -282,7 +282,7 @@ export function LeaguePointsModal({ league, onClose }: LeaguePointsModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-slate-950 px-4 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
           >
             Close
           </button>
