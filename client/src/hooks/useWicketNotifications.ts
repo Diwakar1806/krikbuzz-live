@@ -1,8 +1,53 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getDismissalShort } from '../lib/format';
 import type { LiveBall } from './useMatchSocket';
 
 const WICKET_ALERTS_STORAGE_KEY = 'krikbuzz_wicket_alerts';
+const NOTIFIED_WICKETS_SESSION_KEY = 'krikbuzz_notified_wickets';
+const MAX_NOTIFIED_WICKETS = 100;
+
+function loadNotifiedWickets(): Set<string> {
+  if (typeof window === 'undefined') {
+    return new Set<string>();
+  }
+  try {
+    const raw = window.sessionStorage.getItem(NOTIFIED_WICKETS_SESSION_KEY);
+    if (!raw) {
+      return new Set<string>();
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      return new Set<string>();
+    }
+    const valid = parsed.filter((item): item is string => typeof item === 'string');
+    return new Set<string>(valid.slice(-MAX_NOTIFIED_WICKETS));
+  } catch {
+    return new Set<string>();
+  }
+}
+
+// Module-level dedupe backed by sessionStorage prevents duplicate alerts on route remounts
+const notifiedWicketKeys = loadNotifiedWickets();
+
+function markWicketNotified(key: string): void {
+  notifiedWicketKeys.add(key);
+  while (notifiedWicketKeys.size > MAX_NOTIFIED_WICKETS) {
+    const oldest = notifiedWicketKeys.values().next().value;
+    if (oldest === undefined) break;
+    notifiedWicketKeys.delete(oldest);
+  }
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(
+      NOTIFIED_WICKETS_SESSION_KEY,
+      JSON.stringify(Array.from(notifiedWicketKeys))
+    );
+  } catch {
+    // Ignore storage errors in restricted browsing modes
+  }
+}
 
 function isNotificationSupported(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
@@ -36,18 +81,18 @@ export interface UseWicketNotificationsResult {
 export function useWicketNotifications(
   matchId: string,
   matchTitle: string | undefined,
-  latestLiveBall: LiveBall | null
+  latestLiveBall: LiveBall | null,
+  matchCycle?: number
 ): UseWicketNotificationsResult {
   const supported = isNotificationSupported();
   const [permission, setPermission] = useState<NotificationPermission>(() =>
     supported ? window.Notification.permission : 'denied'
   );
   const [optedIn, setOptedIn] = useState<boolean>(() => readStoredPreference());
-  const notifiedKeysRef = useRef<Set<string>>(new Set());
 
   const enabled = supported && optedIn && permission === 'granted';
 
-  // Deduplicate by matchId + seq so replayed/historical deliveries never trigger alerts
+  // Deduplicate by matchId + cycle + seq across route remounts so wickets never spam
   useEffect(() => {
     if (!enabled || !latestLiveBall || !latestLiveBall.isWicket) {
       return;
@@ -55,26 +100,40 @@ export function useWicketNotifications(
     if (latestLiveBall.matchId !== matchId) {
       return;
     }
-    const key = `${latestLiveBall.matchId}:${latestLiveBall.cycle}:${latestLiveBall.seq}`;
-    if (notifiedKeysRef.current.has(key)) {
+    const cycleKey = latestLiveBall.cycle ?? matchCycle ?? 0;
+    const key = `${latestLiveBall.matchId}:${cycleKey}:${latestLiveBall.seq}`;
+    if (notifiedWicketKeys.has(key)) {
       return;
     }
-    notifiedKeysRef.current.add(key);
+    markWicketNotified(key);
 
     const scoreTag = `${latestLiveBall.scoreAfter.runs}/${latestLiveBall.scoreAfter.wickets} (${latestLiveBall.scoreAfter.overs})`;
     const title = `WICKET! ${matchTitle || 'Krikbuzz Live'}`;
     const body = `${latestLiveBall.batter} (${getDismissalShort(latestLiveBall.dismissalType)}) off ${latestLiveBall.bowler} · ${scoreTag}`;
+    const options: NotificationOptions = {
+      body,
+      icon: '/favicon.svg',
+      tag: `wicket-${latestLiveBall.matchId}-${cycleKey}-${latestLiveBall.seq}`,
+    };
 
     try {
-      new window.Notification(title, {
-        body,
-        icon: '/favicon.svg',
-        tag: `wicket-${latestLiveBall.matchId}-${latestLiveBall.seq}`,
-      });
+      new window.Notification(title, options);
     } catch {
-      // Some mobile browsers require ServiceWorker.showNotification and throw on constructor use
+      // Android Chrome and installed PWAs require ServiceWorkerRegistration.showNotification
+      try {
+        const ready = navigator.serviceWorker?.ready;
+        if (ready) {
+          void ready
+            .then((registration) => registration.showNotification(title, options))
+            .catch(() => {
+              // Ignore if service-worker notification dispatch is unavailable
+            });
+        }
+      } catch {
+        // Ignore environments without ServiceWorker support
+      }
     }
-  }, [enabled, latestLiveBall, matchId, matchTitle]);
+  }, [enabled, latestLiveBall, matchCycle, matchId, matchTitle]);
 
   const toggle = useCallback(async () => {
     if (!supported) {

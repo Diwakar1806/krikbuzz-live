@@ -32,7 +32,7 @@ export function InningsSummaryCard({
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-expanded={expanded}
-        className="flex min-h-[36px] w-full items-center justify-between gap-2 text-left"
+        className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
       >
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-700 text-white shadow-xs">

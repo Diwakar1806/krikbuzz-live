@@ -104,7 +104,7 @@ function AskMessageBubbleInner({ entry, onRetry }: AskMessageBubbleProps) {
                 <button
                   type="button"
                   onClick={() => onRetry(entry.id, entry.question)}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg bg-rose-700 px-2.5 text-xs font-semibold text-white hover:bg-rose-800"
+                  className="inline-flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-700 px-3 text-xs font-semibold text-white hover:bg-rose-800"
                 >
                   <RefreshCw className="h-3 w-3" aria-hidden="true" />
                   Retry

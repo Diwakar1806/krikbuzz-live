@@ -767,7 +767,11 @@ export default function App() {
         isLoading={!match && connectionState === 'connecting'}
         latestBurst={latestBurst}
         lastSeq={lastSeq}
-        latestLiveBall={latestLiveBall}
+        latestLiveBall={
+          latestLiveBall && latestLiveBall.matchId === route.matchId
+            ? latestLiveBall
+            : null
+        }
       />
 
       {!route.matchId.startsWith('completed-') && (

@@ -396,7 +396,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
               type="button"
               onClick={() => setEntries([])}
               aria-label="Clear Q&A thread"
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-stadium-border bg-stadium-card/80 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/45 hover:text-white"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-stadium-border bg-stadium-card/80 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/45 hover:text-white"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Clear</span>
@@ -416,7 +416,7 @@ export function AskSection({ matchId, match }: AskSectionProps) {
             type="button"
             disabled={askMutation.isPending || isCoolingDown}
             onClick={() => void submitQuestion(chip.text)}
-            className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               chip.badge
                 ? 'border-neon-amber/35 bg-neon-amber/10 text-amber-100 hover:border-neon-gold/60 hover:bg-neon-amber/18'
                 : 'border-neon-violet/30 bg-stadium-card/80 text-slate-200 hover:border-neon-violet-bright/60 hover:bg-neon-violet/15 hover:text-white'

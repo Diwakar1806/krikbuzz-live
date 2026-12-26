@@ -347,7 +347,7 @@ export function AppShell({
               <span className="animate-shimmer h-8 w-16 rounded-lg" />
             ) : isAuthenticated && user ? (
               <div className="flex items-center gap-1.5">
-                <div className="flex items-center gap-2 rounded-xl border border-stadium-border bg-stadium-deep/70 py-1 pr-2 pl-1">
+                <div className="flex min-h-[40px] items-center gap-2 rounded-xl border border-stadium-border bg-stadium-deep/70 py-1 pr-2.5 pl-1.5">
                   <span
                     className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-display text-xs font-bold text-stadium-deep ${
                       isAdmin
@@ -380,7 +380,7 @@ export function AppShell({
                   onClick={logout}
                   aria-label="Sign out"
                   title="Sign out"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/60 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/50 hover:text-white"
+                  className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-stadium-border bg-stadium-deep/60 px-2.5 text-xs font-medium text-slate-300 transition-colors hover:border-neon-crimson/50 hover:text-white"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span className="hidden xl:inline">Sign Out</span>
@@ -390,7 +390,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gradient-to-r from-neon-sky to-neon-emerald px-3 text-xs font-semibold text-stadium-deep shadow-sm transition-opacity hover:opacity-90"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-neon-sky to-neon-emerald px-3.5 text-xs font-semibold text-stadium-deep shadow-sm transition-opacity hover:opacity-90"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Sign In</span>

@@ -69,7 +69,8 @@ export function ScoreboardHeader({
   const wicketAlerts = useWicketNotifications(
     match?.id ?? '',
     match?.title,
-    latestLiveBall
+    latestLiveBall,
+    match?.cycle
   );
   const scorePopRef = useRef<HTMLDivElement | null>(null);
   const activeIdx = match ? Math.max(0, match.currentInnings - 1) : 0;
@@ -227,7 +228,7 @@ export function ScoreboardHeader({
                     ? 'Disable browser wicket notifications'
                     : 'Enable browser notifications on live wickets'
               }
-              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                 wicketAlerts.enabled
                   ? 'border-emerald-700/50 bg-emerald-700 text-white hover:bg-emerald-800'
                   : wicketAlerts.permission === 'denied'

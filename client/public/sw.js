@@ -1,4 +1,5 @@
-const CACHE_NAME = 'krikbuzz-static-v1';
+const CACHE_PREFIX = 'krikbuzz-';
+const CACHE_NAME = 'krikbuzz-static-v2';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -23,7 +24,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -64,41 +65,44 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          return cached || (await caches.match('/index.html')) || Response.error();
-        })
-    );
+  const isNavigate = request.mode === 'navigate';
+  if (!isNavigate && !shouldCacheAsset(url)) {
     return;
   }
 
-  if (!shouldCacheAsset(url)) {
-    return;
-  }
+  // Register waitUntil synchronously so the SW stays alive until async cache.put completes
+  let resolveCacheDone;
+  const cacheDone = new Promise((resolve) => {
+    resolveCacheDone = resolve;
+  });
+  event.waitUntil(cacheDone);
 
-  // Network-first with cache fallback for same-origin static bundles/assets
+  // Network-first with cache fallback for same-origin navigation and static assets
   event.respondWith(
     fetch(request)
       .then((response) => {
         if (response.ok && response.type === 'basic') {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => {})
+            .finally(resolveCacheDone);
+        } else {
+          resolveCacheDone();
         }
         return response;
       })
       .catch(async () => {
+        resolveCacheDone();
         const cached = await caches.match(request);
-        return cached || Response.error();
+        if (cached) {
+          return cached;
+        }
+        if (isNavigate) {
+          return (await caches.match('/index.html')) || Response.error();
+        }
+        return Response.error();
       })
   );
 });
