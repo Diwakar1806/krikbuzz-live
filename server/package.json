@@ -11,6 +11,7 @@
     "dev": "nodemon index.js",
     "test": "node --test test/unit.test.js",
     "test:integration": "node --test test/integration.test.js",
+    "test:integration:soft": "node -e \"const r = require('node:child_process').spawnSync(process.execPath, ['--test', 'test/integration.test.js'], { stdio: 'inherit', env: { ...process.env, ALLOW_SKIP_INTEGRATION: '1' } }); process.exit(r.status ?? 1);\"",
     "test:all": "node --test test/*.test.js"
   },
   "keywords": [],

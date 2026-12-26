@@ -5,6 +5,25 @@ import WebSocket from 'ws';
 const BASE_URL = (process.env.TEST_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const WS_BASE_URL = BASE_URL.replace(/^http/i, 'ws');
 const ALLOWED_ORIGIN = 'http://localhost:5173';
+const LOCAL_TEST_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+
+function isLocalTargetUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    return LOCAL_TEST_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+// AUD-02: Prevent accidental production DB pollution — integration tests create disposable
+// fan accounts, predictions, and chat messages and must target localhost or disposable staging.
+if (!isLocalTargetUrl(BASE_URL) && process.env.ALLOW_REMOTE_INTEGRATION !== '1') {
+  console.error(
+    `[integration] REFUSED: ${BASE_URL} is not localhost. Integration tests create disposable accounts, predictions, and chat messages and must only target a local or disposable staging database. Set ALLOW_REMOTE_INTEGRATION=1 only for disposable staging.`
+  );
+  process.exit(1);
+}
 
 async function checkServerReachable() {
   const controller = new AbortController();
@@ -19,18 +38,19 @@ async function checkServerReachable() {
   }
 }
 
+// AUD-01: Integration gate is strict (non-zero exit) by default unless ALLOW_SKIP_INTEGRATION=1.
 const serverUp = await checkServerReachable();
-const requireIntegration = process.env.REQUIRE_INTEGRATION === '1';
+const allowSkip = process.env.ALLOW_SKIP_INTEGRATION === '1';
 const skipReason = serverUp
   ? false
   : `No server reachable at ${BASE_URL}. Start it first (cd server && npm start) or set TEST_BASE_URL.`;
 
 if (!serverUp) {
-  if (requireIntegration) {
-    console.error(`[integration] REQUIRED GATE FAILED: ${skipReason}`);
-    process.exitCode = 1;
+  if (allowSkip) {
+    console.warn(`[integration] SKIPPING (ALLOW_SKIP_INTEGRATION=1): ${skipReason}`);
   } else {
-    console.warn(`[integration] SKIPPING: ${skipReason}`);
+    console.error(`[integration] REQUIRED GATE FAILED: ${skipReason}`);
+    process.exit(1);
   }
 }
 
@@ -108,12 +128,12 @@ function closeWsClean(ws) {
 }
 
 async function signupFreshFan(tag) {
-  const email = `test_${tag}_${Date.now()}_${Math.floor(Math.random() * 10000)}@krikbuzz.test`;
+  const email = `disposable_itest_${tag}_${Date.now()}_${Math.floor(Math.random() * 10000)}@krikbuzz.test`;
   const password = 'TestPassword123!';
   const { res, data } = await apiJson('/api/auth/signup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: `Fan ${tag}`, email, password, role: 'admin' }),
+    body: JSON.stringify({ name: `[ITEST] Fan ${tag}`, email, password, role: 'admin' }),
   });
   return { email, password, res, data };
 }

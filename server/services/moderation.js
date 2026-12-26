@@ -1,10 +1,5 @@
-import {
-  isGroqCoolingDown,
-  recordGroqRateLimit,
-  shouldSendReasoningParams,
-} from './ai.js';
+import { callGroqChat } from './ai.js';
 
-const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MODERATION_TIMEOUT_MS = 4000;
 const ZERO_WIDTH_PATTERN = /[\u200B-\u200D\u2060\uFEFF]/g;
 const HOMOGLYPH_MAP = {
@@ -150,7 +145,8 @@ function parseVerdictJson(rawContent) {
 /**
  * Two-layer chat moderation:
  * 1) Deterministic local pre-filter (works even when Groq is absent/rate-limited).
- * 2) Groq LLM classifier sharing the global 429 cooldown with strict timeout & fail-open fallback.
+ * 2) Groq LLM classifier routed through the shared callGroqChat concurrency cap,
+ *    priority sliding-window budget, and global 429 circuit breaker (fail-open fallback).
  */
 export async function moderateMessage(text) {
   const localBlock = checkLocalFilter(text);
@@ -158,19 +154,12 @@ export async function moderateMessage(text) {
     return localBlock;
   }
 
-  const apiKey = process.env.GROQ_API_KEY?.trim();
-  const model = process.env.GROQ_MODEL?.trim();
-
-  // Skip remote call if key is missing/placeholder, model unset, or shared 429 cooldown is active
-  if (!apiKey || apiKey.toUpperCase().includes('YOUR_') || !model || isGroqCoolingDown()) {
-    return { allowed: true, reason: '', source: 'fallback' };
-  }
-
   const safeDelimitedText = String(text).replace(/<\/?fan_message>/gi, '');
-  const requestBody = {
-    model,
+  const content = await callGroqChat({
     temperature: 0,
-    max_completion_tokens: 512,
+    maxTokens: 512,
+    timeoutMs: MODERATION_TIMEOUT_MS,
+    priority: 'core',
     messages: [
       {
         role: 'system',
@@ -182,45 +171,15 @@ export async function moderateMessage(text) {
         content: `<fan_message>${safeDelimitedText}</fan_message>`,
       },
     ],
-  };
-  if (shouldSendReasoningParams(model)) {
-    requestBody.reasoning_effort = 'low';
-    requestBody.reasoning_format = 'hidden';
+  });
+
+  if (!content) {
+    console.warn('Moderation fallback: Groq unavailable or budget exhausted; keeping Layer 1 decision');
+    return { allowed: true, reason: '', source: 'fallback' };
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), MODERATION_TIMEOUT_MS);
-
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      signal: controller.signal,
-      body: JSON.stringify(requestBody),
-    });
-
-    if (response.status === 429) {
-      recordGroqRateLimit(response.headers.get('retry-after'));
-      return { allowed: true, reason: '', source: 'fallback' };
-    }
-
-    if (!response.ok) {
-      console.warn(`Moderation fallback: Groq HTTP ${response.status}`);
-      return { allowed: true, reason: '', source: 'fallback' };
-    }
-
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
-    // Treat empty or whitespace-only content (e.g. reasoning budget exhausted) as inconclusive
-    if (typeof content !== 'string' || !content.trim()) {
-      console.warn('Moderation fallback: empty/whitespace content from Groq');
-      return { allowed: true, reason: '', source: 'fallback' };
-    }
     const verdict = parseVerdictJson(content);
-
     if (!verdict) {
       console.warn('Moderation fallback: invalid JSON from Groq');
       return { allowed: true, reason: '', source: 'fallback' };
@@ -232,10 +191,7 @@ export async function moderateMessage(text) {
       source: 'groq',
     };
   } catch (err) {
-    // Gracefully fail open on timeout, network error, or 429 after Layer 1 pre-filter passed
     console.warn(`Moderation fallback: ${err.message}`);
     return { allowed: true, reason: '', source: 'fallback' };
-  } finally {
-    clearTimeout(timeoutId);
   }
 }

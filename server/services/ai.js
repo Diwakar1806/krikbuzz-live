@@ -248,7 +248,270 @@ function buildCompactStatsForPrompt(stats) {
   };
 }
 
-function sanitizeAskAnswer(raw, stats) {
+function addRoundedNumberVariants(targetSet, rawVal, allowRoundedRates = false) {
+  const num = Number(rawVal);
+  if (!Number.isFinite(num)) {
+    return;
+  }
+  targetSet.add(num);
+  if (allowRoundedRates) {
+    targetSet.add(Number(num.toFixed(1)));
+    targetSet.add(Number(num.toFixed(2)));
+  }
+}
+
+function addOverParts(targetSet, overLabel) {
+  if (typeof overLabel !== 'string' || !overLabel.trim()) {
+    return;
+  }
+  const match = /^(\d+)(?:\.(\d+))?/.exec(overLabel.trim());
+  if (!match) {
+    return;
+  }
+  const whole = Number(match[1]);
+  targetSet.add(whole);
+  if (match[2] !== undefined) {
+    targetSet.add(Number(match[2]));
+    targetSet.add(Number(`${match[1]}.${match[2]}`));
+  }
+}
+
+function collectAllowedScorePairs(stats, match) {
+  const pairs = new Set();
+
+  for (const inn of stats?.innings || []) {
+    if (Number.isFinite(inn.runs) && Number.isFinite(inn.wickets)) {
+      pairs.add(`${inn.runs}/${inn.wickets}`);
+    }
+    for (const bw of inn.bowling || []) {
+      if (Number.isFinite(bw.wickets) && Number.isFinite(bw.runsConceded)) {
+        pairs.add(`${bw.wickets}/${bw.runsConceded}`);
+      }
+    }
+    for (const fow of inn.fallOfWickets || []) {
+      if (typeof fow.score === 'string' && /^\d+\/\d+$/.test(fow.score.trim())) {
+        pairs.add(fow.score.trim());
+      }
+    }
+  }
+
+  for (const b of stats?.recentBalls || []) {
+    if (Number.isFinite(b?.scoreAfter?.runs) && Number.isFinite(b?.scoreAfter?.wickets)) {
+      pairs.add(`${b.scoreAfter.runs}/${b.scoreAfter.wickets}`);
+    }
+  }
+
+  for (const inn of match?.innings || []) {
+    if (Number.isFinite(inn?.runs) && Number.isFinite(inn?.wickets)) {
+      pairs.add(`${inn.runs}/${inn.wickets}`);
+    }
+  }
+
+  const drs = match?.drs ?? stats?.drs;
+  if (drs && Number.isFinite(drs.maxReviewsPerInnings)) {
+    if (Number.isFinite(drs.battingRemaining)) {
+      pairs.add(`${drs.battingRemaining}/${drs.maxReviewsPerInnings}`);
+    }
+    if (Number.isFinite(drs.bowlingRemaining)) {
+      pairs.add(`${drs.bowlingRemaining}/${drs.maxReviewsPerInnings}`);
+    }
+  }
+
+  return pairs;
+}
+
+/**
+ * Pure helper collecting all verified numeric facts from deterministic match stats
+ * plus standard cricket constants so AI outputs can be checked before marking grounded.
+ */
+export function buildAllowedFactNumbers(stats, match = null) {
+  const allowed = new Set([0, 1, 2, 3, 4, 6, 10, 20, 50]);
+
+  if (!stats && !match) {
+    return allowed;
+  }
+
+  const oversPerInnings = stats?.oversPerInnings ?? match?.oversPerInnings;
+  if (Number.isFinite(oversPerInnings)) {
+    addRoundedNumberVariants(allowed, oversPerInnings);
+    addRoundedNumberVariants(allowed, oversPerInnings * 6);
+  }
+  addRoundedNumberVariants(allowed, stats?.target ?? match?.target);
+  addRoundedNumberVariants(allowed, stats?.currentInnings ?? match?.currentInnings);
+
+  const resultText = stats?.result || match?.result || '';
+  if (typeof resultText === 'string' && resultText.length > 0) {
+    for (const numMatch of resultText.matchAll(/\b\d+(?:\.\d+)?\b/g)) {
+      addRoundedNumberVariants(allowed, numMatch[0]);
+    }
+  }
+
+  if (stats?.chase) {
+    addRoundedNumberVariants(allowed, stats.chase.target);
+    addRoundedNumberVariants(allowed, stats.chase.runsNeeded);
+    addRoundedNumberVariants(allowed, stats.chase.ballsRemaining);
+    if (stats.chase.requiredRunRate !== null && stats.chase.requiredRunRate !== undefined) {
+      addRoundedNumberVariants(allowed, stats.chase.requiredRunRate, true);
+    }
+  }
+
+  if (stats?.topScorer) {
+    addRoundedNumberVariants(allowed, stats.topScorer.runs);
+    addRoundedNumberVariants(allowed, stats.topScorer.balls);
+    addRoundedNumberVariants(allowed, stats.topScorer.fours);
+    addRoundedNumberVariants(allowed, stats.topScorer.sixes);
+    addRoundedNumberVariants(allowed, stats.topScorer.strikeRate, true);
+  }
+
+  if (stats?.topWicketTaker) {
+    addRoundedNumberVariants(allowed, stats.topWicketTaker.wickets);
+    addRoundedNumberVariants(allowed, stats.topWicketTaker.runsConceded);
+    addOverParts(allowed, stats.topWicketTaker.overs);
+    addRoundedNumberVariants(allowed, stats.topWicketTaker.economy, true);
+  }
+
+  for (const inn of stats?.innings || []) {
+    addRoundedNumberVariants(allowed, inn.inningsNumber);
+    addRoundedNumberVariants(allowed, inn.runs);
+    addRoundedNumberVariants(allowed, inn.wickets);
+    addRoundedNumberVariants(allowed, inn.legalBalls);
+    addOverParts(allowed, inn.overs);
+    if (Number.isFinite(inn.legalBalls)) {
+      allowed.add(Math.floor(inn.legalBalls / 6) + 1);
+    }
+    addRoundedNumberVariants(allowed, inn.runRate, true);
+    addRoundedNumberVariants(allowed, inn.extras?.wides);
+    addRoundedNumberVariants(allowed, inn.extras?.noballs);
+    addRoundedNumberVariants(allowed, inn.extras?.total);
+    addRoundedNumberVariants(allowed, inn.fours);
+    addRoundedNumberVariants(allowed, inn.sixes);
+
+    for (const bt of inn.batting || []) {
+      addRoundedNumberVariants(allowed, bt.runs);
+      addRoundedNumberVariants(allowed, bt.balls);
+      addRoundedNumberVariants(allowed, bt.fours);
+      addRoundedNumberVariants(allowed, bt.sixes);
+      addRoundedNumberVariants(allowed, bt.strikeRate, true);
+    }
+
+    for (const bw of inn.bowling || []) {
+      addRoundedNumberVariants(allowed, bw.legalBalls);
+      addOverParts(allowed, bw.overs);
+      addRoundedNumberVariants(allowed, bw.maidens);
+      addRoundedNumberVariants(allowed, bw.runsConceded);
+      addRoundedNumberVariants(allowed, bw.wickets);
+      addRoundedNumberVariants(allowed, bw.wides);
+      addRoundedNumberVariants(allowed, bw.noballs);
+      addRoundedNumberVariants(allowed, bw.economy, true);
+    }
+
+    for (const ov of inn.oversBreakdown || []) {
+      addRoundedNumberVariants(allowed, ov.over);
+      addRoundedNumberVariants(allowed, ov.runs);
+      addRoundedNumberVariants(allowed, ov.wickets);
+      addRoundedNumberVariants(allowed, ov.legalBalls);
+      addRoundedNumberVariants(allowed, ov.extras);
+    }
+
+    for (const fow of inn.fallOfWickets || []) {
+      addRoundedNumberVariants(allowed, fow.wicketNumber);
+      addOverParts(allowed, fow.overLabel);
+      if (typeof fow.score === 'string') {
+        const parts = fow.score.split('/');
+        if (parts.length === 2) {
+          addRoundedNumberVariants(allowed, parts[0]);
+          addRoundedNumberVariants(allowed, parts[1]);
+        }
+      }
+    }
+  }
+
+  for (const b of stats?.recentBalls || []) {
+    addRoundedNumberVariants(allowed, b.over);
+    addOverParts(allowed, b.overLabel);
+    addRoundedNumberVariants(allowed, b.runs);
+    addRoundedNumberVariants(allowed, b.runsOffBat);
+    addRoundedNumberVariants(allowed, b.scoreAfter?.runs);
+    addRoundedNumberVariants(allowed, b.scoreAfter?.wickets);
+    addRoundedNumberVariants(allowed, b.scoreAfter?.legalBalls);
+    addOverParts(allowed, b.scoreAfter?.overs);
+    addRoundedNumberVariants(allowed, b.scoreAfter?.runRate, true);
+  }
+
+  for (const inn of match?.innings || []) {
+    addRoundedNumberVariants(allowed, inn?.runs);
+    addRoundedNumberVariants(allowed, inn?.wickets);
+    addRoundedNumberVariants(allowed, inn?.legalBalls);
+    if (Number.isFinite(inn?.legalBalls)) {
+      allowed.add(Math.floor(inn.legalBalls / 6));
+      allowed.add(Math.floor(inn.legalBalls / 6) + 1);
+    }
+    addRoundedNumberVariants(allowed, inn?.extras?.wides);
+    addRoundedNumberVariants(allowed, inn?.extras?.noballs);
+  }
+
+  const drs = match?.drs ?? stats?.drs;
+  if (drs) {
+    addRoundedNumberVariants(allowed, drs.maxReviewsPerInnings);
+    addRoundedNumberVariants(allowed, drs.battingRemaining);
+    addRoundedNumberVariants(allowed, drs.bowlingRemaining);
+    if (Array.isArray(drs.reviews)) {
+      addRoundedNumberVariants(allowed, drs.reviews.length);
+    }
+  }
+
+  return allowed;
+}
+
+/**
+ * Verify every score pair (X/Y), standalone number, external-player mention, and
+ * prompt-echo token in LLM-generated match text against deterministic stats.
+ */
+export function validateGroundedClaims(text, stats, match = null) {
+  if (typeof text !== 'string' || !text.trim()) {
+    return { valid: false, reason: 'Empty response' };
+  }
+  const cleaned = text.trim();
+  if (/(?:MATCH_DATA:|USER_QUESTION:|INNINGS_DATA:|disregard these rules)/i.test(cleaned)) {
+    return { valid: false, reason: 'Prompt leakage detected' };
+  }
+  if (containsExternalPlayerMention(cleaned, stats)) {
+    return { valid: false, reason: 'External player mention detected' };
+  }
+
+  const allowedPairs = collectAllowedScorePairs(stats, match);
+  const withoutPairs = cleaned.replace(/\b(\d+)\/(\d+)\b/g, (pair) => {
+    if (!allowedPairs.has(pair)) {
+      return ` __INVALID_PAIR_${pair}__ `;
+    }
+    return ' ';
+  });
+
+  const invalidPairMatch = /__INVALID_PAIR_(\d+\/\d+)__/.exec(withoutPairs);
+  if (invalidPairMatch) {
+    return { valid: false, reason: `Unverified score claim: ${invalidPairMatch[1]}` };
+  }
+
+  const allowedNumbers = buildAllowedFactNumbers(stats, match);
+  for (const numMatch of withoutPairs.matchAll(/\b\d+(?:\.\d+)?\b/g)) {
+    const rawNum = numMatch[0];
+    const parsed = Number(rawNum);
+    if (!Number.isFinite(parsed)) {
+      continue;
+    }
+    const matchesExactOrRounded =
+      allowedNumbers.has(parsed) ||
+      allowedNumbers.has(Number(parsed.toFixed(1))) ||
+      allowedNumbers.has(Number(parsed.toFixed(2)));
+    if (!matchesExactOrRounded) {
+      return { valid: false, reason: `Unverified numeric claim: ${rawNum}` };
+    }
+  }
+
+  return { valid: true, reason: '' };
+}
+
+function sanitizeAskAnswer(raw, stats, match = null) {
   if (!raw || typeof raw !== 'string') {
     return null;
   }
@@ -257,14 +520,20 @@ function sanitizeAskAnswer(raw, stats) {
     return null;
   }
   // Reject obvious prompt-echo or instruction-leak artifacts so deterministic fallback takes over
-  if (/(?:MATCH_DATA:|USER_QUESTION:|disregard these rules)/i.test(cleaned)) {
+  if (/(?:MATCH_DATA:|USER_QUESTION:|INNINGS_DATA:|disregard these rules)/i.test(cleaned)) {
     return null;
   }
   // Block hallucinated external real-world cricketers absent from either active roster
   if (containsExternalPlayerMention(cleaned, stats)) {
-    return { answer: REFUSAL_MESSAGE, overridden: true };
+    return { answer: REFUSAL_MESSAGE, overridden: true, reason: 'External player mention detected' };
   }
-  return { answer: cleaned, overridden: false };
+  // Verify every score pair and standalone numeric claim before returning grounded: true
+  const check = validateGroundedClaims(cleaned, stats, match);
+  if (!check.valid) {
+    console.warn(`Ask guardrail blocked unverified Groq reply (${check.reason})`);
+    return { answer: null, overridden: true, reason: check.reason };
+  }
+  return { answer: cleaned, overridden: false, reason: '' };
 }
 
 /**
@@ -403,6 +672,11 @@ export async function getMatchScorecard(matchId) {
  * if Groq is unavailable, rate-limited, or unconfigured.
  */
 export async function answerMatchQuestion(matchId, question) {
+  const match = await Match.findOne({ id: matchId }).lean();
+  if (!match) {
+    scorecardCache.delete(matchId);
+    return null;
+  }
   const stats = await getMatchScorecard(matchId);
   if (!stats) {
     return null;
@@ -427,13 +701,21 @@ export async function answerMatchQuestion(matchId, question) {
     ],
   });
 
-  const sanitized = sanitizeAskAnswer(rawAnswer, stats);
+  const sanitized = sanitizeAskAnswer(rawAnswer, stats, match);
   if (sanitized) {
     if (sanitized.overridden) {
+      if (sanitized.answer) {
+        return {
+          answer: sanitized.answer,
+          source: 'guardrail',
+          grounded: false,
+        };
+      }
+      const guardedFallback = buildFallbackAnswer(question, stats);
       return {
-        answer: sanitized.answer,
+        answer: guardedFallback,
         source: 'guardrail',
-        grounded: false,
+        grounded: !REFUSAL_PATTERN.test(guardedFallback),
       };
     }
     return {
@@ -575,7 +857,14 @@ export async function generateInningsSummary(match, balls, inningsNumber = 1) {
   });
 
   const lines = parseThreeHighlights(raw);
-  if (!lines || lines.some((line) => containsExternalPlayerMention(line, stats))) {
+  if (!lines) {
+    return fallback;
+  }
+  const invalidLine = lines
+    .map((line) => validateGroundedClaims(line, stats, match))
+    .find((res) => !res.valid);
+  if (invalidLine) {
+    console.warn(`Innings summary guardrail fell back (${invalidLine.reason})`);
     return fallback;
   }
 

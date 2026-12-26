@@ -23,7 +23,7 @@
   - `womens-t20` — *Mumbai Mavericks W vs Bengaluru Blazers W* (Women's T20, White Ball, 2 DRS/inn)
   - `challenger-t20` — *Pune Panthers vs Ahmedabad Aces* (Challengers T20 Cup, White Ball, 1 DRS/inn)
   - `domestic-t20` — *Jaipur Jaguars vs Lucknow Lions* (Domestic State T20, White Ball, DRS disabled / `0`)
-- **Dynamic League-Based DRS Engine:** Supports `0`, `1`, `2`, or `3` reviews per team per innings (`resolveLeagueDrsQuota`), authentic **retain-on-success / lose-on-failure** rules, run-outs excluded from batting DRS, silent omission when disabled (`maxReviewsPerInnings: 0`), team review circles in the scoreboard, and an expandable scroll-up **Reviews Summary** card in the Live tab.
+- **Dynamic League-Based DRS Engine:** Supports `0`, `1`, `2`, or `3` reviews per team per innings (`resolveLeagueDrsQuota`), authentic **retain-on-success / lose-on-failure** rules, reviewable batting dismissals restricted strictly to `lbw` and `caught` (never `bowled`, `runout`, or `stumped`, preserving the exact original dismissal on upheld reviews), silent omission when disabled (`maxReviewsPerInnings: 0`), team review circles in the scoreboard, and an expandable scroll-up **Reviews Summary** card in the Live tab.
 - **Horizontal Match Tabs + YouTube-Style Live Chat Rail:** Sticky scoreboard hero, Ball-by-Ball Live Feed, Recharts v3 Scorecard & Analytics (Worm, Manhattan, Run Breakdown, Batting/Bowling tables, Fall of Wickets), Over Predictions & tie-aware Leaderboard, Moderated Fan Chat (docked right rail on desktop, dedicated tab on mobile), and Grounded "Ask the Match" AI.
 
 ### Completed Matches & Upcoming Previews
@@ -43,7 +43,7 @@
 - High-contrast **12-color light tinted rectangles** (`.kb-rect-*`) with deep dark ink (`#0b1220` / `#334155`) across all pages, plus **3 distinct broadcast format skins** (**T20**, **ODI**, **Test**).
 
 ### 4 Official Bonus Features
-1. **G2 — Grounded AI Innings Summary (3 Key Highlights):** Stored in MongoDB (`inningsSummaries`), seeded deterministically for archived matches, generated asynchronously after `inningsCompleted` without delaying live balls, broadcast over WebSocket (`type: 'innings_summary'`), cleared on cycle reset, and displayed in the collapsible `InningsSummaryCard`.
+1. **G2 — Grounded AI Innings Summary (3 Key Highlights):** Stored in MongoDB (`inningsSummaries`), seeded deterministically for archived matches, persisted and broadcast **immediately** with deterministic highlights on `inningsCompleted` (so rapid cycle resets never drop a summary), then optionally enriched asynchronously by validated Groq highlights if the match stays on the same cycle. Cleared on cycle reset and displayed in the collapsible `InningsSummaryCard`.
 2. **Voice "Ask the Match":** Browser Web Speech API (`Mic` / `MicOff`, `en-IN`) inside `AskSection` with interim transcript preview, auto-submit on final speech, inline permission/no-speech errors, unmount cleanup, and graceful omission when unsupported. Vercel `Permissions-Policy` permits `microphone=(self)`.
 3. **Wicket Browser Notifications Opt-In:** `Wicket Alerts` toggle (`useWicketNotifications`) persisted in `localStorage` (`krikbuzz_wicket_alerts`), deduplicated by `matchId:cycle:seq`, triggered strictly on live non-replayed wicket deliveries, and hidden on completed matches.
 4. **PWA Offline Scorecard:** `manifest.webmanifest` + network-first `sw.js` (never intercepts `/ws`, `/api/`, non-GET, or cross-origin requests), plus timestamped `localStorage` scorecard snapshots (`krikbuzz_offline_scorecard_${matchId}`) with an amber **`Offline Mode · Showing cached scorecard from {time}`** banner when disconnected.
@@ -65,8 +65,8 @@
 |  Node.js (>=20) · Express 5 · Native `ws` Hub                     |
 |  - Security: CORS allowlist (exposes Retry-After), trust proxy,   |
 |    HS256 JWT RBAC, 32 KB JSON limit, nosniff/DENY/prod HSTS       |
-|  - Match Simulator: non-starvable `demo` <=3s, per-match mutex,   |
-|    concurrent secondary rooms, dynamic DRS, cycle resets          |
+|  - Match Simulator: 3s demo cadence + single-slot queued catch-up,|
+|    per-match mutex, concurrent secondary rooms, cycle resets      |
 |  - WS Hub: O(room) fan-out, 500-ball replay cap, dual buffers,    |
 |    1 MiB slow-consumer guard, 30s heartbeat ping/pong             |
 |  - AI & Moderation: shared Groq priority budget, 429 cooldown,    |
@@ -141,10 +141,14 @@ Base prefix: `/api` (JSON body limit `32kb`, malformed JSON → `400`, oversized
 
 ### 2. How do you guarantee zero-hallucination AI answers and protect Groq quota?
 - **Deterministic source of truth:** `buildMatchStats` computes batting, bowling, extras, fall of wickets, overs, and chase math strictly from MongoDB `Match` + `Ball` documents — the LLM never does arithmetic.
-- **Shared priority budget (`callGroqChat` in `server/services/ai.js`):** Caps total calls at `MAX_CONCURRENT_GROQ_CALLS = 6` and `MAX_GROQ_CALLS_PER_MIN = 24`, reserving `CORE_RESERVED_SLOTS = 8` exclusively for core match callers (`/ask`, live commentary, innings summaries). Catalog routes (`/api/leagues/ask`, `/api/stadiums/ask`) pass `priority: 'catalog'` and cap at `16/min`.
+- **Shared priority budget (`callGroqChat` in `server/services/ai.js`):** Caps total calls at `MAX_CONCURRENT_GROQ_CALLS = 6` and `MAX_GROQ_CALLS_PER_MIN = 24`, reserving `CORE_RESERVED_SLOTS = 8` exclusively for core match callers (`/ask`, live commentary, innings summaries, **and Layer-2 chat moderation**). Catalog routes (`/api/leagues/ask`, `/api/stadiums/ask`) pass `priority: 'catalog'` and cap at `16/min`.
 - **Shared `429` circuit breaker:** Honors `Retry-After` (numeric seconds or HTTP-date, default `45s`, max `10 min`) across commentary, Q&A, innings summaries, and moderation, failing gracefully to deterministic stats/templates.
-- **Refusal guardrails & post-checks:** Format-aware `isFormatMismatch` + `UNGROUNDED_TOPIC_PATTERN` refuse weather, pitch, umpires, careers, future predictions, and prompt injections with `"I don't have that information in the current match data."` `sanitizeAskAnswer` runs `containsExternalPlayerMention` (returning `source: 'guardrail'` and `grounded: false` if hallucinated non-squad names appear). League Q&A validates season answers via `isGroundedLeagueSeasonReply`; stadium Q&A checks capacities via `hasUngroundedCapacityNumber`.
-- **Non-blocking async generation:** Live ball commentary (key moments only when viewers exist, unless `GROQ_COMMENTARY_MODE=all`) and 3-highlight innings summaries run **strictly after** live ball fan-out so ball latency is never tied to Groq latency.
+- **Refusal guardrails & numeric fact verification:** Format-aware `isFormatMismatch` + `UNGROUNDED_TOPIC_PATTERN` refuse weather, pitch, umpires, careers, future predictions, and prompt injections with `"I don't have that information in the current match data."` `buildAllowedFactNumbers` + `validateGroundedClaims` verify **every** `X/Y` score pair, bowler figure, and standalone number (allowing 1- or 2-decimal rounding of verified rates/economies), plus `containsExternalPlayerMention`, **before** any match answer or Groq innings highlight can return `grounded: true` — falling back to deterministic facts (`source: 'guardrail'`) on any mismatch. League Q&A validates season answers via `isGroundedLeagueSeasonReply`; stadium Q&A checks capacities via `hasUngroundedCapacityNumber`.
+- **Non-blocking async generation:** Live ball commentary (key moments only when viewers exist, unless `GROQ_COMMENTARY_MODE=all`) and optional Groq innings-summary enrichment run **strictly after** live ball fan-out and synchronous deterministic summary persistence, so ball latency is never tied to Groq latency.
+
+### 2b. `demo` Live Delivery Cadence (3s + Catch-Up Guard)
+- The `demo` room ticks every `3s` on its own non-starvable path isolated from secondary rooms.
+- If a transient MongoDB write is still in flight when the next `3s` tick fires, a single-slot `demoTickQueued` flag coalesces overlapping ticks and fires one immediate catch-up tick as soon as the active write completes (logging a warning if a lock exceeds `15s`) instead of dropping a full extra `3s` cycle.
 
 ### 3. What breaks first at 100,000 concurrent fans, and how would you scale it?
 **What breaks first on 1 Node.js instance:**
@@ -189,12 +193,15 @@ cd client && npm ci && npm run dev
 ```bash
 # 1. Offline server unit tests (zero DB, zero network, zero API key required)
 cd server && npm test
-# Latest verified run: 28 pass / 0 fail (7 suites)
+# Latest verified run: 30 pass / 0 fail (7 suites)
 
 # 2. Strict live integration + 50-client WS fan-out & replay gate
-# (Start server first, or set TEST_BASE_URL=https://<your-render-service>.onrender.com)
-cd server && REQUIRE_INTEGRATION=1 npm run test:integration
-# Covers 11 end-to-end tests in server/test/integration.test.js (exits 1 if target unreachable)
+# LOCALHOST OR DISPOSABLE STAGING ONLY (creates disposable_itest_* accounts, predictions, and chat rows!)
+# Exits non-zero by default if unreachable; non-localhost targets require ALLOW_REMOTE_INTEGRATION=1.
+cd server && npm run test:integration
+# Explicit offline opt-in skip (for CI steps without a running backend):
+cd server && npm run test:integration:soft
+# Covers 11 end-to-end tests in server/test/integration.test.js
 
 # 3. Frontend strict typecheck, lint (0 warnings/0 errors on 72 files), and production build
 cd client && npx tsc -p tsconfig.app.json --noEmit && npx tsc -p tsconfig.node.json --noEmit && npx oxlint && npm run build

@@ -17,7 +17,15 @@ import {
   scorePrediction,
 } from '../utils/predictions.js';
 import { buildFallbackCommentary } from '../utils/commentary.js';
-import { buildDeterministicInningsSummary } from '../services/ai.js';
+import {
+  buildAllowedFactNumbers,
+  buildDeterministicInningsSummary,
+  validateGroundedClaims,
+} from '../services/ai.js';
+import {
+  isReviewableBattingDismissal,
+  getBattingReviewBeforeStatement,
+} from '../services/simulator.js';
 import {
   buildMatchStats,
   buildFallbackAnswer,
@@ -897,6 +905,46 @@ describe('utils/matchStats.js', () => {
     assert.equal(inn2Summary.innings, 2);
     assert.equal(inn2Summary.highlights.length, 3);
     assert.ok(inn2Summary.highlights.every((line) => typeof line === 'string' && line.trim().length > 10));
+  });
+
+  it('validateGroundedClaims approves verified facts and rejects hallucinated scores or batter runs', () => {
+    const allowed = buildAllowedFactNumbers(stats, match);
+    assert.equal(allowed.has(18), true);
+    assert.equal(allowed.has(14), true);
+    assert.equal(allowed.has(0.47), true);
+    assert.equal(allowed.has(0.5), true);
+
+    assert.deepEqual(
+      validateGroundedClaims('Mumbai Mavericks scored 18/2 in 1.0 overs (RR 18).', stats, match),
+      { valid: true, reason: '' }
+    );
+    assert.deepEqual(
+      validateGroundedClaims('Santhosh Kumar took 1/18 and RRR is 0.47 (about 0.5).', stats, match),
+      { valid: true, reason: '' }
+    );
+
+    const badScore = validateGroundedClaims('Mumbai Mavericks reached 999/2 after 1.0 overs.', stats, match);
+    assert.equal(badScore.valid, false);
+    assert.match(badScore.reason, /999\/2/);
+
+    const badBatterRuns = validateGroundedClaims('Aarav Sharma smashed 87 runs off 4 balls.', stats, match);
+    assert.equal(badBatterRuns.valid, false);
+    assert.match(badBatterRuns.reason, /87/);
+
+    const badExternal = validateGroundedClaims('Virat Kohli made 14 runs.', stats, match);
+    assert.equal(badExternal.valid, false);
+    assert.match(badExternal.reason, /External player/i);
+  });
+
+  it('batting DRS eligibility permits only lbw and caught dismissals with exact before statements', () => {
+    assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'lbw' }), true);
+    assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'caught' }), true);
+    assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'bowled' }), false);
+    assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'runout' }), false);
+    assert.equal(isReviewableBattingDismissal({ isWicket: true, dismissalType: 'stumped' }), false);
+    assert.equal(isReviewableBattingDismissal({ isWicket: false, dismissalType: null }), false);
+    assert.equal(getBattingReviewBeforeStatement('lbw'), 'Out — LBW');
+    assert.equal(getBattingReviewBeforeStatement('caught'), 'Out — Caught Behind');
   });
 });
 

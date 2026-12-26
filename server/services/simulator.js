@@ -863,6 +863,26 @@ const ballListeners = [];
 const overListeners = [];
 
 let simulatorTimer = null;
+let demoTickQueued = false;
+let demoInFlightStartedAt = 0;
+const DEMO_STUCK_LOCK_MS = 15_000;
+
+/**
+ * Pure helper enforcing reviewable on-field batting dismissals for DRS (LBW / Caught only).
+ */
+export function isReviewableBattingDismissal(outcome) {
+  return Boolean(
+    outcome?.isWicket &&
+      (outcome.dismissalType === 'lbw' || outcome.dismissalType === 'caught')
+  );
+}
+
+/**
+ * Pure helper returning the original on-field dismissal statement for a reviewable wicket.
+ */
+export function getBattingReviewBeforeStatement(dismissalType) {
+  return dismissalType === 'lbw' ? 'Out — LBW' : 'Out — Caught Behind';
+}
 
 function withLock(matchId, fn) {
   const previous = locks.get(matchId) || Promise.resolve();
@@ -1710,19 +1730,17 @@ export async function bowlNextBall(
     match.lastBallAt = now;
 
     // Evaluate DRS BEFORE mutating batter/bowler/innings totals so scorecard stays 100% consistent.
-    // Exclude run-outs so they are never rewritten into LBW/Caught-Behind appeals.
+    // Restrict batting DRS strictly to reviewable dismissals (LBW / Caught) and preserve original dismissal.
     let drsNote = '';
     if (
       drsState.enabled &&
-      outcome.isWicket &&
-      outcome.dismissalType !== 'runout' &&
+      isReviewableBattingDismissal(outcome) &&
       drsState.battingRemaining > 0 &&
       Math.random() < 0.35
     ) {
-      const appealType = Math.random() < 0.5 ? 'lbw' : 'caught';
+      const appealType = outcome.dismissalType;
       const isSuccessful = Math.random() < 0.45;
-      const beforeStatement =
-        appealType === 'lbw' ? 'Out — LBW' : 'Out — Caught Behind';
+      const beforeStatement = getBattingReviewBeforeStatement(appealType);
       const afterStatement = isSuccessful
         ? appealType === 'lbw'
           ? 'Overturned — Not Out (Ball-tracking missing leg stump)'
@@ -1738,7 +1756,7 @@ export async function bowlNextBall(
         outcome.description = 'DRS NOT OUT (overturned)';
         drsNote = `DRS overturn! ${battingTeam.shortName} review successful and retained.`;
       } else {
-        outcome.dismissalType = appealType;
+        // Preserve original on-field dismissal type untouched on upheld review
         outcome.description = `WICKET (${appealType}) · DRS upheld`;
         drsNote = `DRS upheld! ${battingTeam.shortName} loses a review.`;
       }
@@ -1957,6 +1975,30 @@ export async function bowlNextBall(
       match.drs = drsState;
       match.markModified('drs');
     }
+
+    // AUD-05: Immediately compute & persist a deterministic 3-highlight innings summary
+    // synchronously with the innings-ending save so rapid cycle resets can never lose it.
+    let pendingDeterministicSummary = null;
+    if (!Array.isArray(match.inningsSummaries)) {
+      match.inningsSummaries = [];
+    }
+    if (
+      inningsCompleted &&
+      !match.inningsSummaries.some((s) => s.innings === inningsNumber)
+    ) {
+      const cycleBalls = await Ball.find({ matchId, cycle: match.cycle })
+        .sort({ seq: 1 })
+        .lean();
+      const stats = buildMatchStats(match, cycleBalls);
+      const deterministicSummary = buildDeterministicInningsSummary(
+        stats,
+        inningsNumber
+      );
+      match.inningsSummaries.push(deterministicSummary);
+      match.markModified('inningsSummaries');
+      pendingDeterministicSummary = serializeInningsSummary(deterministicSummary);
+    }
+
     match.markModified('innings');
     try {
       await match.save();
@@ -1974,6 +2016,14 @@ export async function bowlNextBall(
     if (!skipListeners) {
       broadcastBall(matchId, serializedBall, summary);
 
+      if (pendingDeterministicSummary) {
+        broadcastEvent(matchId, {
+          type: 'innings_summary',
+          matchId,
+          summary: pendingDeterministicSummary,
+        });
+      }
+
       // Fire M4/M6 hooks strictly asynchronously so live ball fan-out is never delayed.
       // Include inningsCompleted / matchCompleted so partial mid-over endings still settle.
       notifyListeners(ballListeners, { matchId, ball: serializedBall, match: summary });
@@ -1988,9 +2038,10 @@ export async function bowlNextBall(
         });
       }
 
-      // G2: generate and broadcast grounded AI innings highlights strictly asynchronously
+      // Optional async Groq enrichment: upgrades the already-persisted deterministic summary
+      // ONLY if validation passes and the match is still on the same cycle.
       if (inningsCompleted) {
-        void generateAndPersistInningsSummary({
+        void enrichInningsSummaryWithGroq({
           matchId,
           cycle: match.cycle,
           inningsNumber,
@@ -2002,7 +2053,7 @@ export async function bowlNextBall(
   });
 }
 
-async function generateAndPersistInningsSummary({
+async function enrichInningsSummaryWithGroq({
   matchId,
   cycle,
   inningsNumber,
@@ -2012,39 +2063,43 @@ async function generateAndPersistInningsSummary({
     if (!currentMatch || currentMatch.cycle !== cycle) {
       return;
     }
-    if (
-      Array.isArray(currentMatch.inningsSummaries) &&
-      currentMatch.inningsSummaries.some((s) => s.innings === inningsNumber)
-    ) {
+    const existing = Array.isArray(currentMatch.inningsSummaries)
+      ? currentMatch.inningsSummaries.find((s) => s.innings === inningsNumber)
+      : null;
+    if (existing?.source === 'groq') {
       return;
     }
 
     const cycleBalls = await Ball.find({ matchId, cycle }).sort({ seq: 1 }).lean();
-    const summary = await generateInningsSummary(
+    const enriched = await generateInningsSummary(
       currentMatch,
       cycleBalls,
       inningsNumber
     );
 
+    if (enriched.source !== 'groq') {
+      return;
+    }
+
     const updateRes = await Match.updateOne(
       {
         id: matchId,
         cycle,
-        'inningsSummaries.innings': { $ne: inningsNumber },
+        'inningsSummaries.innings': inningsNumber,
       },
-      { $push: { inningsSummaries: summary } }
+      { $set: { 'inningsSummaries.$': enriched } }
     );
 
     if (updateRes.modifiedCount > 0) {
       broadcastEvent(matchId, {
         type: 'innings_summary',
         matchId,
-        summary: serializeInningsSummary(summary),
+        summary: serializeInningsSummary(enriched),
       });
     }
   } catch (err) {
     console.error(
-      `Failed to generate innings summary (${matchId} inn ${inningsNumber}):`,
+      `Failed to enrich innings summary (${matchId} inn ${inningsNumber}):`,
       err?.message || 'Unknown error'
     );
   }
@@ -2052,15 +2107,41 @@ async function generateAndPersistInningsSummary({
 
 function runMatchTick(matchId) {
   if (inFlightMatches.has(matchId)) {
+    if (matchId === DEMO_MATCH_ID) {
+      const elapsedMs = demoInFlightStartedAt
+        ? Date.now() - demoInFlightStartedAt
+        : 0;
+      if (elapsedMs > DEMO_STUCK_LOCK_MS) {
+        console.warn(
+          `Demo tick still in flight after ${elapsedMs}ms; queuing single catch-up tick`
+        );
+      }
+      // Coalesce overlapping demo ticks into one immediate catch-up tick after current write settles
+      demoTickQueued = true;
+    }
     return Promise.resolve();
   }
   inFlightMatches.add(matchId);
+  if (matchId === DEMO_MATCH_ID) {
+    demoInFlightStartedAt = Date.now();
+  }
   return bowlNextBall(matchId, { fromTimer: true })
     .catch((err) => {
       console.error(`Simulator tick error (${matchId}):`, err.message);
     })
     .finally(() => {
       inFlightMatches.delete(matchId);
+      if (matchId === DEMO_MATCH_ID) {
+        demoInFlightStartedAt = 0;
+        if (demoTickQueued && simulatorTimer) {
+          demoTickQueued = false;
+          setImmediate(() => {
+            if (simulatorTimer) {
+              void runMatchTick(DEMO_MATCH_ID);
+            }
+          });
+        }
+      }
     });
 }
 
@@ -2068,6 +2149,7 @@ export function startSimulator() {
   if (simulatorTimer) {
     return;
   }
+  demoTickQueued = false;
 
   simulatorTimer = setInterval(() => {
     // Give `demo` its own non-starvable execution path so slow secondary matches
@@ -2084,6 +2166,7 @@ export function startSimulator() {
 }
 
 export function stopSimulator() {
+  demoTickQueued = false;
   if (simulatorTimer) {
     clearInterval(simulatorTimer);
     simulatorTimer = null;
