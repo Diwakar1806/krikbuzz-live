@@ -4,12 +4,14 @@
 
 ---
 
-## Deployment Links
+## Live Deployment
 
-- **Live Frontend (Vercel):** `https://<your-vercel-app>.vercel.app` *(update after deploy)*
-- **Live Backend API (Render):** `https://<your-render-service>.onrender.com` *(update after deploy)*
-- **Health Check:** `https://<your-render-service>.onrender.com/api/health`
-- **WebSocket Stream:** `wss://<your-render-service>.onrender.com/ws?matchId=demo`
+- **Live App (Vercel):** [https://krikbuzz-live-mu-coral.vercel.app](https://krikbuzz-live-mu-coral.vercel.app)
+- **Live API (Render):** [https://krikbuzz-live-kype.onrender.com](https://krikbuzz-live-kype.onrender.com)
+- **Health Check:** [https://krikbuzz-live-kype.onrender.com/api/health](https://krikbuzz-live-kype.onrender.com/api/health)
+- **WebSocket Endpoint:** `wss://krikbuzz-live-kype.onrender.com/ws?matchId=demo`
+
+> **Note for evaluators:** Render Free spins down after 15 minutes of inactivity and takes ~50 seconds on the very first cold-start request (hitting [https://krikbuzz-live-kype.onrender.com/api/health](https://krikbuzz-live-kype.onrender.com/api/health) wakes it cleanly).
 
 ---
 
